@@ -114,6 +114,47 @@ The audition is a software preview of the table. It is not an emulation of the O
 1. Select a few slots in each bank and press Play, using built-in speakers, headphones and, if you have one, a USB interface.
 2. Report anything silent, glitchy or wrong, with the slot and the Audio Output menu's status line.
 
+## OSIRIS INTELLIGENCE (Phase 2, development)
+
+Choose **OSIRIS INTELLIGENCE** at the top of the Generate WavPak window. It treats one bank as a single 32 × 32 landscape: 32 files of 32 waves, which the Osiris explores with Wave X and Wave Y. Choose **Standard** to return to the Phase 1 window. Nothing in Standard has changed.
+
+1. **XY Designer** (middle column).
+   - Pick a preset and press **Load Preset**, then choose the bank (**Into**) and a seed.
+   - For each axis, choose how it behaves:
+     - **Open**: the ends don't meet.
+     - **Circular**: the last position leads back to the first.
+     - **Mirrored**: out and back; both ends sound the same.
+     - **Stepped**: plateaus with deliberate jumps.
+   - Give the axis parameters with **Add Parameter to X / Y**. Each has a start and end, a range and offset, a curve (Linear, Exp, Log, S, Steps) and Reverse.
+   - **Base values** sets every parameter where no axis drives it. **Spectral character** sets the bandwidth, the level (bank or wave peak), the evolution scale and the harmonic ladder.
+2. **Protected anchors.**
+   - Capture a source with **Pull from Editor** (left column): a table, a wave, a range or keyframes.
+   - Choose **One wave**, **Along a row** or **Along a column**, then **Add Anchors**.
+   - Anchors are written exactly as captured. The landscape is filled between them and processed less and less towards each one:
+     - **Processing radius** sets how far that takes;
+     - **Source preservation** sets how much of the anchors' own sound is kept everywhere;
+     - **Smooth** suits single waves, **Laplace** suits whole rows or columns.
+3. **Hardware profile.** Choose whether X selects the file or the wave, and optionally reverse either order. This mapping is **unverified**: nobody has published which knob picks the file, so keep it as it is until the measurement in `docs/phase2/HARDWARE_MEASUREMENT.md` has been done.
+4. **Generate Landscape into Bank …** writes the 32 files into the staged card. Locked slots are kept, and nothing reaches the card until **Commit to Card**. **Discard** and **Undo Commit** work as in Standard.
+5. **32 × 32 bank map** (right column).
+   - Eight heatmaps: fundamental strength, brightness, spectral complexity, RMS, morph continuity, high-frequency energy, waveform similarity and harmonic pitch. Abrupt edges are drawn in red, deliberate steps in grey.
+   - Hover over a cell to see its card file and wave. The continuity summary lists diversity, coherence, abrupt transitions and the worst crossfade dip.
+   - **Analyse Staged Bank** and **Analyse Card Bank** analyse any bank, including imported ones.
+6. **32 × 32 preview.** This is a separate mode from the editor's 8 × 8 Grid XY View, which still works as before.
+   - Press **Play**, then click or drag on the map, or use the X and Y sliders.
+   - **Bilinear crossfade** and **Nearest cell** are two **software approximations**. How the module itself interpolates hasn't been measured, so this is not an Osiris emulation.
+   - **X CV / Y CV** simulate modulation: sine, triangle, saw, sample & hold, random walk or envelope, each with its own rate, depth and offset. **Circular movement** traces a circle.
+   - **Hear: Nearest anchor** compares a position with the source it came from.
+
+Projects save the designer, the mapping and a record of every committed landscape bank. A reopened project can make each bank again exactly.
+
+**Things to listen for on the module:**
+- Does turning X move between files or between waves?
+- Are there clicks or steps while sweeping?
+- Do the preset banks sound smooth?
+
+The diagnostic pack (`osiris-diagnostic-wavpak.zip` on the `ci-results/dev/osiris-phase2` branch) is designed to answer the first two questions with a recording.
+
 ## Export to the SD card
 
 Exporting is unchanged and stays on the SD Card page: **Export to SD Card...**, choose the card or a folder, and choose what to do with an existing Osiris folder (back it up, or merge). Nothing is ever written to a card automatically. A complete WavPak is 128 files: `Osiris/A` to `Osiris/D`, 32 files each, named `Osiris_<bank>_<pack>_<n>.wav`, 16-bit PCM mono 44.1 kHz, 8,192 samples (32 waves × 256).

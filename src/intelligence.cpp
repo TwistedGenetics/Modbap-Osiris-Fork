@@ -1008,6 +1008,10 @@ void scriptClearAnchors() {
 	prof.anchors.clear();
 }
 
+void scriptAnchorSource(int id) {
+	anchorSnapshot = id;
+}
+
 bool scriptGenerate(Host &h) {
 	return generateInto(h);
 }

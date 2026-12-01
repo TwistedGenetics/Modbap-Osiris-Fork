@@ -623,6 +623,11 @@ void addIntelligenceSteps() {
 		click("Generate WavPak...");
 	}, [] { return idle() && wavpakDialogOpen(); }, "");
 	add([] {
+		// The same source on every run: the test bank, reloaded into the editor (the legacy screenshot pages of the
+		// full run blank some of the editor's waves, which would change the landscape from one run type to another)
+		const char *bank = getenv("OSIRIS_SCREENSHOT_BANK");
+		int n = currentBank.loadWAV(bank ? bank : "banks/ROM A.wav");
+		report << "      editor reloaded from the test bank for the Phase 2 source (" << n << " waves)\n";
 		wavpakSetMode(0);
 		wavpakSetBankTab(0);
 		click("scope:Table");
@@ -650,6 +655,7 @@ void addIntelligenceSteps() {
 		click("xybank:Bank B");
 		click("topology-Y:Mirrored");
 		click("Add Parameter to X");
+		intel::scriptAnchorSource(p2Snapshot); // the source just captured (the full run has an older one too)
 		click("placement:Along a row");
 		click("Add Anchors");
 	}, idle, "p2-02-designer-anchors");

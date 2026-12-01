@@ -59,6 +59,8 @@ void scriptMapping(bool xSelectsFile, bool reverseFile, bool reverseWave);
 row y; 2 along column x. False if the snapshot doesn't exist. */
 bool scriptAnchors(int id, int placement, int x, int y, int wave);
 void scriptClearAnchors();
+/** The captured source the designer's Add Anchors button uses */
+void scriptAnchorSource(int id);
 /** Generates (synchronously) into the staged card; false with the reason in the window's message */
 bool scriptGenerate(Host &h);
 /** Moves the preview to a design position (and stops the CV simulation); stepped = nearest-cell model */
