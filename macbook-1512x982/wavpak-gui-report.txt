@@ -1,0 +1,44 @@
+Generate WavPak: automated GUI run at 1512x982
+export folder: gui-linux/1512x982/export (a plain folder; no SD card is touched)
+
+      layout wavpak-01-sdcard-button: 2 buttons, 0 problems
+      layout wavpak-02-window: 60 buttons, 0 problems
+      layout wavpak-03-four-bank-config: 62 buttons, 0 problems
+      layout wavpak-04-pull-from-editor: 68 buttons, 0 problems
+PASS  Pull from Editor left the editor's waves unchanged
+      layout wavpak-05-source-preview: 68 buttons, 0 problems
+      layout wavpak-06-mutation-controls: 54 buttons, 0 problems
+      layout wavpak-07-advanced-dsp: 58 buttons, 0 problems
+      layout wavpak-08-progress: 66 buttons, 0 problems
+      layout wavpak-09-pack-generated: 74 buttons, 0 problems
+      unresolved after generating: 2
+      layout wavpak-10-unresolved: 76 buttons, 0 problems
+      unresolved after one retry: 2
+PASS  every unresolved slot was resolved by a user action (retry, accept best valid, leave)
+      layout wavpak-11-audition: 58 buttons, 0 problems
+      layout wavpak-12-commit-confirm: 60 buttons, 0 problems
+PASS  the card holds 128 tables after Commit (128)
+PASS  the locked slot A1 kept its table
+      layout wavpak-13-sdcard-with-pack: 2 buttons, 0 problems
+      layout wavpak-14-export-dialog: 4 buttons, 0 problems
+      layout wavpak-15-export-summary: 3 buttons, 0 problems
+PASS  export wrote 128 files (128)
+PASS  exported folder: PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0
+PASS  Cancel in the export dialog changed nothing on disk
+PASS  merge export: 128 replaced files moved to gui-linux/1512x982/export/Osiris_backup_20261201-121325
+PASS  after merge: PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0
+PASS  backup export: previous folder kept as gui-linux/1512x982/export/Osiris_backup_20261201-121325_2
+PASS  after backup: new folder PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0; backup PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0
+PASS  project saved with its WavPak session 
+PASS  project reopened 
+PASS  reopened card is identical
+PASS  the session in the project loads 
+PASS  the reopened session can be regenerated
+      regenerated from the reopened session: 125 of 125 first-run tables identical (samples and provenance)
+PASS  regenerating from the reopened project reproduces every first-run table
+      layout wavpak-16-after-undo: 58 buttons, 0 problems
+PASS  Undo Commit put the card back as it was before generating
+PASS  the editor's waves are unchanged after the whole run
+
+34 scripted clicks delivered to visible, enabled buttons
+RESULT: PASS
