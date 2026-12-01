@@ -57,6 +57,7 @@ def main():
     ap.add_argument("--label-a", default="A")
     ap.add_argument("--label-b", default="B")
     ap.add_argument("--target-lsb", type=int, default=None)
+    ap.add_argument("--details", type=int, default=3, help="clean tables outside the target to diagnose in detail")
     args = ap.parse_args()
     a = load(args.a_bin, args.a_manifest)
     b = load(args.b_bin, args.b_manifest)
@@ -67,6 +68,7 @@ def main():
     vintage = [n for n in a if is_vintage(n)]
     target = args.target_lsb if args.target_lsb is not None else 1
     outside = report(a, b, clean, target, "%s vs %s, clean tables" % (args.label_a, args.label_b))
+    details(a, b, clean, target, args.details)
     if vintage:
         print()
         report(a, b, vintage, target, "%s vs %s, vintage tables (quantised on purpose)" % (args.label_a, args.label_b))
@@ -75,6 +77,31 @@ def main():
         sys.exit(1)
     if args.target_lsb is not None:
         print("Target met: every clean-table sample within +-%d step(s)" % target)
+
+
+def details(a, b, names, target, limit):
+    """Where a clean table misses the target: per-wave float differences, and the harmonics that differ most"""
+    shown = 0
+    for name in names:
+        qa, qb = to16(a[name]), to16(b[name])
+        if not (np.abs(qa - qb) > target).any() or shown >= limit:
+            continue
+        shown += 1
+        diff = np.abs(a[name].astype(np.float64) - b[name].astype(np.float64)) * 32767.0
+        print()
+        print("Detail: %s" % name)
+        print("  per-wave max float difference, in 16-bit steps:")
+        print("  " + " ".join("%.2f" % x for x in diff.max(axis=1)))
+        w = int(np.argmax(diff.max(axis=1)))
+        fa = np.fft.rfft(a[name][w].astype(np.float64))
+        fb = np.fft.rfft(b[name][w].astype(np.float64))
+        delta = np.abs(fa - fb)[1:128] / (N / 2) * 32767.0
+        top = np.argsort(-delta)[:6] + 1
+        print("  wave %d: peak %.6f vs %.6f; harmonics differing most (k: level A, level B, phase A, phase B, |difference| in steps):"
+              % (w, np.abs(a[name][w]).max(), np.abs(b[name][w]).max()))
+        for k in top:
+            print("    %3d: %.6f %.6f %+.6f %+.6f %.2f" % (k, abs(fa[k]) / (N / 2), abs(fb[k]) / (N / 2), np.angle(fa[k]),
+                                                   np.angle(fb[k]), delta[k - 1]))
 
 
 def is_vintage(name):
