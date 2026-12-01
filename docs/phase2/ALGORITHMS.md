@@ -166,3 +166,221 @@ These are descriptors. They are not validated measures of how a bank sounds on t
 | One bank gain (clip guard) | A per-wave guard when anchors are present | A single gain dropped every generated wave about 7.5 dB below the anchors next to it (RMS 0.227 against 0.536 in the same ROM A case). |
 | Ladder phase from the source at the output harmonic | Shared map h·φ₁ | The source's phase at a harmonic flips when that harmonic's amplitude passes through zero (a sine-to-triangle blend). This gave a −46 dB crossfade dip between neighbouring cells; with the shared map the dip is −4.4 dB. |
 | Abrupt rule: global median + 6 MAD | Local spike rule (§7) | Gradual changes in step size (dark to bright) were flagged as abrupt. The local rule finds the noise-row negative control (64 edges at the row, none elsewhere) and flags nothing in any preset. |
+
+---
+
+# Engineering response 09: P2-1a to P2-1e and P2-2
+
+## 10. P2-1a: source transition zones
+
+Code: `generate()` in `landscape.cpp`. Options: `Profile::transition`. Everything here is **[OURS]**.
+
+**Modes and widths**
+
+| Mode | Zone width |
+| --- | --- |
+| Original | No zone. Bit-identical to P2-1. |
+| Soft | 2 cells per axis |
+| Medium | 4 cells per axis |
+| Deep | 8 cells per axis |
+| Custom | `radiusX`, `radiusY` |
+| Adaptive | Per anchor and per axis: w = clamp(2 + D/6, 2, `adaptiveMax`) |
+
+- **Adaptive's D** is the mean, over the anchor's non-anchor neighbours on that axis, of: edge distance (§7) + |Δ centroid| + ½·|Δ fundamental dB| + 2·phase deviation. It is measured between the anchor and the P2-1 field (§5) rendered at that neighbour. So it combines:
+  - spectral distance;
+  - relative harmonic phase;
+  - fundamental amplitude;
+  - RMS;
+  - waveform correlation;
+  - centroid;
+  - harmonic energy distribution.
+- **Directional**: an axis whose neighbours are all anchors gets no zone. A table placed along a row passes its character across the row, not along it.
+- Anchors that touch (a row or a column) share the widest width of the group, so the character is passed on evenly.
+- **Influence** of anchor a at a cell: u = sqrt((dx/w_x)² + (dy/w_y)²), with wrapped distances on circular axes. Then s_a = curve(u):
+  - raised cosine ½(1 + cos πu);
+  - smoothstep 1 − u²(3 − 2u);
+  - linear 1 − u;
+  - Gaussian e^{−4.5u²}.
+  - All are zero for u ≥ 1, except the Gaussian, which is cut below 10⁻³.
+- The cell follows the source with the largest s_a. Its influence is s = amount · s_a.
+- **Mixing** the field spectrum F with the source spectrum G (both harmonics 1–127):
+  - **Harmonic energy**: |B_k|² = (1 − s)|F_k|² + s|G_k|².
+  - **Phase-coherent**: d₁ = wrap(arg G₁ − arg F₁). Both sides are moved to a common alignment: F_k·e^{iks d₁} and G_k·e^{−ik(1−s) d₁}. Their fundamentals then coincide, shared harmonics add instead of cancelling, and at s = 0 F is unchanged.
+  - The phase is that of the mix. Only where the mix cancels exactly is the more reliable (more heavily weighted) side's phase used. An earlier version switched below 30 % of the magnitude; that switch made neighbouring cells jump and was flagged abrupt.
+  - **Preserve fundamental**: harmonic 1 uses √s, so it follows the source further out.
+  - **Protect source gain**: the cell's energy is set to exp((1 − s)·ln E_F + s·ln E_G), i.e. the level moves in dB.
+- **Processing** (the parameter field's amount α, §5) and everything after it (ladder, nonlinear steps, bandwidth) are unchanged. Intentional steps and harmonic-ladder rungs are therefore never smoothed. Test: same intentional-edge count and identical pitch multiples in every cell, Deep against Original.
+- **Silent sources** (no energy) keep their place but have no zone and no weight in the field. A notice says so. In Original mode they still weigh in the field, as in P2-1.
+- **Conflicts**: two non-silent sources whose zones overlap (ellipse test on the summed widths) with a distance above 20 are reported (up to 3 by position, then a count). Neither is changed; each cell follows the nearer source.
+
+**ROM A fixture** (`p2-1a-rom-a-row.tsv`): the editor's 32 waves along row Y = 1, Analogue Morph, seed `0123456789ABCDEF`.
+
+| Mode | Abrupt within | Abrupt out of the anchors | Max neighbour distance | Max RMS step (dB) | Worst crossfade dip (dB) | Diversity | ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Original | 0 | **92** | 54.2 | 8.83 | −2.6 | 4.10 | 89 |
+| Soft | 7 | 52 | 57.3 | 8.83 | −17.4 | 4.10 | 94 |
+| Medium | 3 | 35 | 60.5 | 8.60 | −15.0 | 4.10 | 111 |
+| Deep | 0 | **7** | 61.9 | 7.56 | −19.2 | 4.44 | 124 |
+| Adaptive | 0 | **7** | 61.9 | 7.56 | −19.2 | 4.44 | 98 |
+
+What the table shows:
+- Every mode keeps the sources bit for bit.
+- Cells outside the zones are bit-identical to Original: 768 of 768 with Deep, so the axes' parameter progression is untouched.
+- Diversity doesn't fall. It rises from 4.10 to 4.44, so the improvement isn't bought by flattening the landscape.
+
+**What smoothing does not fix (limitations)**
+- The ROM A waves differ a lot from each other, with distances up to 76 between neighbouring anchors.
+- Inside a zone, each column inherits its own source, so the row's own differences reappear, fading, in the rows next to it. This explains the larger maximum distance and the deeper worst dip, both on X edges inside the zones; the step *across* the row is what improves.
+- Soft and Medium squeeze a large mismatch into 2–4 cells, so some steps stay abrupt.
+- Maximum fundamental step (60 dB in every mode) is saturated by source waves without a fundamental (M6-2). The median would be a better statistic; it is listed for the next report.
+
+**Cost**: one extra field render per anchor neighbour (Adaptive) and the per-cell mixing, about +10–35 ms per landscape. The comparison (Original) result shown in the window costs one more generation.
+
+## 11. P2-1b: limits of the P2-1 interpolation, and the clip guard
+
+**Shepard 1/d⁴**
+- Cost: O(cells × anchors).
+- Weak spots:
+  - far from every anchor, it tends towards an average of all anchors;
+  - with many dissimilar anchors close together, the plateaus are narrow and the transitions between them steep.
+- It has no notion of lines (that's what Laplace and the P2-1a zones are for).
+
+**Laplace**
+- Cost: one SOR solve per anchor (fixed sweep order, tolerance 10⁻¹³, up to 20,000 sweeps). That is about 0.6 s for a 32-anchor row on the CI machine.
+- It makes cusps at isolated points.
+
+**Power interpolation**
+- It keeps energy.
+- It can't create a harmonic no anchor has.
+- Phase comes from the complex mix, so where anchors have opposite phases the result is set by the stronger weight. This is a judgement, not an average.
+
+**The local abrupt rule** (§7)
+- Weakness: a uniformly rough line (every edge large) is never flagged, because every edge is compared with its neighbours. This is why the steps between ROM A anchors are not "abrupt" though they are large.
+- `betweenAnchors` and `atAnchor` report them separately.
+
+**Per-wave clip guard**: gain steps were measured between neighbouring cells, on the ROM A row in Original mode.
+- **Up to 2.45 dB** per wave: an unwanted spatial gain discontinuity.
+- Now a **lower envelope**: G(c) = min over clipping cells h of (g_h + slope · |c − h|), capped at 0 dB, with a default slope of 0.5 dB per cell.
+  - It is never above the per-wave gain, so it never clips.
+  - It changes by at most slope · distance between cells: measured 0.50 dB.
+  - Cost: O(cells × clipping cells).
+  - Profiles saved before this load with slope 0 (per wave), so P2-1 projects reproduce exactly.
+
+## 12. P2-1c: landscape diagnostics
+
+`diagnose()` reports the following. None of them rejects anything; Phase 1's independent-table diversity thresholds are not applied to landscapes.
+- Exact duplicate files (lines along the file axis).
+- Repeated rows and columns.
+- Static regions: connected cells joined by identical neighbours.
+- Cells in intentional plateaus.
+- Local continuity and overall diversity.
+
+An identical pair is **intentional** when the axis explains it:
+- a mirrored axis (positions equal); or
+- no parameter on that axis changes between the two lines (a stepped topology, stepped curves, or an unused axis).
+
+Tests:
+- Analogue Morph: no findings.
+- Mirrored X: 16 repeated files, all counted as intentional.
+- Stepped X: plateaus, not static cells.
+- Negative controls: a copied file, and a 6 × 6 identical block, are found (1 duplicate file, 1 repeated column, a 36-cell static region).
+
+## 13. P2-1d: genetic mutation in the landscape
+
+| | Spectral evolution (parameter `mutation`) | Genetic mutation (parameter `genetic`) |
+| --- | --- | --- |
+| What | Seeded band-limited spatial noise on each harmonic's level and phase | Phase 1's `evo::mutate` |
+| Operations | Level, phase | Harmonic amplitude, relative phase, spectral envelope, tilt, add/remove, formants, nonlinear; movement, preservation, protected fundamental and harmonics |
+| Where | Every cell | Each column is one evo table along Y, with the same seed and settings for every column; the operation strengths are scaled by the column's mean Genetic value |
+| Smooth because | Low spatial frequencies only | The engine's own trajectories along Y; strengths smooth across X |
+| Anchors | Processed less near them (α) | Protected waves: copied exactly |
+
+How it runs:
+- It runs after the field and the cell rendering, before the level stage.
+- Columns whose strength is 0 are untouched. Test: column X = 1 is bit-identical with and without a 0→1 Genetic ramp on X.
+- Deterministic, with no abrupt edges in the test.
+- Limitation: the trajectory always runs along Y (columns). Mutating along X would need the same per-row treatment; it is not offered yet.
+
+## 14. P2-1e: the harmonic ladder's −4.43 / −4.52 dB
+
+**Where the dips are**
+- The worst non-intentional crossfade dips of the Harmonic Ladder preset are on **X and diagonal edges at rung ×8**. The Y edges are 0.00 dB.
+- Along X the shape changes (sine to square), which turns the fundamental's phase φ₁ from 0 to π/2.
+- The shared phase map gives harmonic h the phase h·φ₁, so at rung ×8 every harmonic turns at least 8 times as fast as the fundamental. Neighbouring X cells are then less correlated, which a time-domain crossfade would hear as a dip.
+- This is the expected cost of a phase map that never cancels between rungs (§4). It is not a level change in any wave: rung energies are matched.
+- Controlled Chaos's −4.52 dB comes from its fold and mutation, not from the ladder.
+
+**Blending inside a cell** (continuous Harmonic Pitch, X = 21, level along Y)
+
+| Blend | Lowest level between rungs | Largest step between neighbours |
+| --- | --- | --- |
+| Linear (default; presets unchanged) | −2.86 dB | 1.49 dB |
+| Equal power | 0.00 dB | 1.04 dB |
+| Energy compensated | 0.00 dB | **0.00 dB** |
+
+- Mixing two rungs with mostly different harmonics loses up to 3 dB with a linear blend, which is expected for uncorrelated content.
+- Energy-compensated keeps the level exactly.
+- None of these is a model of the module: how the Osiris crossfades is unmeasured (M2, M3).
+
+## 15. P2-2: intelligent bank sorting
+
+Code: `src/banksort.*`. Sorting moves whole `CardSlot`s; nothing else is touched.
+
+**Modes**
+
+| Mode | Order |
+| --- | --- |
+| Spectral similarity | Seriation on average-spectrum distance (energy-weighted dB difference + level difference) |
+| Smooth XY transitions | Seriation on wave-by-wave distance: the transition a crossfade between files makes, averaged over the 32 waves |
+| Brightness | Centroid |
+| Fundamental energy | Fundamental share, high first |
+| Harmonic complexity | Entropy |
+| RMS | Level |
+| Warm to bright | Centroid + 20 × HF share |
+| Harmonic pitch | Pitch multiple, then centroid |
+| User priorities | A weighted sum of z-scored features |
+
+Any mode can be descending.
+
+**Seriation**
+- For each starting table, a nearest-neighbour fill of the movable slots in slot order, taking fixed tables into account.
+- Then pairwise swaps and reversals of fully movable runs, until nothing improves (at most 200 passes).
+- Deterministic: fixed visiting order, strict improvement only.
+- If no order improves on the bank's own, it is left unchanged.
+
+**Fixed slots**
+- Locked slots;
+- slots holding OSIRIS INTELLIGENCE anchor waves (unless turned off);
+- empty slots (they stay empty, so bank boundaries and filled positions don't change).
+
+**Coherent landscapes**
+- A bank counts as coherent when either:
+  - at least half its tables carry `xy=` provenance; or
+  - its neighbour distance is below 0.35 × the mean distance between random pairs.
+- Such a bank is refused unless the user allows it explicitly.
+- When allowed, seriation never makes it worse, and a feature order that makes neighbours less alike is reported as degrading the structure.
+- Independent tables and landscapes differ in kind: a landscape's file order *is* its X (or Y) axis.
+
+**Records**
+- The window moves each table's Phase 1 record and regeneration count with it, so a sorted Phase 1 table still reproduces.
+- Each sort is recorded in the intelligence session as the permutation.
+- Undo and Redo go through the transaction.
+
+**Tests** (`sorting_test`, 35 checks)
+
+| Test | Result |
+| --- | --- |
+| A shuffled 32-table bank with 3 locked slots and an empty one, smooth XY | Neighbour distance 8.34 → 1.46 (the unshuffled bank: 0.72) |
+| Every table kept | Multiset of PCM hashes, names and provenance unchanged |
+| Locked and empty slots | In place |
+| Determinism | Same order on a second run |
+| Undo, redo, undo | Exact |
+| Sorting a sorted bank | Changes nothing |
+| Feature modes | Monotone in their keys |
+| Coherent landscape | Refused, or warned about when allowed |
+| Harmonic pitch on shuffled ladder rows | ×1 first, ×8 last, rising throughout |
+
+Negative controls:
+- a duplicated table is caught by the exactness check;
+- an anchor slot stays put;
+- a noise bank gives only a negligible "improvement" (17.25 → 17.05), with the caution that the number is not a listening judgement.

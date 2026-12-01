@@ -1,3 +1,57 @@
+# Osiris Phase 2 progress report 2: engineering response 09 (P2-1a to P2-1e) and P2-2
+
+- **Branch:** `dev/osiris-phase2`. Not merged. No release. DSP-Lab not touched. `dev/wavpak-phase1` preserved.
+- **Algorithms:** `ALGORITHMS.md` §10–§15.
+- **Development build:** `OsirisEdit-1.1-mac-arm64.zip` on `ci-results/dev/osiris-phase2`.
+
+## Status
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| P2-1a source transition smoothing (Original, Soft, Medium, Deep, Adaptive, Custom; four curves; independent X/Y widths; source influence; preserve fundamental; protect source gain) | Done | ROM A row (difficult-source fixture): abrupt steps out of the anchor row 92 (Original) → **7** (Deep, Adaptive); 0 within the landscape; sources bit for bit; outside the zones identical to Original (768 of 768); diversity 4.10 → 4.44 |
+| P2-1a tests: multiple anchors, opposing phases, silent sources, conflicting sources, ladder steps kept | Done | `landscape_test`; opposing phases: 0.00 dB between them; silent: no zone, no field weight; conflicts reported, neither source changed |
+| P2-1a window: Source Transition section, before/after maps (Compare), A/B audition | Done | GUI run: Before plays the Original (match 1.000), After the smoothed (1.000); the two differ at the test cell (0.797) |
+| P2-1b limitations, cost, per-wave gain discontinuities | Measured and fixed | Per-wave clip-guard steps were up to **2.45 dB** between neighbours; the new envelope limits them to **0.50 dB** without ever clipping. Profiles saved before this load unchanged. |
+| P2-1c landscape diagnostics | Done | Duplicates, repeats, static regions against intentional plateaus and mirrors; negative controls caught |
+| P2-1d genetic mutation (Phase 1 engine) in the landscape | Done | `evo::mutate` per column, strengths from the Genetic field across X, anchors protected; deterministic; no abrupt edges. Its own window section, distinct from Spectral evolution. |
+| P2-1e ladder −4.43 / −4.52 dB | Explained; blends added | The dips are on X edges at rung ×8: the shared phase map turns harmonic h at h·φ₁ while the shape changes. They are not a level loss. Equal-power and energy-compensated blends added; energy-compensated keeps the level exactly (largest step 0.00 dB, against 1.49 dB linear). |
+| P2-2 intelligent bank sorting (9 modes, user priorities, descending) | Done | `sorting_test` 35 checks: shuffled bank 8.34 → 1.46 (unshuffled 0.72); exact; locked and empty slots kept; deterministic; undo, redo exact; coherent landscapes refused unless allowed; harmonic order ×1 → ×8; negative controls |
+| P2-2 window: Intelligent Bank Sorting, before/after continuity maps, Redo Commit | Done | GUI run: refused by default; explicit sorts exact; locked slot kept; commit, undo, redo, undo exact |
+| Regression | Pass | Every Phase 1 suite unchanged; full GUI run (Phase 1 + Phase 2) at 1024×653: **97 PASS**, `RESULT: PASS` |
+
+## Issue register (Phase 2)
+
+| ID | Issue | Status |
+| --- | --- | --- |
+| P2-1a | Smoothing a rough source row | Done. Remaining: inside the zones the row's own differences reappear, fading, along X (worst dip −19 dB on those X edges, against −2.6 in Original). That is the source's character being passed on as specified. **Source influence** and the curve control how much. Your listening decides the default (Adaptive is provisional). |
+| P2-1b | Gain discontinuities from the per-wave guard | Fixed (envelope); documented limitations (§11) |
+| P2-1c | Landscape diagnostics | Done |
+| P2-1d | Genetic mutation | Done along Y; along X not yet offered |
+| P2-1e | Ladder dips | Explained; blends offered; Linear stays the default so existing presets don't change |
+| P2-2a | Fundamental-stability statistic saturates (60 dB) on sources without a fundamental | Use the median next time; ties to M6-2 |
+| HW | Orientation, interpolation and playback unmeasured | Diagnostic pack ready |
+
+## Carried forward from Phase 1
+
+- Configurable silent-wave repair (M6-1).
+- Missing-fundamental diagnostics (M6-2).
+- Native macOS usability testing (OS-021).
+- Musical threshold evaluation (M4-1).
+- Hardware validation.
+
+None of these was changed by this report.
+
+## Next
+
+The remaining approved milestones, with their identifiers kept:
+- P2-3 spectral character and anti-harshness;
+- P2-4 complete Harmonic Ladder controls;
+- P2-5 complete XY auditioning and CV simulation;
+- P2-6 Sweet Spot Finder and region-based generation;
+- P2-7 physical hardware validation, the Phase 2 fixture package and reference WavPak analysis.
+
+---
+
 # Osiris Phase 2 progress report 1: milestone P2-1
 
 - **Branch:** `dev/osiris-phase2`, based on `b42894c` (Phase 1 and the research proposal). `dev/wavpak-phase1` is unchanged, as the stable baseline.
