@@ -20,7 +20,7 @@ All five are implemented in generator version 2. For each one this report gives 
 
 Throughout:
 - **Version 1 is still byte-identical to build 11** on Apple Silicon and Linux (884 fixture tables). The existing editor uses version 1 and its behaviour is unchanged.
-- **Version 2 still meets the ±1-step cross-platform target** on clean tables, now including the Milestone 2 options. Final figures are in the "CI" section.
+- **Version 2 still meets the ±1-step cross-platform target** on clean tables, now including the Milestone 2 options: 850 tables, 0 samples outside ±1 step, worst spectral difference −116.6 dB.
 - Nothing from items 10–19 has started. That covers Pull from Editor, snapshots, genetic source mutation, the bank planner and the WavPak UI.
 
 Final engineering acceptance is not claimed.
@@ -93,7 +93,7 @@ A sample difference counts phase changes that may be inaudible on a held tone, s
 
 Vintage stays separate from the clean tests and its algorithms are unchanged. `compare_repro.py` now checks every vintage discrepancy against the table's own quantisation level. The level size is found as the largest common divisor of the gaps between the distinct values.
 
-On the Milestone 1 data, all 192 vintage discrepancies beyond ±1 step are whole single quantisation levels, and none are anything else. This is consistent with a value near a quantiser threshold rounding differently. The latest CI figures are under "CI" below.
+On the Milestone 1 data, all 192 vintage discrepancies beyond ±1 step are whole single quantisation levels. In the latest CI run, all 196 are. None are anything else. This is consistent with a value near a quantiser threshold rounding differently.
 
 ### M1-4: editor morph rule
 
@@ -173,7 +173,7 @@ Glassy's brightness jumps fell from 90 to 0. From grit 0 to 10⁻⁴, no sample 
 - `item6_Sync_v1/v2_grit0`: the aliasing difference is subtle, −37 dB.
 - `item6_SyncSquare_v1/v2_grit050`: version 1 is amplified rounding noise; version 2 is a narrowed pulse.
 
-**Performance.** 0.20 ms per table on Apple Silicon (v1 0.11 ms).
+**Performance.** About 0.2 ms per table on Apple Silicon, against 0.11 ms for version 1.
 
 **Limitation.** Folds are steep: up to 0.85 sample change per 0.01 of grit. This is continuous, and version 1 has the same character. The fold of the band-limited slave differs from the ideal fold by up to −35.5 dBFS; that is a timbre difference, not an error.
 
@@ -250,21 +250,27 @@ Preserve-source-gain is deferred to item 11, as approved.
 
 ### CI
 
-**Final run on this report's commit: pending.** This section will be filled in from `ci-results/dev/wavpak-phase1` when the run completes. The run on `9fa4a72` (items 5–6) passed:
-- Version 1 is byte-identical to build 11 on Mac and Linux.
-- Version 2 clean tables, Mac against Linux: 748 tables, 0 samples outside ±1 step, worst spectral difference −109.1 dB.
-- Vintage, reported separately: 196 samples beyond ±1 in 47 of 204 tables.
+Run 46567240817 on `1ae970d` (this report's content) passed all three jobs. Files are in `milestone-2/` (copied from `ci-results/dev/wavpak-phase1`).
+
+- **Version 1** is byte-identical to build 11: 884 tables on Darwin arm64 and on Linux x86-64.
+- **Version 2 clean tables, Mac against Linux:**
+  - 850 tables, including the 102 new option fixtures (7,520,256 samples).
+  - 0 samples outside ±1 step.
+  - Worst spectral difference −116.6 dB (Talking, Acid). In report 2 it was −109.1 dB (Sync); Sync is now −118.0 dB.
+- **Version 2 vintage tables**, reported separately: 196 samples beyond ±1 step in 47 of 204 tables. All 196 are whole single quantisation levels and none are anything else (M1-3).
+- **Version 1 Mac against Linux**, for comparison: 844,874 clean samples outside ±1 step, unchanged from report 2.
+- **Unit tests on the Mac**: 1617, 68 and 2494 checks (existing suites) and 129 (`wavpak_test`), all passing.
 
 ### Performance
 
-Time per table in milliseconds, one thread, recipe defaults. Run on `9fa4a72`; the full per-recipe tables are in `milestone-2/`.
+Time per table in milliseconds, one thread, recipe defaults, from the same CI run (`milestone-2/timing-*.txt`):
 
 | Platform | v1 mean | v2 mean | v2 slowest | 128 tables, v1 / v2 |
 | --- | --- | --- | --- | --- |
-| Apple Silicon (macos-15 runner) | 0.15 | 0.78 | about 2.5 (Talking) | 19 / 99 |
-| Linux x86-64 (ubuntu-24.04 runner) | 0.25 | 0.78 | | 32 / 100 |
+| Apple Silicon (macos-15 runner) | 0.15 | 0.78 | 2.38 (Talking) | 20 ms / 100 ms |
+| Linux x86-64 (ubuntu-24.04 runner) | 0.16 | 0.49 | 1.28 (Talking) | 21 ms / 63 ms |
 
-Version 2's cost is the double-precision spectral morph for the bass recipes. A 4 × 32-table pack takes about 0.1 s.
+Version 2's cost is the double-precision spectral morph for the bass recipes. A 4 × 32-table pack takes about 0.1 s. The CI runners are shared virtual machines, so expect some run-to-run variation.
 
 ## Tests executed
 
@@ -272,7 +278,7 @@ Version 2's cost is the double-precision spectral morph for the bass recipes. A 
 | --- | --- | --- |
 | `wavpak_test` | Linux container, CI Mac and Linux | 129 checks, 0 failed (96 at the start of Milestone 2) |
 | `legacy_check.sh` | Linux container, CI Mac and Linux | v1 byte-identical (884 tables); v2 repeatable (1,054 tables) |
-| Cross-platform v2, `--target-lsb 1` | CI | See CI above |
+| Cross-platform v2, `--target-lsb 1` | CI | 850 clean tables, 0 samples outside ±1 step |
 | `boundary_study`, `slider_effect`, `sync_reference`, `levels_study` | Linux container | Outputs in `milestone-2/` |
 | `render_audition` | Linux container | 54 WAVs on the evidence branch |
 | Existing unit tests (`make test`) | CI Mac | Pass (needs SDL; not runnable in the container) |

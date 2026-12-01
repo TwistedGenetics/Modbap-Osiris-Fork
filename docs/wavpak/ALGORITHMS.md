@@ -175,7 +175,7 @@ The closed form against the slave sampled 2²⁰ times per cycle at sample midpo
 
 The unit tests repeat this against 2¹⁶-point integration.
 
-**Cross-platform.** Sync's worst Mac-against-Linux spectral difference improved from −109.1 dB to −118.0 dB.
+**Cross-platform.** Sync's worst Mac-against-Linux spectral difference improved from −109.1 dB to −118.0 dB. The worst over all clean tables is now −116.6 dB.
 
 ### Limitation
 Folds are steep, so a small grit change can move samples a lot near a fold, by up to 0.85 for a 0.01 grit step. This is continuous but fast, and version 1 has the same character. The unit test checks that the step across grit 0.5 is like its neighbours' steps (1.1×). Version 1 measures 1.9 × 10⁶×.
@@ -277,7 +277,7 @@ Time per table, one thread, recipe defaults, version 1 / version 2:
 
 | Platform | Mean | Slowest version 2 (Talking) | 128 tables |
 |---|---|---|---|
-| Apple Silicon (CI, macos-15) | 0.123 / 0.687 ms | 2.50 ms | 16 / 88 ms |
-| Linux x86-64 (CI) | similar | similar | similar |
+| Apple Silicon (CI, macos-15) | 0.15 / 0.78 ms | 2.38 ms | 20 / 100 ms |
+| Linux x86-64 (CI, ubuntu-24.04) | 0.16 / 0.49 ms | 1.28 ms | 21 / 63 ms |
 
 Full tables are in `milestone-2/timing-*.txt`. Bass recipes cost the most in version 2 because the spectral morph uses a plain 256-point double DFT. Replacing it with the double FFT already used for keyframe analysis is an available optimisation if needed; at about 2 ms per table it is not needed for 4 × 32-table banks.
