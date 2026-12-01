@@ -1,0 +1,15 @@
+Analogue Morph         differing samples       0 of 262144, largest difference 0 PCM steps
+Dark Reese Evolution   differing samples       0 of 262144, largest difference 0 PCM steps
+Bristol Rollers        differing samples       0 of 262144, largest difference 0 PCM steps
+Neuro Matrix           differing samples       0 of 262144, largest difference 0 PCM steps
+Acid Matrix            differing samples       0 of 262144, largest difference 0 PCM steps
+FM Matrix              differing samples       0 of 262144, largest difference 0 PCM steps
+Harmonic Ladder        differing samples       0 of 262144, largest difference 0 PCM steps
+Formant Matrix         differing samples       0 of 262144, largest difference 0 PCM steps
+Organic Evolution      differing samples       0 of 262144, largest difference 0 PCM steps
+Metallic Percussion    differing samples       0 of 262144, largest difference 0 PCM steps
+Vintage Digital        differing samples       0 of 262144, largest difference 0 PCM steps
+Warm Atmospheric       differing samples       0 of 262144, largest difference 0 PCM steps
+Controlled Chaos       differing samples       0 of 262144, largest difference 0 PCM steps
+User Defined           differing samples       0 of 262144, largest difference 0 PCM steps
+largest difference over every preset: 0 PCM steps (target <= 1): PASS

@@ -1,0 +1,9 @@
+fixtures 522 (negative controls 13, all detected: True), pairs 27, packs 3
+FAIL recipe/Acid-v2-seed427: WAV hash differs
+FAIL recipe/Acid-v2-seed427: rms_dbfs = -5.93191803794, manifest -5.93191960783 (tolerance 1e-06)
+FAIL recipe/Acid-v2-seed427: dc_dbfs_max = -94.7233835887, manifest -96.3295986125 (tolerance 1e-06)
+FAIL recipe/Acid-v2-seed427: centroid_mean = 4.09518357255, manifest 4.09518492434 (tolerance 1e-06)
+FAIL recipe/Acid-v2-seed427: fund_phase_jump_max = 6.67425175904e-06, manifest 4.72483231873e-07 (tolerance 1e-06)
+FAIL recipe/Acid-v2-seed427: detectors found ['pcm_rule'], manifest lists []
+FAIL pair v1/Acid-v1-seed427 / recipe/Acid-v2-seed427: identical False, max diff 26, distance 2.61693e-06 against {'pcm_identical': True, 'max_abs_diff_lsb': 0, 'spectral_distance': 0}
+RESULT: FAIL (7 failures)

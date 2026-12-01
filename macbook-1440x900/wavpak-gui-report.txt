@@ -1,0 +1,189 @@
+Generate WavPak: automated GUI run at 1440x900
+export folder: gui-linux/1440x900/export (a plain folder; no SD card is touched)
+
+
+Audio path tests (OS-022): default output (dummy), 44100 Hz
+PASS  an audio output is open (default output (dummy), 44100 Hz)
+      audio reported-defect-empty-editor: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  reported defect reproduced: playing the editor's empty table gives digital silence
+      audio negative-control-stopped: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  negative control: stopped playback is detected as silent
+      layout audio-01-sdcard-playing: 5 buttons, 0 problems
+      audio bank-a-imported: peak 0.303, RMS -16.8 dBFS, DC -0.00098, f0 220.00 Hz (energy on its harmonics 0.9943; blind estimate 220.50 Hz), periodicity 0.9946, clipped 0, non-finite 0, longest zero run 0, centroid std 0.055, 19845 samples
+PASS  imported table, bank A (A3 02Ramp): audible, 220.00 Hz (want 220.00; 0.9943 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio bank-b-imported: peak 0.251, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9962; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.005, 19845 samples
+PASS  imported table, bank B (switched while playing) (B5 14Sawtooth FM 3): audible, 220.00 Hz (want 220.00; 0.9962 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+PASS  switching slots changed the sound (match to the previous slot 0.858329)
+      audio bank-c-64-waves: peak 0.239, RMS -21.6 dBFS, DC -0.00228, f0 220.00 Hz (energy on its harmonics 0.9958; blind estimate 220.50 Hz), periodicity 0.9939, clipped 0, non-finite 0, longest zero run 0, centroid std 0.039, 19845 samples
+PASS  64-wave imported table, bank C, position 9 (C2 ROM B): audible, 220.00 Hz (want 220.00; 0.9958 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio pitch-110: peak 0.310, RMS -16.8 dBFS, DC -0.00206, f0 110.00 Hz (energy on its harmonics 0.9970; blind estimate 109.98 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.077, 19845 samples
+PASS  pitch 110 Hz (A3 02Ramp): audible, 110.00 Hz (want 110.00; 0.9970 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+PASS  negative control: 110 Hz playback measured against 116.5 Hz is detected as the wrong pitch (109.999799 Hz)
+      audio pitch-440-fine+50: peak 0.292, RMS -16.8 dBFS, DC -0.00108, f0 452.90 Hz (energy on its harmonics 0.9942; blind estimate 454.64 Hz), periodicity 0.9931, clipped 0, non-finite 0, longest zero run 0, centroid std 0.002, 19845 samples
+PASS  pitch 440 Hz + 50 cents (A3 02Ramp): audible, 452.90 Hz (want 452.89; 0.9942 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio volume-minus-24: peak 0.076, RMS -28.8 dBFS, DC -0.00025, f0 220.00 Hz (energy on its harmonics 0.9943; blind estimate 220.50 Hz), periodicity 0.9946, clipped 0, non-finite 0, longest zero run 0, centroid std 0.074, 19845 samples
+PASS  volume -24 dB against -12 dB: RMS 11.999754 dB lower (want 12)
+      audio scan-off: peak 0.250, RMS -18.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9941; blind estimate 220.50 Hz), periodicity 0.9989, clipped 0, non-finite 0, longest zero run 0, centroid std 0.018, 35280 samples
+PASS  scanning off: the spectrum stays put (centroid std 0.017897)
+      audio scan-2hz-ping-pong: peak 0.251, RMS -19.4 dBFS, DC 0.00000, f0 219.90 Hz (energy on its harmonics 0.3281; blind estimate 220.50 Hz), periodicity 0.9511, clipped 0, non-finite 0, longest zero run 0, centroid std 2.725, 35280 samples
+PASS  scanning at 2 Hz (ping-pong): the spectrum moves (centroid std 2.724792)
+      audio scan-2hz-backward: peak 0.253, RMS -19.8 dBFS, DC 0.00009, f0 219.98 Hz (energy on its harmonics 0.6326; blind estimate 220.50 Hz), periodicity 0.9723, clipped 0, non-finite 0, longest zero run 0, centroid std 2.574, 35280 samples
+PASS  scanning backward: the spectrum moves (centroid std 2.573710)
+      audio stopped-after-play: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  Stop ends audible playback
+      audio empty-slot: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  an empty slot plays nothing and says so ("Empty slot: nothing to play")
+      audio invalid-slot: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  a slot with invalid samples is refused, plays nothing and says so ("Invalid waveform data: the table has non-finite samples")
+      audio after-screen-switch: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+      audio back-on-sdcard: peak 0.251, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9962; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.005, 19845 samples
+PASS  after the Editor page and back (B5 14Sawtooth FM 3): audible, 220.00 Hz (want 220.00; 0.9962 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio device-reopened: peak 0.251, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9962; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.004, 19845 samples
+PASS  after the output device was reopened (B5 14Sawtooth FM 3): audible, 220.00 Hz (want 220.00; 0.9962 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+PASS  the reopened device reports itself ready: default output (dummy), 44100 Hz
+      layout wavpak-01-sdcard-button: 5 buttons, 0 problems
+      layout wavpak-02-window: 67 buttons, 0 problems
+      layout wavpak-03-four-bank-config: 69 buttons, 0 problems
+      layout wavpak-04-pull-from-editor: 75 buttons, 0 problems
+PASS  Pull from Editor left the editor's waves unchanged
+      layout wavpak-05-source-preview: 75 buttons, 0 problems
+      layout wavpak-06-mutation-controls: 61 buttons, 0 problems
+      layout wavpak-07-advanced-dsp: 65 buttons, 0 problems
+      layout wavpak-08-progress: 73 buttons, 0 problems
+      layout wavpak-09-pack-generated: 81 buttons, 0 problems
+      unresolved after generating: 2
+      layout wavpak-10-unresolved: 83 buttons, 0 problems
+      unresolved after one retry: 2
+      unresolved after Retry Stronger: 2
+PASS  every unresolved slot was resolved by a user action (retry, accept best valid, leave)
+      layout wavpak-11-audition: 65 buttons, 0 problems
+      audio wavpak-window-generated: peak 0.251, RMS -15.0 dBFS, DC 0.00000, f0 219.98 Hz (energy on its harmonics 0.9963; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.000, 19845 samples
+PASS  Generate WavPak window, B: Generated plays the staged table (match 1.000000)
+      audio wavpak-window-source: peak 0.251, RMS -15.0 dBFS, DC 0.00000, f0 220.00 Hz (energy on its harmonics 0.9963; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.000, 19845 samples
+PASS  Generate WavPak window, A: Source plays the source (match 1.000000)
+      layout wavpak-12-commit-confirm: 67 buttons, 0 problems
+PASS  the card holds 128 tables after Commit (128)
+PASS  the locked slot A1 kept its table
+      layout wavpak-13-sdcard-with-pack: 5 buttons, 0 problems
+      layout audio-02-sdcard-generated: 5 buttons, 0 problems
+      audio generated-synthesis-bank-b: peak 0.240, RMS -22.2 dBFS, DC 0.00000, f0 220.00 Hz (energy on its harmonics 0.9943; blind estimate 220.50 Hz), periodicity 0.9944, clipped 0, non-finite 0, longest zero run 0, centroid std 0.143, 19845 samples
+PASS  generated table (random synthesis) (B7 Acid_AF15): audible, 220.00 Hz (want 220.00; 0.9943 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio generated-mutation-bank-c: peak 0.225, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9902; blind estimate 980.00 Hz), periodicity 0.9897, clipped 0, non-finite 0, longest zero run 0, centroid std 0.003, 19845 samples
+PASS  genetically mutated table (source mutation), its loudest wave (C7 Editor table_5A18): audible, 220.00 Hz (want 220.00; 0.9902 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio generated-hybrid-bank-d: peak 0.232, RMS -16.5 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9900; blind estimate 980.00 Hz), periodicity 0.9916, clipped 0, non-finite 0, longest zero run 0, centroid std 0.003, 19845 samples
+PASS  hybrid table, its loudest wave (D7 Editor table_D715): audible, 220.00 Hz (want 220.00; 0.9900 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio generated-bank-a: peak 0.239, RMS -14.6 dBFS, DC 0.00000, f0 220.00 Hz (energy on its harmonics 0.9955; blind estimate 220.50 Hz), periodicity 0.9989, clipped 0, non-finite 0, longest zero run 0, centroid std 0.028, 19845 samples
+PASS  generated table, bank A (A7 Reese_FF3B): audible, 220.00 Hz (want 220.00; 0.9955 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      layout wavpak-14-export-dialog: 7 buttons, 0 problems
+      layout wavpak-15-export-summary: 6 buttons, 0 problems
+PASS  export wrote 128 files (128)
+PASS  exported folder: PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0
+PASS  Cancel in the export dialog changed nothing on disk
+PASS  merge export: 128 replaced files moved to gui-linux/1440x900/export/Osiris_backup_20261201-174042
+PASS  after merge: PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0
+PASS  backup export: previous folder kept as gui-linux/1440x900/export/Osiris_backup_20261201-174042_2
+PASS  after backup: new folder PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0; backup PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0
+PASS  project saved with its WavPak session 
+PASS  project reopened 
+PASS  reopened card is identical
+PASS  the session in the project loads 
+PASS  the reopened session can be regenerated
+      regenerated from the reopened session: 125 of 125 first-run tables identical (samples and provenance)
+PASS  regenerating from the reopened project reproduces every first-run table
+      reproduced from records: 127 of 127 tables (2 from retries, 2 Retry Stronger, 2 accepted best candidates)
+PASS  every generated table on the card reproduces exactly from the reopened project
+      audio reopened-project: peak 0.254, RMS -13.2 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9962; blind estimate 220.50 Hz), periodicity 0.9974, clipped 0, non-finite 0, longest zero run 0, centroid std 0.041, 19845 samples
+PASS  after the project was reopened (B10 Stab_3003): audible, 220.00 Hz (want 220.00; 0.9962 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      layout wavpak-16-after-undo: 65 buttons, 0 problems
+PASS  Undo Commit put the card back as it was before generating
+PASS  the editor's waves are unchanged after the whole run
+PASS  library: bank A saved as "GUI Test Bank"
+      layout wavpak-17-library-overwrite-prompt: 86 buttons, 0 problems
+PASS  library: saving over an existing profile asks first
+PASS  library: renamed
+PASS  library: exported to a file
+PASS  library: deleted after confirmation
+PASS  library: imported back from the exported file
+PASS  library: pack preset saved
+      layout wavpak-18-library-pack-preset: 84 buttons, 0 problems
+PASS  library: pack preset loaded into the window
+
+Phase 2, P2-1: OSIRIS INTELLIGENCE
+      editor reloaded from the test bank for the Phase 2 source (64 waves)
+      layout p2-01-intelligence-mode: 109 buttons, 0 problems
+PASS  a captured source is available for anchors
+      layout p2-02-designer-anchors: 116 buttons, 0 problems
+PASS  designer: the Y axis topology button set Mirrored
+PASS  designer: Add Parameter to X added an assignment (2)
+PASS  Pull from Editor: the captured table placed along row Y = 1 as 32 protected anchors, bit for bit
+      layout p2-03-landscape-generated: 118 buttons, 0 problems
+PASS  the landscape was generated into the staged card
+PASS  staged bank B: 31 files written through the axis mapping (X = file), every wave where the mapping puts it (992 of 992)
+PASS  the locked slot B3 was left as it was
+PASS  every protected anchor is in the staged card bit for bit
+PASS  generating changed nothing on the live card
+      analysis: Diversity (median distance between random cells): 4.44; Coherence ratio (median neighbour distance / diversity): 0.047 (lower is smoother); Neighbour distance, X: median 0.24, 95th 25.34, max 76.38; Y: median 0.17, 95th 3.60, max 12.11; Abrupt transitions: 0 within the landscape; 7 from an anchor into it; 0 between anchors (the source's own); intentional (stepped) boundaries: 0; Worst crossfade dip: -19.2 dB (applies if the module crossfades in the time domain: unverified); Harmonic pitch stability: 98.2% of neighbours share a pitch multiple; 
+PASS  no abrupt transitions within the generated landscape (0; reported separately: 7 steps out of the anchor row, 0 between anchors: the captured table's waves differ a lot from one to the next)
+PASS  mapping X = wave: the same landscape staged transposed (992 of 992)
+      layout p2-04-continuity-map: 118 buttons, 0 problems
+      audio p2-preview-cell: peak 0.239, RMS -25.3 dBFS, DC 0.00000, f0 220.00 Hz (energy on its harmonics 0.9948; blind estimate 220.50 Hz), periodicity 0.9895, clipped 0, non-finite 0, longest zero run 0, centroid std 0.040, 19845 samples
+PASS  32 x 32 preview plays cell X 21, Y 26 (nearest-cell model): match 1.000000
+PASS  negative control: a distant cell matches less (0.564140)
+      audio p2-preview-bilinear: peak 0.239, RMS -25.3 dBFS, DC 0.00000, f0 220.00 Hz (energy on its harmonics 0.9948; blind estimate 220.50 Hz), periodicity 0.9895, clipped 0, non-finite 0, longest zero run 0, centroid std 0.012, 19845 samples
+PASS  32 x 32 preview, bilinear model at X 21.5: the crossfade of its two neighbours (match 1.000000)
+      audio p2-preview-anchor: peak 0.254, RMS -21.7 dBFS, DC 0.00000, f0 220.00 Hz (energy on its harmonics 0.9938; blind estimate 109.98 Hz), periodicity 0.9627, clipped 0, non-finite 0, longest zero run 0, centroid std 0.003, 19845 samples
+PASS  32 x 32 preview plays the protected anchor at X 32, Y 1 (match 1.000000)
+      layout p2-05-cv-simulation: 118 buttons, 0 problems
+      audio p2-preview-cv: peak 0.241, RMS -25.3 dBFS, DC -0.00000, f0 220.06 Hz (energy on its harmonics 0.8993; blind estimate 220.50 Hz), periodicity 0.9842, clipped 0, non-finite 0, longest zero run 0, centroid std 1.164, 44100 samples
+PASS  CV simulation (sine on X, random walk on Y): continuous output, no clipping or invalid samples
+PASS  Commit put the landscape bank on the card, with provenance
+PASS  the commit recorded how bank B was made
+PASS  project saved with its OSIRIS INTELLIGENCE session 
+PASS  the project holds the intelligence session
+PASS  project reopened 
+PASS  bank B reproduces exactly from the reopened project (landscape 82CEF3A5D7D46D68)
+      layout p2-06-after-undo: 116 buttons, 0 problems
+PASS  Undo Commit put the card back as it was
+PASS  three single-wave anchors placed
+      layout p2-07-sparse-anchors: 118 buttons, 0 problems
+PASS  sparse anchors: no abrupt transitions, in the landscape or out of the anchors (0, 0); coherence 0.029335
+PASS  Discard left the card unchanged
+      Original: 92 abrupt steps out of the anchor row, 0 within the landscape
+      layout p2-09-transition-adaptive: 118 buttons, 0 problems
+PASS  P2-1a Adaptive transitions: 7 abrupt steps out of the anchor row (Original 92), 0 within the landscape
+PASS  the Before view is the Original result
+PASS  P2-1a: every protected source wave is still bit for bit in the staged card
+      layout p2-10-transition-before: 118 buttons, 0 problems
+      audio p2-transition-before: peak 0.235, RMS -24.3 dBFS, DC 0.00000, f0 220.00 Hz (energy on its harmonics 0.9958; blind estimate 220.50 Hz), periodicity 0.9876, clipped 0, non-finite 0, longest zero run 0, centroid std 0.005, 19845 samples
+PASS  A/B audition, Before: plays the Original landscape (match 1.000000)
+      audio p2-transition-after: peak 0.171, RMS -23.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9992; blind estimate 220.50 Hz), periodicity 0.9877, clipped 0, non-finite 0, longest zero run 0, centroid std 0.010, 19845 samples
+PASS  A/B audition, After: plays the smoothed landscape (match 1.000000; the two differ there: 0.796747)
+PASS  P2-2: sorting a coherent landscape is refused by default
+PASS  P2-2: allowed explicitly, brightness order (descending) applied
+      layout p2-11-sorted-brightness: 117 buttons, 0 problems
+PASS  P2-2: every table kept exactly, none lost or duplicated
+PASS  P2-2: the locked slot B3 kept its table
+PASS  P2-2: before/after numbers reported: This bank looks like a coherent landscape (31 of 32 tables from OSIRIS INTELLIGENCE; neighbour distance 1.36 against 8.84 between random tables): sorting would 
+PASS  P2-2: smooth-XY sorting finds a better order again
+      layout p2-12-sorted-smooth: 117 buttons, 0 problems
+PASS  P2-2: the sorted bank committed
+PASS  P2-2: Undo restores the original bank exactly
+PASS  Redo puts the sorted bank back
+PASS  and Undo again restores the original
+      layout p2-13-character-warm: 146 buttons, 0 problems
+PASS  P2-3: the Warm profile set the character controls (bandwidth 64)
+PASS  P2-3: nothing above the profile's bandwidth in the generated landscape
+      layout p2-14-ladder-octaves: 152 buttons, 0 problems
+PASS  P2-4: the Octaves layout set the ladder to 1 2 4 8
+PASS  P2-4: every plateau has its rung's pitch multiple (0 wrong)
+      layout p2-15-sweet-spot: 152 buttons, 0 problems
+PASS  P2-6: a smooth region was selected (8 cells)
+PASS  P2-6: the selection is a captured source with one wave per cell
+PASS  P2-7: a reference analysis profile loads through Load Profile File
+PASS  P2-7: Save Profile File writes a profile that loads back identically 
+      layout p2-08-legacy-grid-xy: 0 buttons, 0 problems
+      audio p2-legacy-8x8: peak 0.251, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9899; blind estimate 980.00 Hz), periodicity 0.9918, clipped 0, non-finite 0, longest zero run 0, centroid std 0.001, 19845 samples
+PASS  legacy 8 x 8 editor XY preview still plays the editor's grid (wave 9: match 1.000000)
+
+98 scripted clicks delivered to visible, enabled buttons
+RESULT: PASS

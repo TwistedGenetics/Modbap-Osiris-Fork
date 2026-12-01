@@ -1,0 +1,6 @@
+fixtures 522 (negative controls 13, all detected: True), pairs 27, packs 3
+RESULT: PASS (0 failures)
+fixtures 522 (negative controls 13, all detected: True), pairs 27, packs 3
+cross-platform against linux-x86_64: 486 fixtures compared, 4 identical, largest difference 1 steps, 0 beyond tolerance
+RESULT: PASS (0 failures)
+corrupted copy rejected: 8 failures
