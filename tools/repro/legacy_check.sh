@@ -37,8 +37,15 @@ $CXX $FLAGS -Isrc -Iext tools/repro/repro_tables.cpp src/generator.cpp src/seeds
 # Version 2 is repeatable within this build
 "$OUT/repro_current" v2 "$OUT/v2_again.bin" "$OUT/v2_again.txt"
 
-cmp "$OUT/v1_legacy.bin" "$OUT/v1_current.bin"
-cmp "$OUT/v1_legacy.txt" "$OUT/v1_current.txt"
 cmp "$OUT/v2.bin" "$OUT/v2_again.bin"
-echo "Version 1 output is byte-identical to build 11 ($LEGACY) on $(uname -sm), flags ${REPRO_FLAGS:--O2}: $(wc -l < "$OUT/v1_current.txt" | tr -d ' ') tables"
+if cmp -s "$OUT/v1_legacy.bin" "$OUT/v1_current.bin" && cmp -s "$OUT/v1_legacy.txt" "$OUT/v1_current.txt"; then
+	echo "Version 1 output is byte-identical to build 11 ($LEGACY) on $(uname -sm), flags ${REPRO_FLAGS:--O2}: $(wc -l < "$OUT/v1_current.txt" | tr -d ' ') tables"
+elif [ -n "$REPRO_V1_REPORT_ONLY" ]; then
+	# Under value-changing flags (-ffast-math) the compiler may round the same source differently once the code around
+	# it changes; measured and reported, not required (see docs/wavpak/ALGORITHMS.md section 11)
+	echo "Version 1 output differs from build 11 ($LEGACY) on $(uname -sm), flags ${REPRO_FLAGS:--O2} (reported only)"
+else
+	echo "Version 1 output differs from build 11 ($LEGACY) on $(uname -sm), flags ${REPRO_FLAGS:--O2}"
+	exit 1
+fi
 echo "Version 2 output is repeatable: $(wc -l < "$OUT/v2.txt" | tr -d ' ') tables"

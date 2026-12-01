@@ -1,6 +1,6 @@
 # WavPak generator, version 2 — algorithms
 
-What version 2 of the generator does differently from version 1, why, and how each change was checked.
+What version 2 of the generator does differently from version 1, why, and how each change was checked; and the source snapshot and mutation modules built on it (§9–10).
 
 Sources are cited by their IDs in [research/LITERATURE.md](research/LITERATURE.md). Each section separates what is **established** in the literature from what is **ours** (a design choice or a constant we picked). Version 1 is untouched throughout: it stays byte-identical to build 11 (`87e70ad`) on Apple Silicon and Linux, and it is what the existing editor uses.
 
@@ -65,11 +65,41 @@ The remaining version 2 jumps that can be traced to the rule come from strong ha
 
 This answers the literature review's concern that 16-bit input noise (2⁻¹⁵ ≈ 3 × 10⁻⁵ of full scale) is above the 10⁻⁵ noise term. A 256-point analysis averages that noise down by roughly √128, which brings it under the model's figure.
 
-### Options for the reviewer (not implemented)
+### Alternatives (response 04, M2-1)
 
-1. Leave it as it is. The jump is rare at musically used settings, and every case found is at a reliable harmonic crossing the edge.
-2. Make the edge depend on harmonic number, for example alternating its side. That spreads simultaneous crossings, but each harmonic still jumps once.
-3. Have the generator nudge a slider value that lands within a small distance of a crossing. This hides the jump in a user-facing control. We don't recommend it.
+The reviewer asked us not to dismiss the remaining jumps because of the topology argument alone, and to investigate four alternatives. `tools/research/phase_alternatives.cpp` (output in `milestone-3/phase-alternatives.txt`) morphs one harmonic from A = 1 at phase 0 to B = r at phase φ and sweeps φ through the ambiguous region in steps of 10⁻⁵ rad:
+
+| Rule | Largest step (r = 1, t = 0.5) | Lowest level against linear interpolation |
+|---|---|---|
+| Version 2 | 2.0 (a jump) | 1.000 |
+| Complex interpolation | 10⁻⁵ (continuous) | 0.000 |
+| Version 2 blended to complex within 0.05 / 0.2 / 0.5 rad of π | 3 × 10⁻⁴ / 7 × 10⁻⁵ / 3 × 10⁻⁵ (continuous) | 0.000 |
+| Energy-weighted (blend only below 10% of the loudest harmonic) | 2.0 for loud harmonics | 1.000 |
+| Tracked: direction kept from the previous keyframe pair (trajectory tracking and unwrapping across keyframes) | 2.0 (the edge moves to 1.5π) | 1.000 |
+
+At t = 0.25, or with r = 0.5, the pattern is the same; there the continuous rules bottom out at 0.50, 0.33 and 0.71 of the linear level instead of 0.
+
+This is not peculiar to these rules; it is forced. Hold A = 1 fixed and let B = e^(iφ). A morph rule gives, for each φ, a path z(φ, t) from z = 1 at t = 0 to z = e^(iφ) at t = 1.
+
+Suppose z is continuous in both φ and t and never zero. Then each path has a total turn θ(φ), its continuous phase change from t = 0 to t = 1, and θ(φ) is continuous in φ. Every path ends at e^(iφ), so θ(φ) − φ is a whole number of turns. Being continuous, it is the same whole number for every φ.
+
+Now go once round the circle, φ from 0 to 2π. φ = 2π is the same B as φ = 0, so the rule gives the same path and θ(2π) = θ(0). But θ(2π) − 2π must equal θ(0) − 0, which needs 2π = 0. That's a contradiction. So:
+
+**every morph rule continuous in the phase difference takes the harmonic through zero level, at some difference and some point of the morph.**
+
+For the complex and blended rules that point is the exact opposite phase, at t = 1/(1 + r), where r is B's level against A's: mid-morph for equal levels. This is the same argument as §1's: there, the turn is a function on the circle that must jump. Here it is shown to apply to any rule, not just to rules defined by a turn.
+
+The choice is between a jump (version 2, which keeps the harmonic's level) and a notch (continuous rules, where the harmonic disappears at the crossing). Energy weighting and trajectory tracking only move the jump; they don't remove it.
+
+**Does this matter for mutation and evolution?** Measured (`milestone-3/mutation-study.txt`, section 2): sweeping every mutation setting, preservation and the hybrid amount from 0 to 1 in 200 steps on four sources gives no step larger than 0.25. The preservation and hybrid morphs move t with the two spectra fixed, so the turn direction never changes along them. Mutation of a strength or a seed changes φ, and can cross the edge, but at the measured rate this did not produce a large step. Genetic evolution (item 11 now, item 12 later) moves in steps of a seed or a setting, not continuously, so a crossing appears as one generation differing a little more than usual from the last.
+
+**Options** (version 2 unchanged; for decision):
+
+1. Keep version 2 (recommended). Jumps are rare at musically used settings and the harmonic keeps its level.
+2. A blended rule with a small width (0.05 rad). This is continuous, but harmonics within 0.05 rad of opposite phase are notched at mid-morph. The census found 2,850 of 307,961 reliable harmonics within 10⁻³ rad (mostly exact ties, which would then all be notched to zero at mid-morph: the thinning that version 2's tie rule was introduced to prevent).
+3. Leave the existing rule, and in the bank planner (item 12) reject or reseed a table whose keyframe pairs have loud harmonics near the edge.
+
+---
 
 ---
 
@@ -85,7 +115,29 @@ Every bass keyframe is shifted in time so its fundamental sits at −π/2: harmo
 - Sub, Reese and Wobble are always at 0.5 or above.
 - Neuro and Talking dip as low as 2 × 10⁻⁴ and 6 × 10⁻⁴: 10 of 12,960 keyframes are below 10⁻³ and 244 below 10⁻².
 
-At those levels the fundamental's phase is still well defined in double precision, so cross-platform reproducibility is not at risk; the CI comparison confirms it. It can, however, swing quickly as a slider moves, and some of Neuro's remaining jumps may come from this. Weighting the alignment by fundamental reliability would be a version 2 change for the reviewer to decide.
+At those levels the fundamental's phase is still well defined in double precision, so cross-platform reproducibility is not at risk; the CI comparison confirms it.
+
+### Reliability-weighted alignment (response 04, M2-2)
+
+`tools/research/alignment_study.cpp` uses a research-only switch in `generator.cpp`, compiled only with `-DWAVPAK_RESEARCH`, so the app and the fixtures don't contain it. It compares three alignments on 400-step slider sweeps × 5 seeds:
+
+| Recipe | Slider | v2 as is | Reliability-weighted | None | Tables the weighting changes |
+|---|---|---|---|---|---|
+| Neuro | movement | 42 | 65 | 18 | 26 of 2,005 |
+| Neuro | grit | 79 | 83 | 44 | 7 of 2,005 |
+| Talking | brightness | 24 | 24 | 19 | 0 of 2,005 |
+| Talking | grit | 5 | 5 | 3 | 29 of 2,005 |
+| Reese, Wobble (all sliders) | | equal | equal | | 0 |
+
+The figures are steps larger than 0.25. The weighted variant moves a faint fundamental's shift towards the previous keyframe's.
+
+The weighting makes Neuro worse. With a faint fundamental, the previous keyframe's shift is no better a reference than its own, and following it chains one keyframe's choice into the next. Removing alignment altogether removes about half of Neuro's jumps, but alignment is what keeps a bass's sub in phase from keyframe to keyframe, so that isn't an option either.
+
+**No output change is made.** As the review requires, there are no measurements to support one.
+
+---
+
+
 
 ---
 
@@ -232,7 +284,11 @@ The smoothing is done in two passes:
 1. A forward pass brings each wave's gain within 0.5 dB of the previous wave's.
 2. A backward pass brings each wave within 0.5 dB of the next wave's. That wave is already final when its neighbour is set, so every pair ends within range.
 
-The spec asked for RMS "smoothed ≤0.5 dB adjacent", and there are two ways to read it. We read it as gain smoothness: the gain applied changes by at most 0.5 dB from wave to wave, so normalisation never adds a level step. It does not mean that the output RMS of neighbouring waves differs by at most 0.5 dB. Where the recipe itself jumps in level between neighbouring waves (Neuro at movement 1 jumps up to 4.75 dB), meeting the second reading would need a gain step of over 4 dB, which is the zipper effect the smoothing exists to avoid. The two readings conflict, so this is a reviewer decision.
+**Gain smoothing, not output-RMS smoothing** (approved in response 04, M2-3). The smoothed RMS mode limits the *gain applied*: it changes by at most 0.5 dB from wave to wave, so normalisation never adds a level step.
+
+It does **not** limit the *output* level: where the recipe itself jumps between neighbouring waves (Neuro at movement 1, up to 4.75 dB), the output keeps that jump, because removing it would take a gain step of the same size.
+
+An output-level stabilisation mode is a possible future addition. It would have to tell an intended level evolution (a pluck decaying, a filter closing) from a step, so it is not part of the approved scope.
 
 **Established.** Nothing specific. Peak, RMS and gain smoothing are standard engineering.
 
@@ -281,3 +337,163 @@ Time per table, one thread, recipe defaults, version 1 / version 2:
 | Linux x86-64 (CI, ubuntu-24.04) | 0.16 / 0.49 ms | 1.28 ms | 21 / 63 ms |
 
 Full tables are in `milestone-2/timing-*.txt`. Bass recipes cost the most in version 2 because the spectral morph uses a plain 256-point double DFT. Replacing it with the double FFT already used for keyframe analysis is an available optimisation if needed; at about 2 ms per table it is not needed for 4 × 32-table banks.
+
+---
+
+## 9. Source snapshots: Pull from Editor (Milestone 3, item 10)
+
+`src/snapshot.hpp` has no UI or editor dependency. `src/snapshot_editor.cpp` is the only part that reads the editor.
+
+**What is captured**
+
+| Scope | Waves |
+|---|---|
+| Whole table | Every wave |
+| Selected wave | The wave the selection started on, which is the one the editor shows |
+| Selected range | From the selection's first wave to its last, in table order, whichever way it was made |
+| Keyframes | Every wave marked as a keyframe, in order |
+
+Keyframe marks inside the captured waves are kept as positions within the snapshot.
+
+**Raw against processed.** Every editor wave exists twice:
+
+- *Raw* is `Wave::samples`: what was drawn, imported or generated.
+- *As heard* is `Wave::postSamples`. It is the raw wave after the wave's effects (pre-gain, phase and harmonic shift, comb, ring, Chebyshev, sample & hold, quantisation, slew, lowpass/highpass, post-gain), then Cycle and Normalize if they are on, then the hard clip to ±1.
+
+As heard is what the editor plays, shows and exports to WAV files and cards. Snapshots take it by default, as the review asks; raw is available. The editor-level test (`morph_test`, `testPullFromEditor`) checks both against the editor's own arrays, with an effect, Normalize and a lowpass applied to some waves.
+
+**Immutability and non-destruction**
+- The samples are held through a `shared_ptr<const vector<float>>`. Copies share them, and nothing can write to them.
+- Capturing copies out of the editor and never writes to it. The editor test compares the whole `Bank` byte for byte before and after a capture and a mutation.
+- A later edit in the editor doesn't reach an existing snapshot.
+- **Refresh** takes the same waves again as a new snapshot with the same name and leaves the old one as it was. A selection keeps its wave numbers; the whole table and keyframes are taken as they are now. Refresh fails cleanly if the waves no longer exist.
+
+**Fingerprint**
+- SplitMix64 chained over the wave count, every sample's bit pattern (−0 counted as +0, done on the bits because `-ffast-math` removes the float comparison) and the keyframe marks.
+- It identifies the content. The name, origin and capture time are not part of it.
+
+**Validation**
+- *Errors* (the snapshot can't be used): no waves, a partial wave, a non-finite sample, every wave silent, keyframe marks out of range, a fingerprint that doesn't match the data.
+- *Warnings*: silent waves, samples beyond full scale, a DC offset over 0.05, a jump at the loop point.
+
+**Per-bank sources.** `snap::Library` keeps snapshots by id, and each of the four banks selects one, or none, independently. Removing a snapshot clears any bank using it. Replacing one (after a refresh) keeps the banks' choice.
+
+**Not yet.** The four-bank window that shows this (item 12). The functions are ready for it.
+
+---
+
+## 10. Genetic source mutation (Milestone 3, item 11)
+
+`src/mutation.hpp` is all version 2: double-precision FFT analysis and synthesis, the shared phase rule (`wt::interpolateHarmonic`) and seeds from `seeds::derive`.
+
+**1. Baseline.** The source waves are spread across the output table: the first at the start, the last at the end, evenly in between. The waves between them are filled by the version 2 spectral morph. A one-wave source fills the whole table.
+
+If the source has more waves than the table, an even spread of them is used and the user is told (a notice).
+
+At the source's own positions the baseline *is* the source's samples. The baseline is what preservation and protection refer to.
+
+**2. Mutation.** Each baseline wave's harmonics 1–127 are changed by the operations below. Every random choice is a smooth curve over the table position u:
+
+- each curve has one value for the whole table and four knots spread across it;
+- `movement` blends between "the same mutation throughout" (0) and "evolving along the knots" (1);
+- interpolation between knots is cosine.
+
+So no wave is randomised on its own. Each operation draws from its own seed stream, so changing one operation's strength never changes another's choices; the tests check this.
+
+| Operation | At strength 1 |
+|---|---|
+| Amplitude | each harmonic's level wanders along its own curve, ±12 dB |
+| Relative phase | each harmonic above the fundamental turns along its own curve, ±π (the fundamental is the reference) |
+| Envelope | four cosine terms over log frequency, ±12 dB |
+| Tilt | ±6 dB per octave |
+| Add / remove | 30% of the audible harmonics fade out, and 30% of the silent ones fade in at their neighbours' level. Each change happens at its own point across the table when movement > 0. |
+| Formants | three resonant peaks, +18 dB, their centres drifting with movement |
+| Nonlinear | oversampled (2,048-point) sine fold, drive up to 4, faded in over the first 0.15 of strength |
+| Hybrid | the version 2 spectral morph towards a version 2 generator recipe's matching wave (levels matched first), by up to the hybrid amount: all the way through the table at movement 0, ramping up across it at movement 1 |
+
+**3. Preservation, p from 0 to 1.** The output wave is p of the way from the mutated wave back to the baseline wave along the version 2 spectral morph: levels interpolated linearly, phases by the shared rule. To that is added p × the part of the baseline the harmonic analysis doesn't carry (DC, harmonic 128, rounding).
+
+- At p = 1 the baseline's samples are copied, bit for bit.
+- At p = 0 the result is the mutated wave.
+- In between, harmonic levels are exactly the linear mix. The tests check that at p = ½ the shape distance from the source is about half of p = 0's (measured 0.70 of it for a strongly mutated wave: the distance is not exactly linear in the levels), and that the output converges on the source linearly as p → 1 (6.7 × 10⁻³ at 99.9%, 6.7 × 10⁻⁴ at 99.99%).
+
+**4. Protection.**
+- **Protected harmonics**, and the fundamental by default, keep the baseline's level and phase: they are copied back after every operation and after the preservation morph.
+- **Protected waves** (marked keyframes, or listed waves) are copied exactly.
+- Preservation rises smoothly to 1 towards a protected wave, over max(2, waves/8) waves either side, so scanning past it stays smooth.
+
+**5. Level.**
+
+| Mode | What it does |
+|---|---|
+| Source level (default) | Each changed wave's harmonic energy is brought back to its baseline wave's by scaling only the unprotected harmonics, so the fundamental keeps its exact level. If any wave would then pass the source table's peak, one gain for the table brings it back, faded to 1 at exact waves. That gain is **reported**: the protected harmonics are then that much lower than the source's, by the same amount on every wave. |
+| Source RMS | As source level without the headroom gain. Protected harmonics keep their exact absolute level; waves that pass full scale are reported, not scaled. |
+| Source peak | Each changed wave to its baseline wave's peak. Protected harmonics keep their level relative to their wave, but the fundamental's absolute level then moves with the wave's crest factor: up to 3.6 dB between neighbours on the aggressive preset. That is why this is not the default. |
+| Normalised | Each changed wave to the generator's PEAK. |
+
+**6. Conflicts are refused, not resolved silently.** `evo::conflicts()` lists every setting that can't be honoured with this source, and `mutate()` refuses to run while any remain:
+- a fundamental floor with the fundamental protected, or with exact waves;
+- normalisation with exact waves;
+- a protected harmonic above the bandwidth;
+- preserved source content above the bandwidth (preservation > 0 keeps it);
+- protected waves that don't fit when the source has more waves than the table;
+- protect-keyframes on a source with none marked;
+- out-of-range settings.
+
+Each message says how to resolve it.
+
+Diversity settings don't exist yet (item 13); they will join this list.
+
+### Established
+- Spectral (magnitude and phase) interpolation, with the version 2 rule: see §1.
+- Oversampled waveshaping to reduce aliasing (R22–R26).
+- The idea of a spectral envelope and formants, and of ring and FM-like spectra: textbook.
+
+### Ours
+Everything else:
+- the operation set and its scales;
+- the curve model of coherent trajectories;
+- the definition of preservation, and the residual term that makes p = 1 exact;
+- the protection taper;
+- the gain modes;
+- the conflict rules.
+
+### Measured
+`milestone-3/mutation-study.txt` and `tests/source_test.cpp`.
+
+**Sources.**
+- Analogue: the MOTM-300 saw, square and triangle from `catalog/`.
+- FM: sine FM 1/2/3/5 from `catalog/`.
+- A version 2 Reese.
+- Complex: `banks/ROM A.wav`, waves 1–32.
+
+All of these ship with the repository under its GPL licence.
+
+**Results.**
+- **Distance from the source** (mean shape distance), subtle / moderate / aggressive: analogue 0.05 / 0.36 / 1.10, FM 0.01 / 0.21 / 0.49, Reese 0.04 / 0.43 / 1.08, complex 0.02 / 0.66 / 1.88.
+- **Smooth scanning.** The largest shape distance between neighbouring waves, against the same operations applied to every wave with its own random choices (the per-frame approach the review rules out): subtle 0.04 against 0.42, moderate 0.41 against 1.67, aggressive 1.65 against 3.97. The complex source's own neighbours already differ by 4.6 (the ROM bank's waves are unrelated), and its mutations keep that.
+- **Phase continuity.** Loud harmonics (above 5% of the loudest) turn by at most 0.10 rad between neighbouring waves on subtle and 0.22 on moderate. Aggressive turns them up to 0.6π along curves whose knots are about ten waves apart, and its fold can take a harmonic through zero, where its phase flips while the wave changes smoothly. The complex step stays under 0.73 of the loudest harmonic.
+- **Fundamental stability.** With the fundamental protected (default) and source level, the fundamental's level against the source is identical on every wave (the tests require less than 10⁻⁴ dB of spread). Its range across the table equals the source's to within 0.05 dB on all four sources.
+- **Continuity under setting changes.** Every operation, movement, hybrid and preservation swept 0 to 1 in 200 steps on the moderate preset, on all four sources: no step larger than 0.25.
+- **Determinism.** The same source, settings and seed give the same table. On the cross-platform fixtures (18 mutation tables across three sources and six configurations), Mac and Linux and the app's own build flags are within ±1 sixteen-bit step; see the CI section of the progress report.
+- **Performance.** 1.5–6 ms per 32-wave table on one thread (Linux container), so about 0.2–0.8 s for a 4 × 32-table pack.
+
+### Limitations
+- Mutation works on harmonics 1–127. DC and harmonic 128 of the source are carried only in proportion to preservation.
+- The preset strengths are engineering choices that nobody has listened to yet. The renders are for that.
+- Hybrid uses one generator recipe per table. Breeding between two sources is not in this milestone.
+
+---
+
+## 11. Build flags
+
+The app is built with `-O3 -ffast-math -fno-finite-math-only` (Makefile). The reproducibility fixtures were built with `-O2`. Measured on the same machine, the two builds compare as follows:
+
+- **Version 1** differs between them by up to many thousands of steps (827,648 samples outside ±1). That is expected: OS-014 makes version 1 sensitive to rounding.
+- **Version 2** stays within ±1 step on all 868 clean tables, including the mutation tables.
+
+The legacy check also passes under the app's flags: version 1 against build 11, byte for byte, when both are built the same way. CI now runs both builds on both platforms (`tools/repro/legacy_check.sh` with `REPRO_FLAGS`).
+
+**Established.** `-ffast-math` permits reassociation and contraction that change rounding (R28, R29).
+
+**Ours.** Measuring it, and requiring version 2 to stay within the same ±1 target under it.
