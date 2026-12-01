@@ -717,23 +717,6 @@ std::vector<float> motionPath(const Params &p, int W, int K) {
 	case RANDOM_WALK: {
 		// Its own random numbers, so mutating the sound doesn't change the path
 		Rng walk(p.seed64 ? seeds::derive(p.seed64, seeds::WALK) : (((uint64_t)p.seed << 8) ^ (uint64_t)p.type) + 0xABCDEFull);
-		if (p.version >= 2) {
-			// Version 2: the path in double precision. In single precision, whether the compiler fuses multiply-adds
-			// moved positions by about 1e-6, which in tables whose keyframes are near time-shifted copies (Neuro)
-			// became phase shifts growing with the harmonic number: 2 16-bit steps between Apple Silicon and Linux.
-			std::vector<double> path(W);
-			double xd = 0.0, vd = 0.0, lod = 0.0, hid = 0.0, scale = 0.4 + 0.8 * (double)p.movement;
-			for (int w = 0; w < W; w++) {
-				path[w] = xd;
-				lod = fmin(lod, xd);
-				hid = fmax(hid, xd);
-				vd = 0.8 * vd + (double)walk.range(-1.f, 1.f) * scale;
-				xd += vd;
-			}
-			for (int w = 0; w < W; w++)
-				pos[w] = (float)(hid - lod > 1e-6 ? (path[w] - lod) / (hid - lod) * (K - 1) : (double)w * (K - 1) / (W - 1));
-			break;
-		}
 		float x = 0.f, v = 0.f, lo = 0.f, hi = 0.f;
 		for (int w = 0; w < W; w++) {
 			pos[w] = x;
