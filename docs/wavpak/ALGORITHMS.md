@@ -492,7 +492,13 @@ The app is built with `-O3 -ffast-math -fno-finite-math-only` (Makefile). The re
 - **Version 1** differs between them by up to many thousands of steps (827,648 samples outside ±1). That is expected: OS-014 makes version 1 sensitive to rounding.
 - **Version 2** stays within ±1 step on all 868 clean tables, including the mutation tables.
 
-The legacy check also passes under the app's flags: version 1 against build 11, byte for byte, when both are built the same way. CI now runs both builds on both platforms (`tools/repro/legacy_check.sh` with `REPRO_FLAGS`).
+Version 1 against build 11, with both built the app's way:
+- **Linux (gcc 13):** byte-identical.
+- **Apple Silicon (Apple clang):** byte-identical for every recipe except Bell. All 40 of Bell's fixture tables differ: 34 within one step, 6 by more, up to 15,080 steps.
+
+Fast-math allows the compiler to round the same source differently depending on its surroundings. Bell's FM amplifies a rounding difference more than any other recipe (OS-014). Giving Bell's version 1 loop build 11's exact structure (`70efe7e`) did not change the result.
+
+The strict `-O2` check still requires byte identity on both platforms. Under the app's flags, version 1 is measured and reported (`REPRO_V1_REPORT_ONLY`), while version 2 must still stay within ±1 step. The options for decision are in the progress report (M3-5).
 
 **Established.** `-ffast-math` permits reassociation and contraction that change rounding (R28, R29).
 
