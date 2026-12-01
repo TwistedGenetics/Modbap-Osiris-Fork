@@ -41,6 +41,13 @@ jobs:
           tools/repro/legacy_check.sh build/repro 2>&1 | tee ci-logs/repro-macos.log
           cp build/repro/v1_current.txt ci-logs/repro_v1_macos.txt
           cp build/repro/v2.txt ci-logs/repro_v2_macos.txt
+          # The same with the app's own optimisation flags (Makefile: -O3 -ffast-math); version 2 must stay within
+          # +-1 step of the -O2 build on clean tables
+          REPRO_FLAGS="-O3 -ffast-math -fno-finite-math-only" tools/repro/legacy_check.sh build/repro-app 2>&1 | tee -a ci-logs/repro-macos.log
+          python3 -m venv "$RUNNER_TEMP/venv-repro"
+          "$RUNNER_TEMP/venv-repro/bin/pip" install -q numpy
+          "$RUNNER_TEMP/venv-repro/bin/python" tools/repro/compare_repro.py --label-a=O2 --label-b=app-flags --target-lsb 1 \
+            build/repro/v2.bin build/repro/v2.txt build/repro-app/v2.bin build/repro-app/v2.txt | tee ci-logs/app-flags-v2-macos.txt
 
       - name: Generation time (Apple Silicon, versions 1 and 2)
         shell: bash
@@ -344,12 +351,21 @@ jobs:
           submodules: recursive
           fetch-depth: 0
       - name: Generator reproducibility (version 1 = build 11 bit for bit, version 2 repeatable)
-        run: tools/repro/legacy_check.sh build/repro
+        run: |
+          set -o pipefail
+          tools/repro/legacy_check.sh build/repro
+          REPRO_FLAGS="-O3 -ffast-math -fno-finite-math-only" tools/repro/legacy_check.sh build/repro-app
+          python3 -m venv "$RUNNER_TEMP/venv-repro"
+          "$RUNNER_TEMP/venv-repro/bin/pip" install -q numpy
+          "$RUNNER_TEMP/venv-repro/bin/python" tools/repro/compare_repro.py --label-a=O2 --label-b=app-flags --target-lsb 1 \
+            build/repro/v2.bin build/repro/v2.txt build/repro-app/v2.bin build/repro-app/v2.txt | tee build/repro/app-flags-v2-linux.txt
       - name: WavPak unit tests (no UI libraries needed)
         run: |
           gcc -O2 -DPFFFT_SIMD_DISABLE -c ext/pffft/pffft.c -o build/repro/pffft_linux.o
           g++ -std=c++11 -O2 -Isrc -Iext tests/wavpak_test.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/wavpak_test
           ./build/wavpak_test
+          g++ -std=c++11 -O2 -Isrc -Iext tests/source_test.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/source_test
+          ./build/source_test
       - name: Generation time (Linux x86-64)
         run: |
           c++ -std=c++11 -O2 -Isrc -Iext tools/repro/timing.cpp src/generator.cpp src/seeds.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/repro/timing
@@ -363,6 +379,7 @@ jobs:
             build/repro/v2.bin
             build/repro/v2.txt
             build/repro/timing-linux.txt
+            build/repro/app-flags-v2-linux.txt
 
   # Apple Silicon against Linux x86-64: maximum, RMS and spectral error and samples outside +-1 16-bit step. Version 2
   # must meet the target on clean tables; version 1 is measured for comparison only.
@@ -397,7 +414,7 @@ jobs:
           branch="ci-results/${GITHUB_REF_NAME}"
           git clone -q --depth 1 --branch "$branch" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" results
           cp -f report/*.txt results/ 2>/dev/null || true
-          cp -f linux/timing-linux.txt results/ 2>/dev/null || true
+          cp -f linux/timing-linux.txt linux/app-flags-v2-linux.txt results/ 2>/dev/null || true
           cd results
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

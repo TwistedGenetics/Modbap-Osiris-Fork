@@ -5,6 +5,8 @@
 #include "OsirisEdit.hpp"
 #include "generator.hpp"
 #include "keyframes.hpp"
+#include "mutation.hpp"
+#include "snapshot_editor.hpp"
 #include "wtprocess.hpp"
 
 #include <math.h>
@@ -503,12 +505,68 @@ static void testGenerator() {
 	printf("%d generated tables checked\n", tables);
 }
 
+/** Pull from Editor (item 10) on the real editor state: what's captured, and that nothing in the editor changes when a
+snapshot is taken and a table is generated from it */
+static void testPullFromEditor() {
+	BANK_LEN = 32;
+	currentBank.clear();
+	for (int w = 0; w < 32; w++) {
+		sine(currentBank.waves[w].samples, 0.2f + 0.02f * w);
+		currentBank.waves[w].samples[w] += 0.1f; // each wave a little different
+	}
+	currentBank.waves[5].effects[PRE_GAIN] = 0.3f; // processed: heard louder than drawn
+	currentBank.waves[6].normalize = true;
+	currentBank.waves[7].effects[LOWPASS] = 0.6f;
+	for (int w = 0; w < 32; w++)
+		currentBank.waves[w].commitSamples();
+	currentBank.keyframes[3] = currentBank.keyframes[20] = true;
+	selectedId = 5;
+	lastSelectedId = 9;
+	historyClear();
+	historyPushNew();
+	static Bank before;
+	before = currentBank;
+
+	snap::Snapshot heard, raw, range, keys;
+	std::vector<snap::Issue> issues;
+	CHECK(editorCapture(snap::WHOLE_TABLE, snap::AS_HEARD, "Editor", &heard, &issues));
+	CHECK(editorCapture(snap::WHOLE_TABLE, snap::RAW, "Editor raw", &raw, &issues));
+	CHECK(editorCapture(snap::SELECTED_RANGE, snap::AS_HEARD, "Range", &range, &issues));
+	CHECK(editorCapture(snap::KEYFRAMES, snap::AS_HEARD, "Keys", &keys, &issues));
+	// As heard is postSamples (effects, Normalize, clip); raw is samples
+	bool sameHeard = true, sameRaw = true;
+	for (int w = 0; w < 32; w++) {
+		sameHeard = sameHeard && memcmp(heard.wave(w), currentBank.waves[w].postSamples, sizeof(float) * WAVE_LEN) == 0;
+		sameRaw = sameRaw && memcmp(raw.wave(w), currentBank.waves[w].samples, sizeof(float) * WAVE_LEN) == 0;
+	}
+	CHECK(sameHeard && sameRaw);
+	CHECK(memcmp(heard.wave(5), raw.wave(5), sizeof(float) * WAVE_LEN) != 0); // the effect is in the heard version
+	CHECK(range.count() == 5 && range.indices[0] == 5 && keys.count() == 2 && keys.indices[1] == 20);
+
+	evo::Mutation m = evo::moderate();
+	m.seed = 1;
+	evo::Result result;
+	std::vector<std::string> problems;
+	CHECK(evo::mutate(heard, m, &result, &problems));
+	CHECK(memcmp(&before, &currentBank, sizeof(Bank)) == 0); // the editor is exactly as it was
+
+	// Refresh picks up an edit; the old snapshot keeps the old waves
+	currentBank.waves[5].effects[PRE_GAIN] = 0.f;
+	currentBank.waves[5].updatePost();
+	snap::Snapshot fresh;
+	CHECK(editorRefresh(heard, &fresh, &issues));
+	CHECK(memcmp(fresh.wave(5), currentBank.waves[5].postSamples, sizeof(float) * WAVE_LEN) == 0);
+	CHECK(memcmp(heard.wave(5), before.waves[5].postSamples, sizeof(float) * WAVE_LEN) == 0);
+	CHECK(fresh.fingerprint != heard.fingerprint);
+}
+
 int main() {
 	testCurves();
 	testKeyframeSelection();
 	testEditorExample();
 	testGenerator();
 	testGeneratorOptions();
+	testPullFromEditor();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

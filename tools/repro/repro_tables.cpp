@@ -13,6 +13,7 @@
 
 #include "generator.hpp"
 #ifndef REPRO_LEGACY_API
+#include "mutation.hpp"
 #include "seeds.hpp"
 #endif
 
@@ -55,7 +56,9 @@ struct Writer {
 	FILE *data, *manifest;
 	int count = 0;
 	void add(const std::string &name, const gen::Params &p) {
-		std::vector<float> t = gen::generate(p);
+		addTable(name, gen::generate(p));
+	}
+	void addTable(const std::string &name, const std::vector<float> &t) {
 		fwrite(t.data(), sizeof(float), t.size(), data);
 		fprintf(manifest, "%s %d %016llx\n", name.c_str(), (int)(t.size() / N), (unsigned long long)hash16(t));
 		count++;
@@ -148,6 +151,44 @@ int main(int argc, char **argv) {
 				snprintf(name, sizeof(name), "%s/427/%s", gen::typeName((gen::Type)type), options[o]);
 				w.add(name, p);
 			}
+		// Milestone 3: source mutation (item 11). Sources: the two waves above, one wave of them, and a version 2 Reese
+		// table; every preset, plus hybrid synthesis and protections.
+		gen::Params reese = gen::defaults(gen::REESE);
+		reese.version = 2;
+		std::vector<float> two = sourceWaves(), one(two.begin(), two.begin() + N);
+		struct Src {
+			const char *name;
+			std::vector<float> samples;
+		} sources[] = {{"two", two}, {"one", one}, {"reese", gen::generate(reese)}};
+		for (const Src &src : sources) {
+			snap::Snapshot snapshot;
+			snap::fromSamples(src.samples, src.name, "repro", &snapshot, NULL);
+			for (int v = 0; v < 6; v++) {
+				evo::Mutation m = v == 0 ? evo::subtle() : (v == 1 ? evo::moderate() : evo::aggressive());
+				m.seed = seeds::derive(0x0123456789ABCDEFULL, seeds::MUTATION, 2, -1, v, 0, -1);
+				const char *tag[] = {"subtle", "moderate", "aggressive", "hybrid", "protected", "normalised"};
+				if (v == 3) {
+					m.hybrid = 0.7f;
+					m.hybridType = gen::NEURO;
+				}
+				if (v == 4) {
+					m.protectedHarmonics = {2, 3};
+					m.protectedWaves = {0};
+					m.preservation = 0.2f;
+				}
+				if (v == 5) {
+					m.preserveGain = false;
+					m.waves = 64;
+				}
+				evo::Result r;
+				std::vector<std::string> problems;
+				if (!evo::mutate(snapshot, m, &r, &problems)) {
+					fprintf(stderr, "mutation %s/%s refused: %s\n", src.name, tag[v], problems[0].c_str());
+					return 1;
+				}
+				w.addTable(std::string("Mutation/") + src.name + "/" + tag[v], r.table);
+			}
+		}
 	}
 #endif
 	fclose(w.data);
