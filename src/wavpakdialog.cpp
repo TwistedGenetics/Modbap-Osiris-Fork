@@ -1770,6 +1770,14 @@ intel::Host intelligenceHost() {
 		pending[b][s] = pak::TableRecord();
 		outcomes[b][s] = pak::SlotOutcome();
 	};
+	h.addSource = [](const std::vector<float> &waves, const std::string &name) {
+		snap::Snapshot sn;
+		std::vector<snap::Issue> issues;
+		if (!snap::fromSamples(waves, name, "OSIRIS INTELLIGENCE map", &sn, &issues))
+			return 0;
+		used = true;
+		return session.library.add(sn);
+	};
 	h.sorted = [](int b, const int *order) {
 		// everything the window keeps per staged slot moves with its table
 		int prevOrder[SLOTS];

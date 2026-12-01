@@ -1318,10 +1318,11 @@ static void cellSpectrum(const Context &ctx, const Spectrum *anchorBase, const f
 				for (int k = 1; k <= K; k++) {
 					if (std::abs((*C)[k]) <= 0.0)
 						continue;
-					bool peak = ch.preservePeaks && L[k] > S[k] + 6.0 && (k == 1 || L[k] >= L[k - 1]) &&
-						(k == K || L[k] >= L[k + 1]);
-					if (!peak)
-						(*C)[k] *= pow(10.0, (S[k] - L[k]) / 20.0);
+					// peaks standing above the smoothed envelope are kept progressively (none at 3 dB above it, all
+					// at 9 dB): a yes/no rule would switch between neighbouring cells and make jumps
+					double keep = ch.preservePeaks ? smoothstep((L[k] - S[k] - 3.0) / 6.0) : 0.0;
+					double target = S[k] + keep * (L[k] - S[k]);
+					(*C)[k] *= pow(10.0, (target - L[k]) / 20.0);
 				}
 			}
 		}

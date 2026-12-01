@@ -58,6 +58,14 @@ bsort::Priorities sortPri;
 std::string sortNotes;
 std::vector<std::string> sortRecords; // "bank order..." lines kept in the session
 xy::Diagnostics diag;
+// P2-5: the path the CV simulation has taken (map coordinates), for the trail
+std::vector<ImVec2> trail;
+// P2-6: Sweet Spot Finder selection
+std::vector<int> selCells;
+bool showRegions = false;
+float regionPercentile = 0.25f;
+bool rightDragging = false;
+int dragX0 = 0, dragY0 = 0;
 
 struct Record {
 	std::string profileText;
@@ -92,6 +100,14 @@ int anchorX = 0, anchorY = 0, anchorWave = 0;
 char ladderBuf[64] = "1 2 3 4 5 6 8";
 char seedBuf[20] = "";
 uint64_t seedShown = 0;
+
+bool openAll = false; // automated run: open every section
+
+bool header(const char *label) {
+	if (openAll)
+		ImGui::SetNextTreeNodeOpen(true);
+	return ImGui::CollapsingHeader(label);
+}
 
 ImVec4 v4(ImU32 c) {
 	return ImGui::ColorConvertU32ToFloat4(c);
@@ -280,6 +296,9 @@ void runModulation(float dt) {
 	landscapeY = std::max(0.f, std::min(1.f, pos[1])) * (N - 1);
 	posX = landscapeX; // the X and Y sliders follow the simulated CV
 	posY = landscapeY;
+	trail.push_back(ImVec2(landscapeX, landscapeY));
+	if (trail.size() > 150)
+		trail.erase(trail.begin());
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -495,6 +514,123 @@ void anchorsEditor(Host &h) {
 	}
 }
 
+void characterEditor() {
+	if (!header("Spectral character"))
+		return;
+	static const char *chars[xy::CHAR_COUNT] = {"Custom", "Deep", "Dark Analogue", "Warm", "Balanced", "Bright", "Aggressive",
+		"Experimental"};
+	int c = prof.characterProfile;
+	if (seg("character", chars, xy::CHAR_COUNT, &c))
+		xy::applyCharacter(&prof, (xy::CharacterProfile)c);
+	const char *targets[xy::TM_COUNT];
+	for (int t = 0; t < xy::TM_COUNT; t++)
+		targets[t] = xy::targetName((xy::TargetMode)t);
+	int tm = prof.target;
+	ImGui::AlignFirstTextHeightToWidgets();
+	ImGui::TextDisabled("Target Timbre Mode");
+	ImGui::SameLine();
+	ImGui::PushItemWidth(-1);
+	if (ImGui::Combo("##target", &tm, targets, xy::TM_COUNT))
+		xy::applyTarget(&prof, (xy::TargetMode)tm);
+	ImGui::PopItemWidth();
+	wrappedText(warnColor(), xy::targetNote(prof.target));
+	intSlider("##bw", "Bandwidth (harmonics)", &prof.bandwidth, 1, xy::K);
+	slider("##tilt", "Spectral tilt", &prof.base[xy::TILT], -12.f, 6.f, "%.1f dB/oct");
+	slider("##roll", "Roll-off slope", &prof.base[xy::ROLLOFF], 0.f, 4.f, "%.2f");
+	slider("##bright", "Roll-off corner (brightness)", &prof.base[xy::BRIGHTNESS], 0.f, 1.f, "%.2f");
+	slider("##sat", "Saturation", &prof.base[xy::NONLINEAR], 0.f, 1.f, "%.2f");
+	xy::Character &ch = prof.character;
+	slider("##oe", "Odd / even balance", &ch.oddEven, -1.f, 1.f, "%.2f");
+	slider("##sm", "Spectral smoothing", &ch.smoothing, 0.f, 4.f, "%.1f harmonics");
+	ImGui::Checkbox("Keep spectral peaks", &ch.preservePeaks);
+	slider("##ff", "Fundamental floor", &ch.fundamentalFloor, 0.f, 0.9f, "%.2f of the energy");
+	slider("##rn", "Highest note (0: off)", &ch.registerNote, 0.f, 127.f, "MIDI %.0f");
+	static const char *rates[2] = {"48 kHz (conservative)", "96 kHz (claimed, unmeasured)"};
+	int rate = ch.registerRate > 72000.f ? 1 : 0;
+	ImGui::AlignFirstTextHeightToWidgets();
+	ImGui::TextDisabled("Rate");
+	ImGui::SameLine();
+	if (seg("rrate", rates, 2, &rate))
+		ch.registerRate = rate ? 96000.f : 48000.f;
+	slider("##evo", "Evolution scale", &prof.evolutionScale, 1.f, 4.f, "%.0f modes");
+	static const char *levels[xy::LEVEL_COUNT] = {"Bank peak", "Wave peak"};
+	int lv = prof.level;
+	ImGui::AlignFirstTextHeightToWidgets();
+	ImGui::TextDisabled("Level");
+	ImGui::SameLine();
+	if (seg("level", levels, xy::LEVEL_COUNT, &lv))
+		prof.level = (xy::Level)lv;
+	slider("##gslope", "Clip-guard gain slope (anchors)", &prof.gainSlopeDb, 0.f, 6.f, "%.1f dB/cell");
+	wrappedText(theme.textDim, "Each control is independent and documented (ALGORITHMS.md section 16). No single number is "
+		"a validated measure of harshness: the Crest and Odd/even maps, brightness and HF energy are descriptors.");
+}
+
+void ladderEditor() {
+	if (!header("Harmonic Ladder"))
+		return;
+	static const char *layouts[xy::LADDER_LAYOUT_COUNT] = {"1-8", "Octaves", "Oct + fifths", "Series", "Custom"};
+	static int layout = 0, seriesN = 8;
+	if (seg("layout", layouts, xy::LADDER_LAYOUT_COUNT, &layout) && layout != xy::LL_CUSTOM) {
+		prof.ladder = xy::ladderLayout((xy::LadderLayout)layout, seriesN);
+		std::string t;
+		for (int m : prof.ladder)
+			t += (t.empty() ? "" : " ") + std::to_string(m);
+		snprintf(ladderBuf, sizeof ladderBuf, "%s", t.c_str());
+	}
+	if (layout == xy::LL_SERIES && intSlider("##sn", "Series length", &seriesN, 2, 16))
+		prof.ladder = xy::ladderLayout(xy::LL_SERIES, seriesN);
+	ImGui::AlignFirstTextHeightToWidgets();
+	ImGui::TextDisabled("Multipliers");
+	ImGui::SameLine();
+	ImGui::PushItemWidth(-1);
+	if (ImGui::InputText("##ladder", ladderBuf, sizeof ladderBuf)) {
+		std::vector<int> v;
+		if (parseLadder(ladderBuf, &v))
+			prof.ladder = v;
+		layout = xy::LL_CUSTOM;
+	}
+	ImGui::PopItemWidth();
+	static const char *blends[xy::LADDER_BLEND_COUNT] = {"Linear", "Equal power", "Energy"};
+	int lb = prof.ladderBlend;
+	ImGui::AlignFirstTextHeightToWidgets();
+	ImGui::TextDisabled("Rung blend");
+	ImGui::SameLine();
+	if (seg("ladderblend", blends, xy::LADDER_BLEND_COUNT, &lb))
+		prof.ladderBlend = (xy::LadderBlend)lb;
+	for (int axis = 0; axis < 2; axis++)
+		for (int plateaus = 1; plateaus >= 0; plateaus--) {
+			char label[64];
+			snprintf(label, sizeof label, "Harmonic Pitch on %c (%s)", axis ? 'Y' : 'X', plateaus ? "plateaus" : "continuous");
+			if (axis || plateaus == 0)
+				flow(buttonWidth(label));
+			if (uiButton(label)) {
+				xy::AxisConfig &a = axis ? prof.y : prof.x;
+				for (size_t i = 0; i < a.assignments.size(); i++)
+					if (a.assignments[i].param == xy::HARMONIC_PITCH) {
+						a.assignments.erase(a.assignments.begin() + i);
+						break;
+					}
+				xy::Assignment as;
+				as.param = xy::HARMONIC_PITCH;
+				as.lo = 0.f;
+				as.hi = 1.f;
+				as.curve = plateaus ? xy::CURVE_STEPS : xy::LINEAR;
+				as.steps = std::max(2, (int)prof.ladder.size());
+				a.assignments.push_back(as);
+			}
+		}
+	wrappedText(theme.textDim, "Whole numbers only: a 256-sample wave repeats a whole number of times. Rungs share one "
+		"phase map, so they don't cancel when blended; the fundamental floor never applies to rungs above x1.");
+	for (const xy::RungInfo &r : xy::ladderReport(prof)) {
+		char b[300];
+		snprintf(b, sizeof b, "x%d: %d source harmonics; alias-free up to %.0f Hz (%s); sub square/sine/triangle %d:1 below "
+			"its pitch, %s (derived, unmeasured)%s%s", r.multiple, r.sourceHarmonics, r.highestNoteHz,
+			prof.character.registerRate > 72000.f ? "96 kHz" : "48 kHz", r.subRatio, r.interval.c_str(),
+			r.warning.empty() ? "" : ". Warning: ", r.warning.c_str());
+		wrappedText(r.warning.empty() ? theme.textDim : warnColor(), b);
+	}
+}
+
 void transitionEditor() {
 	ui::SectionHeading("SOURCE TRANSITION");
 	xy::Transition &t = prof.transition;
@@ -538,7 +674,7 @@ void transitionEditor() {
 }
 
 void geneticEditor() {
-	if (!ImGui::CollapsingHeader("Genetic mutation (Phase 1 engine)"))
+	if (!header("Genetic mutation (Phase 1 engine)"))
 		return;
 	evo::Mutation &g = prof.genetic.settings;
 	wrappedText(theme.textDim, "Spectral evolution (a parameter) only nudges levels and phases with smooth spatial noise. "
@@ -655,37 +791,8 @@ void designerPanel(Host &h, float height) {
 			slider(id, pi.name, &prof.base[i], pi.min, pi.max, fmt);
 		}
 	}
-	if (ImGui::CollapsingHeader("Spectral character and harmonic ladder")) {
-		intSlider("##bw", "Bandwidth (harmonics)", &prof.bandwidth, 1, xy::K);
-		slider("##evo", "Evolution scale", &prof.evolutionScale, 1.f, 4.f, "%.0f modes");
-		static const char *levels[xy::LEVEL_COUNT] = {"Bank peak", "Wave peak"};
-		int lv = prof.level;
-		ImGui::AlignFirstTextHeightToWidgets();
-		ImGui::TextDisabled("Level");
-		ImGui::SameLine();
-		if (seg("level", levels, xy::LEVEL_COUNT, &lv))
-			prof.level = (xy::Level)lv;
-		static const char *blends[xy::LADDER_BLEND_COUNT] = {"Linear", "Equal power", "Energy"};
-		int lb = prof.ladderBlend;
-		ImGui::AlignFirstTextHeightToWidgets();
-		ImGui::TextDisabled("Rung blend");
-		ImGui::SameLine();
-		if (seg("ladderblend", blends, xy::LADDER_BLEND_COUNT, &lb))
-			prof.ladderBlend = (xy::LadderBlend)lb;
-		slider("##gslope", "Clip-guard gain slope (anchors)", &prof.gainSlopeDb, 0.f, 6.f, "%.1f dB/cell");
-		ImGui::AlignFirstTextHeightToWidgets();
-		ImGui::TextDisabled("Ladder multipliers");
-		ImGui::SameLine();
-		ImGui::PushItemWidth(-1);
-		if (ImGui::InputText("##ladder", ladderBuf, sizeof ladderBuf)) {
-			std::vector<int> v;
-			if (parseLadder(ladderBuf, &v))
-				prof.ladder = v;
-		}
-		ImGui::PopItemWidth();
-		wrappedText(theme.textDim, "Whole numbers only: a 256-sample wave repeats a whole number of times. Harmonic "
-			"pitch moves along these; harmonics above the bandwidth after multiplication are removed.");
-	}
+	characterEditor();
+	ladderEditor();
 	ImGui::Separator();
 	anchorsEditor(h);
 	ImGui::Separator();
@@ -717,7 +824,7 @@ void mapPanel(Host &h, float height) {
 	else
 		view = 0;
 	static const char *maps[xy::Analysis::MAP_COUNT] = {"Fundamental", "Brightness", "Complexity", "RMS",
-		"Continuity", "HF energy", "Similarity", "Pitch"};
+		"Continuity", "HF energy", "Similarity", "Pitch", "Crest", "Odd/even"};
 	seg("map", maps, xy::Analysis::MAP_COUNT, &mapKind);
 	flow(ImGui::CalcTextSize("Abrupt edges").x + 40.f, 12.f);
 	ImGui::Checkbox("Abrupt edges", &showEdges);
@@ -783,6 +890,30 @@ void mapPanel(Host &h, float height) {
 	else
 		dl->AddRectFilled(p0, p0 + ImVec2(side, side), theme.control);
 	dl->AddRect(p0, p0 + ImVec2(side, side), colAlpha(theme.text, 0.4f));
+	// P2-6: smooth regions and the selection
+	if (haveAnalysis && showRegions) {
+		std::vector<int> labels;
+		xy::smoothRegions(mA, regionPercentile, &labels);
+		for (int x = 0; x < N; x++)
+			for (int y = 0; y < N; y++)
+				if (labels[x * N + y] >= 0) {
+					ImVec2 c0 = p0 + ImVec2(x * cell, (N - 1 - y) * cell);
+					ImU32 col = ImGui::ColorConvertFloat4ToU32(ImVec4(1.f, 1.f, 1.f, 0.10f + 0.05f * (labels[x * N + y] % 4)));
+					dl->AddRectFilled(c0 + ImVec2(cell * 0.3f, cell * 0.3f), c0 + ImVec2(cell * 0.7f, cell * 0.7f), col);
+				}
+	}
+	for (int c : selCells) {
+		int x = c / N, y = c % N;
+		ImVec2 c0 = p0 + ImVec2(x * cell, (N - 1 - y) * cell);
+		dl->AddRect(c0, c0 + ImVec2(cell, cell), IM_COL32(255, 255, 255, 200));
+	}
+	// P2-5: the CV path
+	if (trail.size() > 1 && (circular || mods[0].shape || mods[1].shape)) {
+		std::vector<ImVec2> pts;
+		for (const ImVec2 &t : trail)
+			pts.push_back(p0 + ImVec2((t.x + 0.5f) * cell, (N - 1 - t.y + 0.5f) * cell));
+		dl->AddPolyline(pts.data(), (int)pts.size(), colAlpha(theme.accent, 0.8f), false, 1.5f, true);
+	}
 	// position marker
 	ImVec2 m = p0 + ImVec2((landscapeX + 0.5f) * cell, (N - 1 - landscapeY + 0.5f) * cell);
 	dl->AddCircle(m, std::max(4.f, cell * 0.6f), IM_COL32(255, 255, 255, 230), 16, 2.f);
@@ -793,6 +924,21 @@ void mapPanel(Host &h, float height) {
 	ImGui::SetCursorScreenPos(p0);
 	ImGui::InvisibleButton("##mapclick", ImVec2(side, side));
 	bool hovered = ImGui::IsItemHovered();
+	// P2-6: right-drag selects a rectangle of cells
+	{
+		ImVec2 mp = ImGui::GetIO().MousePos - p0;
+		int cx = std::max(0, std::min(N - 1, (int)(mp.x / cell))), cy = std::max(0, std::min(N - 1, N - 1 - (int)(mp.y / cell)));
+		if (hovered && ImGui::IsMouseClicked(1)) {
+			rightDragging = true;
+			dragX0 = cx;
+			dragY0 = cy;
+		}
+		if (rightDragging) {
+			scriptSelectRegion(dragX0, dragY0, cx, cy);
+			if (!ImGui::IsMouseDown(1))
+				rightDragging = false;
+		}
+	}
 	if (ImGui::IsItemActive()) {
 		ImVec2 mp = ImGui::GetIO().MousePos - p0;
 		posX = std::max(0.f, std::min((float)(N - 1), mp.x / cell - 0.5f));
@@ -837,9 +983,42 @@ void mapPanel(Host &h, float height) {
 		}
 	}
 
+	// P2-6: Sweet Spot Finder
+	ImGui::Separator();
+	if (header("Sweet Spot Finder")) {
+		ImGui::Checkbox("Show smooth regions", &showRegions);
+		ImGui::SameLine();
+		ImGui::PushItemWidth(-1);
+		slider("##rp", "Smoother than", &regionPercentile, 0.05f, 0.75f, "%.2f of edges");
+		ImGui::PopItemWidth();
+		if (uiButton("Select Largest Smooth Region", ImVec2(0, 0), haveAnalysis))
+			scriptSelectLargestSmooth(regionPercentile);
+		flow(buttonWidth("Clear Selection"));
+		if (uiButton("Clear Selection", ImVec2(0, 0), !selCells.empty()))
+			selCells.clear();
+		flow(buttonWidth("Use Selection as Source"));
+		if (uiButton("Use Selection as Source", ImVec2(0, 0), !selCells.empty()))
+			scriptUseSelection(h);
+		if (!selCells.empty()) {
+			double rms = 0, cen = 0, cont = 0;
+			for (int c : selCells) {
+				rms += mA.cells[c / N][c % N].rmsDb / selCells.size();
+				cen += mA.cells[c / N][c % N].centroid / selCells.size();
+				cont += mA.map[xy::Analysis::MAP_CONTINUITY][c / N][c % N] / selCells.size();
+			}
+			char b[200];
+			snprintf(b, sizeof b, "Selection: %d cells; mean RMS %.1f dB, centroid %.2f, continuity %.2f", (int)selCells.size(),
+				rms, cen, cont);
+			wrappedText(theme.textDim, b);
+		}
+		wrappedText(theme.textDim, "Right-drag on the map to select cells. A selection becomes a captured source (left panel): "
+			"anchors here, or a source for genetic generation in Standard mode. Maps are descriptors, not a measure of musical "
+			"quality.");
+	}
+
 	// P2-2: bank sorting
 	ImGui::Separator();
-	if (ImGui::CollapsingHeader("Intelligent bank sorting")) {
+	if (header("Intelligent bank sorting")) {
 		const char *modes[bsort::MODE_COUNT];
 		for (int m = 0; m < bsort::MODE_COUNT; m++)
 			modes[m] = bsort::modeName((bsort::Mode)m);
@@ -1263,6 +1442,57 @@ bool haveComparison() {
 
 const xy::Landscape &originalLandscape() {
 	return origLand;
+}
+
+void scriptSelectRegion(int x0, int y0, int x1, int y1) {
+	selCells.clear();
+	for (int x = std::min(x0, x1); x <= std::max(x0, x1); x++)
+		for (int y = std::min(y0, y1); y <= std::max(y0, y1); y++)
+			selCells.push_back(x * N + y);
+}
+
+bool scriptSelectLargestSmooth(double percentile) {
+	if (!haveAnalysis)
+		return false;
+	const xy::Analysis &A = view == 1 && haveCmp ? cmpAn : an;
+	std::vector<int> labels;
+	std::vector<int> sizes = xy::smoothRegions(A, percentile, &labels);
+	if (sizes.empty())
+		return false;
+	int best = (int)(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
+	selCells.clear();
+	for (int c = 0; c < xy::CELLS; c++)
+		if (labels[c] == best)
+			selCells.push_back(c);
+	return true;
+}
+
+int scriptUseSelection(Host &h) {
+	const std::vector<float> &src = view == 1 && haveCmp ? cmpSamples : mapSamples;
+	if (selCells.empty() || src.size() != (size_t)xy::CELLS * xy::WAVE || !h.addSource)
+		return 0;
+	// row by row (X fastest), so a rectangle reads like a table
+	std::vector<int> cells = selCells;
+	std::sort(cells.begin(), cells.end(), [](int a, int b) {
+		return a % N != b % N ? a % N < b % N : a / N < b / N;
+	});
+	std::vector<float> w;
+	for (int c : cells)
+		w.insert(w.end(), src.begin() + (size_t)c * xy::WAVE, src.begin() + (size_t)(c + 1) * xy::WAVE);
+	char name[80];
+	snprintf(name, sizeof name, "Region %d cells", (int)cells.size());
+	int id = h.addSource(w, name);
+	if (h.say)
+		h.say(id ? std::string("The selection is a captured source now (") + name + ")" : "Couldn't use the selection", !id);
+	return id;
+}
+
+int selectionSize() {
+	return (int)selCells.size();
+}
+
+void scriptOpenSections(bool open) {
+	openAll = open;
 }
 
 void scriptClearAnchors() {

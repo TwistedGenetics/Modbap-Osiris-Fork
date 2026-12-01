@@ -612,6 +612,7 @@ std::vector<double> waveHarmonics(const float *w) {
 }
 
 pak::CardImage p2Before, p2Staged;
+int p2SourcesBefore = 0;
 int p2Snapshot = 0;
 uint64_t p2Hash = 0;
 
@@ -929,6 +930,57 @@ void addIntelligenceSteps() {
 	}, idle, "");
 	add([] {
 		check(cardImage(*cardGet()).fingerprint() == p2Before.fingerprint(), "and Undo again restores the original");
+		// P2-3: a spectral character profile
+		intel::scriptOpenSections(true);
+		click("character:Warm");
+		click("Generate Landscape into Bank B");
+	}, idle, "p2-13-character-warm");
+	add([] {
+		check(intel::profile().characterProfile == xy::CHAR_WARM && intel::profile().bandwidth == 64,
+			"P2-3: the Warm profile set the character controls (bandwidth 64)");
+		double above = 0;
+		const xy::Landscape &l = intel::landscape();
+		for (int c = 0; c < xy::CELLS; c++) {
+			xy::CellFeatures f = xy::analyseWave(&l.samples[(size_t)c * 256]);
+			double mx = 0;
+			for (int k = 1; k <= 127; k++)
+				mx = std::max(mx, f.amp[k]);
+			for (int k = 65; k <= 127; k++)
+				above = std::max(above, mx > 0 ? f.amp[k] / mx : 0.0);
+		}
+		check(above < 1e-4, "P2-3: nothing above the profile's bandwidth in the generated landscape");
+		// P2-4: octave ladder on Y, plateaus
+		click("layout:Octaves");
+		click("Harmonic Pitch on Y (plateaus)");
+		click("Generate Landscape into Bank B");
+	}, idle, "p2-14-ladder-octaves");
+	add([] {
+		const std::vector<int> &lad = intel::profile().ladder;
+		check(lad == std::vector<int>({1, 2, 4, 8}), "P2-4: the Octaves layout set the ladder to 1 2 4 8");
+		const xy::Landscape &l = intel::landscape();
+		int wrong = 0;
+		for (int y = 0; y < 32; y++) {
+			int r = std::min(3, (int)floor((double)y / 31 * 4));
+			wrong += xy::analyseWave(l.wave(16, y)).pitchMultiple % lad[r] != 0;
+		}
+		check(wrong == 0, "P2-4: every plateau has its rung's pitch multiple (" + std::to_string(wrong) + " wrong)");
+		// P2-6: the largest smooth region becomes a captured source
+		click("Select Largest Smooth Region");
+	}, idle, "p2-15-sweet-spot");
+	add([] {
+		check(intel::selectionSize() >= 4, "P2-6: a smooth region was selected (" + std::to_string(intel::selectionSize()) + " cells)");
+		p2SourcesBefore = (int)wavpakLibraryForIntelligence()->ids().size();
+		click("Use Selection as Source");
+	}, idle, "");
+	add([] {
+		std::vector<int> ids = wavpakLibraryForIntelligence()->ids();
+		const snap::Snapshot *sn = ids.empty() ? nullptr : wavpakLibraryForIntelligence()->get(ids.back());
+		check((int)ids.size() == p2SourcesBefore + 1 && sn && sn->count() == intel::selectionSize(),
+			"P2-6: the selection is a captured source with one wave per cell");
+		intel::scriptOpenSections(false);
+		click("Discard");
+	}, idle, "");
+	add([] {
 		wavpakSetMode(0);
 		click("Close");
 	}, [] { return idle() && !wavpakDialogOpen(); }, "");

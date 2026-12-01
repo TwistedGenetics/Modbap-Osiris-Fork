@@ -514,6 +514,10 @@ static void milestones3to6(const std::string &evidence) {
 					above = std::max(above, maxAbove(l.wave(x, y), q.bandwidth));
 				}
 			CHECK(above < 1e-4);
+			static Analysis can;
+			analyse(l.samples, q.x, q.y, &can);
+			if (!CHECK(can.abruptCount == 0))
+				printf("  %s: %d abrupt\n", characterName((CharacterProfile)c), can.abruptCount);
 			char row[200];
 			snprintf(row, sizeof row, "%s\t%d\t%.2f\t%.4f\t%.2f\t%.2f\n", characterName((CharacterProfile)c), q.bandwidth, cen,
 				hf, crest, oe);

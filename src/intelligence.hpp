@@ -32,6 +32,8 @@ struct Host {
 	std::function<void(int bank, int slot)> wrote; // a slot now holds a landscape table (not a Phase 1 table)
 	/** P2-2: the staged bank's tables were reordered: order[new slot] = old slot (the window moves its records) */
 	std::function<void(int bank, const int *order)> sorted;
+	/** P2-6: adds waves (count x 256) to the captured sources; returns the new snapshot id (0 on failure) */
+	std::function<int(const std::vector<float> &, const std::string &)> addSource;
 };
 
 void designerPanel(Host &h, float height);
@@ -92,5 +94,11 @@ void scriptView(int view);
 const xy::Analysis &comparison();
 bool haveComparison();
 const xy::Landscape &originalLandscape();
+// P2-6
+void scriptSelectRegion(int x0, int y0, int x1, int y1);
+bool scriptSelectLargestSmooth(double percentile);
+int scriptUseSelection(Host &h);
+int selectionSize();
+void scriptOpenSections(bool open);
 
 } // namespace intel
