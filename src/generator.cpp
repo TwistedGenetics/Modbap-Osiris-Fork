@@ -643,12 +643,16 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 		for (int i = 0; i < K; i++) {
 			std::vector<float> y(OVER);
 			float I = fabsf(index[i]) * (0.6f + 1.8f * g);
-			for (int n = 0; n < OVER; n++) {
-				if (precise) {
+			// The version 2 branch outside the loop, so version 1's loop is build 11's as written (under -ffast-math a
+			// branch inside it changed how Apple clang compiled Bell's: see docs/wavpak/ALGORITHMS.md section 11)
+			if (precise) {
+				for (int n = 0; n < OVER; n++) {
 					double th = 2.0 * M_PI * n / OVER;
 					y[n] = (float)sin(sin(th + (double)I * sin(ratio * th)) * drive * M_PI * 0.5);
 				}
-				else {
+			}
+			else {
+				for (int n = 0; n < OVER; n++) {
 					float th = 2.f * PI * n / OVER;
 					y[n] = fold(sinf(th + I * sinf(ratio * th)) * drive);
 				}
@@ -844,12 +848,15 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			float I = I0 * fmaxf(0.05f, fabsf(wobble[i])) * expf(-u * 2.5f * m);
 			float I2 = I * 0.5f * g; // grit: a second, octave-up modulator for a harsher strike
 			std::vector<float> y(OVER);
-			for (int n = 0; n < OVER; n++) {
-				if (precise) {
+			// Version 2 branch outside the loop: version 1's loop exactly as in build 11 (see Neuro)
+			if (precise) {
+				for (int n = 0; n < OVER; n++) {
 					double th = 2.0 * M_PI * n / OVER;
 					y[n] = (float)sin(c * th + (double)I * sin(mo * th) + (double)I2 * sin(2.0 * mo * th));
 				}
-				else {
+			}
+			else {
+				for (int n = 0; n < OVER; n++) {
 					float th = 2.f * PI * n / OVER;
 					y[n] = sinf(c * th + I * sinf(mo * th) + I2 * sinf(2.f * mo * th));
 				}
@@ -916,14 +923,17 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			float u = (float)i / (K - 1);
 			float drive = 1.f + (1.f + 7.f * m) * powf(u, 1.2f) + 0.4f * fabsf(jitter[i]);
 			std::vector<float> y(OVER);
-			for (int n = 0; n < OVER; n++) {
-				if (precise) {
+			// Version 2 branch outside the loop: version 1's loop exactly as in build 11 (see Neuro)
+			if (precise) {
+				for (int n = 0; n < OVER; n++) {
 					double th = 2.0 * M_PI * n / OVER;
 					double in = triangle ? triFold(4.f * n / OVER - 1.f) : sin(th);
 					double x = in * drive + bias;
 					y[n] = (float)((1.0 - g) * sin(x * M_PI * 0.5) + g * triFold((float)x));
 				}
-				else {
+			}
+			else {
+				for (int n = 0; n < OVER; n++) {
 					float th = 2.f * PI * n / OVER;
 					float in = triangle ? triFold(4.f * n / OVER - 1.f) : sinf(th);
 					float x = in * drive + bias;

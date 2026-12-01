@@ -1,0 +1,12 @@
+884 tables written
+884 tables written
+1072 tables written
+1072 tables written
+Version 1 output is byte-identical to build 11 (87e70ad) on Darwin arm64, flags -O2: 884 tables
+Version 2 output is repeatable: 1072 tables
+884 tables written
+884 tables written
+1072 tables written
+1072 tables written
+Version 1 output differs from build 11 (87e70ad) on Darwin arm64, flags -O3 -ffast-math -fno-finite-math-only (reported only)
+Version 2 output is repeatable: 1072 tables
