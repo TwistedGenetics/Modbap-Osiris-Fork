@@ -89,11 +89,10 @@ Apple Silicon:
 
 It only appears with full fast-math, on the Mac, in the vintage path: 262 samples. It disappears with reassociation off and under strict flags. So the cause is the same as OS-018: the quantiser, DC removal and renormalisation round differently.
 
-The explainer (`compare_repro.py --explain-vintage`) sorts the samples by cause:
-- **grid:** the level couldn't be found (8 samples, SP1200 waves with few levels);
-- **gain:** the waves differ by a scale only;
-- **levels+offset:** whole levels after one shared offset (added for this report; next CI run);
-- **other:** the remaining 268 samples, for example Sync/crush wave 3, where 232 samples moved by about one level, short of a whole level, after the renormalisation.
+The explainer (`compare_repro.py --explain-vintage`, final CI run on `81a62a8`) accounts for all 276 such samples:
+- **grid, 8 samples:** two SP1200 waves with too few distinct values for the grid to be found;
+- **levels+offset, 36 samples:** one S950 wave whose differences are whole levels once one offset shared by the whole wave is taken out (the DC removal after quantisation);
+- **one wave, 232 samples:** a single 8-bit (crush) Sync wave, where almost every sample moved by about 0.95 of a level. Fast-math rounded that wave onto a different level grid throughout, and the renormalisation then scaled it.
 
 The build-flag fix for OS-018 removes OS-019 entirely in the measurements. **OS-019 stays open with OS-018.**
 
@@ -237,7 +236,7 @@ The Digital & Metallic bank is the most diverse (nearest median 0.69) and Old Sc
 | ID | Issue | Status |
 | --- | --- | --- |
 | OS-018 | Legacy Bell differs under the app's fast-math build on Apple clang | Cause found; the strict-flags fix is measured and awaits your decision |
-| OS-019 | Vintage differences that aren't whole levels under fast-math on Apple clang | Same cause as OS-018, same fix; its causes are being classified |
+| OS-019 | Vintage differences that aren't whole levels under fast-math on Apple clang | Explained: same cause as OS-018 (276 samples, all accounted for), gone under the same fix |
 | M4-1 | Near-duplicate threshold is provisional (0.05); measured distributions overlap | Needs listening evaluation; configurable per bank |
 | M4-2 | Default pack: 2 Dark Bass slots unresolved at the provisional threshold | Reported; the user can accept the best candidate, or the threshold and ranges can be adjusted after listening |
 | M4-3 | The exporter floors to 16 bits (−½ step, about −96 dBFS DC) | Existing behaviour, left as is, reported |
