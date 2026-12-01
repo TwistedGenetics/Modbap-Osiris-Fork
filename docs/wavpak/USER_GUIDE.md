@@ -148,6 +148,16 @@ Choose **OSIRIS INTELLIGENCE** at the top of the Generate WavPak window. It trea
 
 Projects save the designer, the mapping and a record of every committed landscape bank. A reopened project can make each bank again exactly.
 
+
+**Added in Phase 2 report 2 and report 3** (all in OSIRIS INTELLIGENCE):
+- **Source Transition** (designer): how far your anchors' sound reaches into the bank. Options are Original, Soft, Medium, Deep, Adaptive and Custom, with a curve, influence radius per axis, source influence, Preserve fundamental and Protect source gain. Use **Compare: Before** on the map to see and hear the result without transitions.
+- **Genetic mutation (Phase 1 engine)**: the Standard window's mutation engine, run down each column. Set its strength with the Genetic mutation parameter.
+- **Spectral character**: Deep to Experimental profiles, a Target Timbre Mode (each explains itself and is untested on the module), odd/even balance, smoothing, fundamental floor, and a highest note for register-aware bandwidth.
+- **Harmonic Ladder**: layouts, one-click assignment to X or Y, and a report per rung (harmonics kept, highest clean note, the sub's interval below it).
+- **Sweet Spot Finder** (map): show smooth regions, right-drag to select, and **Use Selection as Source**.
+- **Intelligent bank sorting** (map): nine orders. Sorting moves whole tables only. Coherent landscapes are refused unless you allow it, and Commit, Undo and **Redo Commit** work as usual.
+- **Load / Save Profile File**: for example the `suggested.xyprofile` that `tools/phase2/reference_analysis.py` makes from a WavPak you own.
+
 **Things to listen for on the module:**
 - Does turning X move between files or between waves?
 - Are there clicks or steps while sweeping?

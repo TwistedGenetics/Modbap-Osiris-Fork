@@ -384,3 +384,143 @@ Negative controls:
 - a duplicated table is caught by the exactness check;
 - an anchor slot stays put;
 - a noise bank gives only a negligible "improvement" (17.25 → 17.05), with the caution that the number is not a listening judgement.
+
+---
+
+# Remaining milestones: P2-3 to P2-7
+
+## 16. P2-3: spectral character and anti-harshness
+
+All controls are independent. They act on C_k after the nonlinear steps and before the bandwidth taper, and only when set, so existing profiles and presets are unchanged (same hashes).
+
+| Control | Formula |
+| --- | --- |
+| Odd/even balance b ∈ [−1, 1] | Power gain (1 + b) on odd harmonics k ≥ 3 and (1 − b) on even ones. The fundamental is untouched. |
+| Spectral smoothing σ (harmonics) | Gaussian smoothing of L_k = 20·log₁₀(\|C_k\|/max), floored at −120 dB, giving S_k. Each harmonic moves to S_k + keep·(L_k − S_k). With "keep spectral peaks", keep = smoothstep((L_k − S_k − 3)/6); otherwise keep = 0. |
+| Fundamental floor f | If the fundamental's energy share is below f: \|C₁\| = sqrt(f·E_rest/(1 − f)), phase kept. Not applied to harmonic-ladder rungs above ×1, whose missing fundamental is intended. |
+| Register-aware bandwidth | K = min(bandwidth, ⌊(rate/2)/f(note)⌋), with rate 48 kHz (conservative) or 96 kHz (claimed, unmeasured: M4) |
+
+- Tilt, roll-off corner and slope, saturation and bandwidth are the existing parameters (§2–§3).
+- An earlier yes/no peak rule switched between neighbouring cells, which the analysis flagged as abrupt (44 edges in the GUI run). The continuous rule removed this: no character profile now produces abrupt edges on Analogue Morph.
+- Descriptors added to the analysis and the map:
+  - crest factor, peak/RMS in dB (a sine: 3.01 dB, tested);
+  - odd/even energy, dB.
+- None of these, nor the centroid or HF share, is presented as a validated harshness measure.
+
+**Profiles** (`p2-3-character-profiles.tsv`, measured on Analogue Morph)
+- Each profile sets tilt, corner, slope, bandwidth, saturation and smoothing to `PROPOSAL.md` §4.5's starting points.
+
+| Profile | Bandwidth | Centroid | HF share | Crest (dB) | Odd/even (dB) |
+| --- | --- | --- | --- | --- | --- |
+| Deep | 32 | 1.04 | 0.0000 | 3.16 | 1.17 |
+| Dark Analogue | 48 | 1.11 | 0.0000 | 2.77 | 2.46 |
+| Warm | 64 | 1.29 | 0.0001 | 3.68 | 0.58 |
+| Balanced | 96 | 1.38 | 0.0003 | 3.65 | 2.49 |
+| Bright | 127 | 1.82 | 0.0027 | 3.79 | 5.79 |
+| Aggressive | 127 | 2.33 | 0.0081 | 2.62 | 11.07 |
+| Experimental | 127 | 2.30 | 0.0083 | 4.40 | 6.00 |
+
+**Target Timbre Modes**
+- Each sets source constraints (bandwidth, fundamental floor, smoothing) and shows its reason, labelled as a hypothesis (`targetNote()`).
+- Fidelity (LoFi) is described as the module's Fidelity processing, not a timbre mode.
+- No improvement on the module is claimed.
+
+## 17. P2-4: Harmonic Ladder controls
+
+**Layouts**: 1–8, Octaves (1 2 4 8), Octaves and fifths (1 2 3 4 6 8), Harmonic series (1…n), and Custom, a typed list of whole numbers.
+
+**Buttons**: assign Harmonic Pitch to X or Y, as plateaus (a stepped curve, one step per rung) or continuous.
+
+**Rung report** (`ladderReport()`), for each rung m:
+- the source harmonics that fit, ⌊bandwidth/m⌋;
+- the highest alias-free oscillator f₀: (rate/2)/(m·⌊bandwidth/m⌋);
+- the sub's square/sine/triangle ratio to the perceived pitch (2m:1), named as an interval. This is derived from the documented one-octave-down sub, not measured (M6).
+- A warning when fewer than 4 source harmonics fit.
+
+The rung blend modes are in §14.
+
+**Tests**
+- Every layout puts the right pitch multiple on every plateau.
+- The GUI run checks the Octaves layout on Y: 0 wrong.
+
+## 18. P2-5: XY auditioning and CV simulation
+
+Most of this was delivered in P2-1:
+- independent X and Y;
+- sine, triangle, saw, sample & hold, random walk and envelope (attack 10 %, exponential decay, retriggered at the rate);
+- circular movement;
+- independent rates, depth and offset;
+- pitch and volume;
+- source/output comparison (Hear: Nearest anchor).
+
+New:
+- the CV path is drawn on the map (the last 150 positions);
+- the before/after (Compare) audition from P2-1a.
+
+The interpolation model is still labelled a software approximation (bilinear or nearest cell) until M2 and M3. Driving the position from a measured voltage law will be added when M1 is in.
+
+## 19. P2-6: Sweet Spot Finder and region-based generation
+
+- **Smooth regions**: 4-connected cells joined by X/Y edges, with intentional and wrap edges excluded, whose distance is at or below a chosen percentile of all such edges. A region must have at least 4 cells. They are drawn on the map.
+- **Selecting**: right-drag selects a rectangle; "Select Largest Smooth Region" selects the largest region.
+- **Region as source**: "Use Selection as Source" turns the selected cells (row by row, X fastest, from the view shown: after or before) into a captured source. It can then be used as anchors here, or as a source for Phase 1 genetic generation in Standard mode.
+- **Region statistics**: mean RMS, centroid and continuity.
+- The eight maps from P2-1 (§7), plus crest and odd/even from P2-3, are descriptors. No composite score is shown as a musical judgement.
+
+## 20. P2-7: fixtures, reference analysis, hardware validation
+
+**Fixture package** (`make_p2_fixtures`, about 1 s; 327 tables, 17 MB)
+- Contents: `manifest.json` with SHA-256 per file, WAV (exporter PCM) and raw f32.
+- It is **not** added to DSP-Lab.
+
+| Category | Positive | Negative control |
+| --- | --- | --- |
+| Continuity | Smooth landscape | Noise in file 17 |
+| Axis mapping | X = wave is the transpose of X = file | — |
+| Harmonic ladder | Expected pitch multiple per file | — |
+| Bandwidth | 32 harmonics | Harmonic 40 added in file 6 |
+| Phase stability | Coherent waves | An inverted wave |
+| RMS continuity | 1 dB per wave fade | A 12 dB step |
+| Sorting | Before, after and the order; 3 locked slots | — |
+| Anchor preservation | Anchors bit for bit | One anchor changed by 10⁻³ |
+| Determinism | Same seed identical | Another seed different |
+| Hardware comparison | A pointer to the measurement procedure and its self-test | — |
+
+**Validator** (`validate_p2_fixtures.py`)
+- Its own numpy measures:
+  - log-spectral file distances;
+  - pitch multiple;
+  - band level;
+  - closed-form crossfade dip;
+  - RMS steps;
+  - bytes and SHA-256;
+  - transposition;
+  - multisets;
+  - fixed slots.
+- Plus `--corrupt-control`: one flipped bit in a copy must be detected.
+- Result: all positives pass and all negative controls are found. Sorting is also confirmed by the validator's own distance (8.84 → 2.23 dB).
+
+**Reference WavPak analysis** (`reference_analysis.py`)
+- Per bank and file:
+  - centroid (mean, first, last);
+  - fundamental share;
+  - RMS mean and range;
+  - wave-axis and file-axis steps (log-spectral);
+  - spread of the relative harmonic phase;
+  - pitch-multiple histogram.
+- Plus a suggested profile:
+  - tilt from the average spectrum's slope, relative to a saw;
+  - brightness from the 85 % roll-off;
+  - bandwidth from 99.9 % of the energy.
+- The window loads it with **Load Profile File**.
+- `reference.json` says `"contains_audio": false`, and no samples are written.
+
+**Near-copy refusal** (`check`)
+- Every generated wave is compared with every *distinctive* reference wave (at least 6 harmonics within 40 dB of the strongest), by magnitude-spectrum cosine and then by the best circular cross-correlation (threshold 0.999).
+- Sines and simple marked sines are common property and are excluded.
+- Negative controls:
+  - the diagnostic pack against itself is refused;
+  - an Analogue Morph landscape is refused against the diagnostic pack's bank D, which *is* an Analogue Morph landscape, since that preset uses no seeded parameter. This is correctly detected.
+- An FM Matrix bank passes: 0 near copies.
+
+**Hardware validation** is unchanged. The diagnostic pack and `analyse.py` (with its simulated self-test) wait for recordings from the module. No result in this document has been checked on hardware.

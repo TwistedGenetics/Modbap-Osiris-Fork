@@ -1,3 +1,43 @@
+# Osiris Phase 2 progress report 3: P2-3 to P2-7
+
+- **Branch:** `dev/osiris-phase2`. Not merged. No release. DSP-Lab not touched. `dev/wavpak-phase1` preserved.
+- **Development build:** `OsirisEdit-1.1-mac-arm64.zip` on `ci-results/dev/osiris-phase2`.
+- **Algorithms:** `ALGORITHMS.md` §16–§20.
+
+## Milestone identifiers (as approved in response 09)
+
+| Milestone | Delivered | Evidence |
+| --- | --- | --- |
+| **P2-3** Spectral character and anti-harshness | Odd/even balance, spectral smoothing with continuous peak preservation, fundamental floor (not on ladder rungs), register-aware bandwidth (48 or 96 kHz), crest and odd/even descriptors and maps; 7 character profiles; 10 Target Timbre Modes (hypotheses, Fidelity (LoFi) labelled correctly) | Unit tests: odd/even removal below 10⁻⁹; floor ≥ 0.5; register limit (C6 → 22 harmonics at 48 kHz); smoothing reduces level jaggedness (84,323 → 57,148); every profile within its bandwidth with 0 abrupt edges; profile table §16. GUI: Warm sets bandwidth 64; nothing above it. |
+| **P2-4** Harmonic Ladder controls | Layouts (1–8, octaves, octaves + fifths, series, custom), plateau/continuous assignment buttons, rung report (harmonics kept, alias-free limit, sub interval named), blends (from P2-1e) | Every layout's plateaus have the right pitch multiple; GUI: Octaves on Y, 0 wrong |
+| **P2-5** XY auditioning and CV simulation | P2-1's set plus the CV path drawn on the map and before/after audition | GUI audio tests (cell, bilinear midpoint, anchor, CV, A/B); screenshots `p2-05`, `p2-09/10` |
+| **P2-6** Sweet Spot Finder and region-based generation | Smooth regions (percentile), right-drag selection, largest region, region statistics, selection as a captured source (anchors or Phase 1 genetic generation) | GUI: region of 8 cells became a source with one wave per cell |
+| **P2-7** Hardware validation, fixtures, reference analysis | Fixture package (10 categories) with an independent numpy validator and a corrupted-copy control; reference WavPak analysis (statistics only) with suggested profile and near-copy refusal; Load/Save Profile File; hardware procedure and diagnostic pack as before | Validator: every positive passes, every negative control is found, corrupted copy rejected; reference check refuses copies (self, and the identical Analogue Morph landscape) and passes a different bank (0 near copies) |
+
+## Regression
+
+- Every Phase 1 suite is unchanged.
+- `landscape_test`: 273 checks; `sorting_test`: 35.
+- Full GUI run (Phase 1 + Phase 2) at 1024×653: **105 PASS**, `RESULT: PASS`. The 14 preset landscapes still have their P2-1 hashes.
+
+## Not done (and why)
+
+- **Physical hardware validation.** It needs your recordings (M1–M9). Nothing is claimed about the module.
+- **Mapping and interpolation.** The 32 × 32 preview's voltage law and interpolation stay labelled approximations until then.
+- **Native macOS usability (OS-021) and listening evaluation (M4-1).** Yours.
+- **DSP-Lab integration of the fixture package.** Needs separate authorisation.
+
+## Issue register additions
+
+| ID | Issue | Status |
+| --- | --- | --- |
+| P2-3a | No validated harshness measure exists (none found in the literature search) | Descriptors only; listening needed |
+| P2-3b | Target Timbre Modes are hypotheses | M5 recordings and listening |
+| P2-5a | Position-from-voltage law in the preview | Waits for M1 |
+| P2-7a | Near-copy refusal ignores simple waves (fewer than 6 harmonics within 40 dB) | By design: sines are common property. The threshold is documented and adjustable. |
+
+---
+
 # Osiris Phase 2 progress report 2: engineering response 09 (P2-1a to P2-1e) and P2-2
 
 - **Branch:** `dev/osiris-phase2`. Not merged. No release. DSP-Lab not touched. `dev/wavpak-phase1` preserved.
