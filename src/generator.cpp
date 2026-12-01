@@ -398,6 +398,71 @@ void glassy(std::vector<Spectrum> &keys, Rng &rng, const float *fixedPhase, floa
 	}
 }
 
+/** Sync, version 2 (Milestone 2, item 6). The same draws and the same ratio sweep as version 1, but the slave's
+harmonics are worked out exactly (syncCoefficients) instead of measured from 2048 samples, which aliased: every jump in
+the slave puts energy at every harmonic, and what lies above harmonic 1024 of the frame folded back onto the table at
+-44 to -60 dBFS (tools/research/sync_reference.cpp).
+Grit, saw and triangle: the fold as in version 1, applied to the slave rebuilt from its first SYNC_FOLD_HARMONICS
+harmonics in the same 2048-point frame. Folding that band-limited slave aliases at about -120 dBFS; folding the full
+slave can't be done without aliasing in a finite frame. The fold is faded in over grit 0..0.15 (version 1 switched it on
+at grit 0.01).
+Grit, square: version 1's fold turns the square's +-1 into a constant +-sin(a pi/2), a = 1 + 2 grit, which only changes
+its level (undone by normalisation) until grit 0.5, where it's zero and the table is silent. Version 2 narrows the pulse
+instead, from half the slave cycle at grit 0 to 15% at grit 1. */
+const int SYNC_FOLD_HARMONICS = 255;
+
+void syncPrecise(std::vector<Spectrum> &keys, int slave, float r0, const std::vector<float> &jitter, float m, float g,
+	float cutoff) {
+	const int K = (int)keys.size();
+	const int L = SYNC_FOLD_HARMONICS;
+	std::vector<double> cr(L + 1), ci(L + 1);
+	for (int i = 0; i < K; i++) {
+		double u = (double)i / (K - 1);
+		double ratio = (double)r0 + u * (1.0 + 6.0 * (double)m) + 0.3 * fabs((double)jitter[i]);
+		Spectrum &s = keys[i];
+		s = Spectrum();
+		if (slave == 1 || g <= 0.f) {
+			double width = slave == 1 ? 0.5 - 0.35 * g : 0.5;
+			syncCoefficients(slave, ratio, H + 1, cr.data(), ci.data(), width);
+			for (int k = 1; k <= H; k++) {
+				s.amp[k] = (float)(2.0 * hypot(cr[k], ci[k]));
+				s.ph[k] = (float)atan2(ci[k], cr[k]);
+			}
+		}
+		else {
+			syncCoefficients(slave, ratio, L + 1, cr.data(), ci.data());
+			// The slave from harmonics 1..L in the oversampled frame (its mean doesn't matter: the fold is odd, but the
+			// slave's own mean is part of the waveform being folded, so it's kept)
+			std::vector<double> re(OVER, 0.0), im(OVER, 0.0);
+			for (int k = 1; k <= L; k++) {
+				re[k] = cr[k];
+				im[k] = ci[k];
+				re[OVER - k] = cr[k];
+				im[OVER - k] = -ci[k];
+			}
+			fftPrecise(re, im, true);
+			double w = g >= 0.15f ? 1.0 : g / 0.15;
+			w = w * w * (3.0 - 2.0 * w);
+			double drive = (1.0 + 2.0 * g) * M_PI * 0.5;
+			for (int n = 0; n < OVER; n++) {
+				double v = re[n] + cr[0];
+				re[n] = (1.0 - w) * v + w * sin(v * drive);
+				im[n] = 0.0;
+			}
+			fftPrecise(re, im, false);
+			for (int k = 1; k <= H; k++) {
+				s.amp[k] = (float)(2.0 * hypot(re[k], im[k]) / OVER);
+				s.ph[k] = (float)atan2(im[k], re[k]);
+			}
+		}
+		// Half a cycle later, so the reset edge sits in the middle of the wave rather than on the loop point
+		for (int k = 1; k <= H; k++) {
+			s.amp[k] *= lowpass(k, cutoff);
+			s.ph[k] = (float)remainder((double)s.ph[k] + k * M_PI, 2.0 * M_PI);
+		}
+	}
+}
+
 /** Builds the keyframe spectra for one table */
 std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 	// Version 2: harmonics measured, and the oversampled synthesis done, in double precision (cross-platform
@@ -702,6 +767,10 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 		float r0 = rng.range(1.1f, 2.f);
 		std::vector<float> jitter = wander(rng, K, 0.f, 0.5f, m);
 		float cutoff = 20.f + powf(b, 1.2f) * 107.f;
+		if (precise) {
+			syncPrecise(keys, slave, r0, jitter, m, g, cutoff);
+			break;
+		}
 		for (int i = 0; i < K; i++) {
 			float u = (float)i / (K - 1);
 			float ratio = r0 + u * (1.f + 6.f * m) + 0.3f * fabsf(jitter[i]);
@@ -1047,6 +1116,53 @@ std::vector<uint32_t> genesOf(const Params &p) {
 }
 
 } // namespace
+
+void syncCoefficients(int shape, double ratio, int count, double *re, double *im, double width) {
+	for (int k = 0; k < count; k++)
+		re[k] = im[k] = 0.0;
+	// Segments where the slave is a straight line v = alpha + beta x, x in [x0, x1)
+	struct Seg { double x0, x1, alpha, beta; };
+	std::vector<Seg> segs;
+	for (int j = 0; j < ratio; j++) {
+		// Slave phase ph = ratio x - j over this slave cycle
+		double start = j / ratio, mid = (j + width) / ratio, end = (j + 1) / ratio;
+		if (shape == 0)
+			segs.push_back({start, end, 1.0 + 2.0 * j, -2.0 * ratio}); // 1 - 2 ph
+		else if (shape == 1) {
+			segs.push_back({start, mid, 1.0, 0.0});
+			segs.push_back({mid, end, -1.0, 0.0});
+		}
+		else {
+			// -1 + 2 ph / width rising, then 1 - 2 (ph - width) / (1 - width) falling
+			double up = 2.0 / width, down = 2.0 / (1.0 - width);
+			segs.push_back({start, mid, -1.0 - up * j, up * ratio});
+			segs.push_back({mid, end, 1.0 + down * (j + width), -down * ratio});
+		}
+	}
+	for (const Seg &s : segs) {
+		double a = s.x0, b = s.x1 < 1.0 ? s.x1 : 1.0;
+		if (b <= a)
+			continue;
+		// k = 0: the mean
+		re[0] += s.alpha * (b - a) + 0.5 * s.beta * (b * b - a * a);
+		for (int k = 1; k < count; k++) {
+			// integral of (alpha + beta x) e^(-i w x), w = 2 pi k:
+			//   alpha (e^(-iwa) - e^(-iwb)) / (iw) + beta [x e^(-iwx) / (-iw) + e^(-iwx) / w^2] from a to b
+			double w = 2.0 * M_PI * k;
+			double ca = cos(w * a), sa = -sin(w * a), cb = cos(w * b), sb = -sin(w * b); // e^(-iwa), e^(-iwb)
+			// (e^(-iwa) - e^(-iwb)) / (iw) = -i (e^(-iwa) - e^(-iwb)) / w
+			double dr = ca - cb, di = sa - sb;
+			double r = s.alpha * di / w, i = -s.alpha * dr / w;
+			// x e^(-iwx) / (-iw) = i x e^(-iwx) / w
+			r += s.beta * (-(b * sb - a * sa) / w);
+			i += s.beta * ((b * cb - a * ca) / w);
+			r += s.beta * (cb - ca) / (w * w);
+			i += s.beta * (sb - sa) / (w * w);
+			re[k] += r;
+			im[k] += i;
+		}
+	}
+}
 
 const char *typeName(Type t) {
 	static const char *names[TYPE_COUNT] = {"Sub", "Reese", "Neuro", "Wobble", "Hoover", "Stab", "Acid", "Warm", "Glassy", "Evolving",

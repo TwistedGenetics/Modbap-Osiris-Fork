@@ -400,6 +400,60 @@ static void testGrit() {
 	CHECK(worst < 2e-3f);
 }
 
+static void testSync() {
+	// Item 6: the closed-form slave against direct numerical integration (2^16 midpoint samples), every shape
+	const int M = 1 << 16;
+	double worst[3] = {0.0, 0.0, 0.0};
+	for (int shape = 0; shape < 3; shape++) {
+		for (double ratio : {1.0, 1.37, 2.5, 6.8}) {
+			for (double width : {0.5, 0.2}) {
+				double re[17], im[17];
+				gen::syncCoefficients(shape, ratio, 17, re, im, width);
+				for (int k = 0; k <= 16; k++) {
+					double nr = 0.0, ni = 0.0;
+					for (int n = 0; n < M; n++) {
+						double x = (n + 0.5) / M, ph = ratio * x;
+						ph -= floor(ph);
+						double v = shape == 0 ? 1.0 - 2.0 * ph
+						         : shape == 1 ? (ph < width ? 1.0 : -1.0)
+						                      : (ph < width ? -1.0 + 2.0 * ph / width : 1.0 - 2.0 * (ph - width) / (1.0 - width));
+						nr += v * cos(2.0 * M_PI * k * x);
+						ni -= v * sin(2.0 * M_PI * k * x);
+					}
+					worst[shape] = fmax(worst[shape], hypot(re[k] - nr / M, im[k] - ni / M));
+				}
+			}
+		}
+	}
+	printf("sync: closed form against 2^16-point integration, worst coefficient difference saw %.1e, square %.1e, "
+		"triangle %.1e\n", worst[0], worst[1], worst[2]);
+	CHECK(worst[0] < 1e-4 && worst[1] < 1e-4); // the numerical side's own error at the jumps
+	CHECK(worst[2] < 1e-8);                    // continuous: they agree to the integration's accuracy
+
+	// Version 1's square slave goes silent at grit 0.5 (the fold maps +-1 to 0), so the table jumps there; in version 2
+	// the step across 0.5 is like its neighbours'. (Folds are steep, so a sample can move a lot for a small grit change;
+	// the test compares the step across 0.5 with the steps either side of it, for every seed.)
+	float ratio[3] = {0.f, 0.f, 0.f};
+	for (uint32_t seed = 1; seed <= 24; seed++) {
+		for (int version = 1; version <= 2; version++) {
+			gen::Params p = gen::defaults(gen::SYNC);
+			p.seed = seed;
+			p.version = version;
+			auto at = [&](float g) {
+				p.grit = g;
+				return gen::generate(p);
+			};
+			float across = maxDiff(at(0.495f), at(0.505f));
+			float either = 0.5f * (maxDiff(at(0.475f), at(0.485f)) + maxDiff(at(0.515f), at(0.525f)));
+			ratio[version] = fmaxf(ratio[version], across / fmaxf(either, 1e-6f));
+		}
+	}
+	printf("sync: grit step across 0.5 against the steps beside it, worst of 24 seeds: version 1 %.0fx, version 2 %.1fx\n",
+		ratio[1], ratio[2]);
+	CHECK(ratio[1] > 10.f); // the silent square, still there in version 1
+	CHECK(ratio[2] < 3.f);
+}
+
 static void testVersions() {
 	gen::Params p;
 	CHECK(p.version == 1 && !p.useSeed64); // the existing window keeps version 1 and its 4-digit seeds
@@ -486,6 +540,7 @@ int main() {
 	testMorphRule();
 	testVersions();
 	testGrit();
+	testSync();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

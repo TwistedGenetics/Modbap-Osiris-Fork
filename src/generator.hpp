@@ -140,4 +140,13 @@ uint32_t nextSeed(uint32_t previous);
 /** Harmonic amplitude and phase (cosine phase, radians) of one wave, k = 0..128 */
 void analyse(const float *wave, float *amp, float *phase);
 
+/** Hard sync, exactly (version 2's Sync recipe; public for tests and research tools). The slave (0 saw, 1 square,
+2 triangle) runs at `ratio` times the master and restarts at the start of each master cycle; slave phase 0 is the
+saw's +1, the square's +1 part and the triangle's -1. `width` is the fraction of each slave cycle the square spends at
++1 (a pulse; 0.5 for a square), or the triangle spends rising. Writes the complex Fourier coefficients
+c_k = integral over one master cycle (x = 0..1) of v(x) e^(-2 pi i k x) dx for k = 0..count-1 to re and im, worked out
+in closed form segment by segment (the waveform is piecewise linear), so there's no sampling and no aliasing. A wave
+built from them is sum over k >= 1 of 2|c_k| cos(2 pi k x + arg c_k), plus c_0. */
+void syncCoefficients(int shape, double ratio, int count, double *re, double *im, double width = 0.5);
+
 } // namespace gen

@@ -1,0 +1,29 @@
+== 1. Closed form against the slave sampled 2^20 times per cycle (harmonics 1-127) ==
+  saw      worst difference -104.8 dBFS
+  square   worst difference -99.0 dBFS
+  triangle worst difference -198.4 dBFS
+
+== 2. Version 1's sampled slave (2048 points) against the closed form: aliasing ==
+  saw      worst aliasing -50.1 dBFS
+  square   worst aliasing -44.0 dBFS
+  triangle worst aliasing -60.2 dBFS
+
+== 3. Grit (the fold) in a 2048-point frame, slave rebuilt from L harmonics ==
+  aliasing: against the same fold at 2^18 points; band limit: against folding the unlimited slave
+  L =  127  fold aliasing -273.8 dBFS   difference from folding the unlimited slave -29.5 dBFS
+  L =  255  fold aliasing -119.6 dBFS   difference from folding the unlimited slave -35.5 dBFS
+  L =  511  fold aliasing -53.2 dBFS   difference from folding the unlimited slave -43.4 dBFS
+  L = 1023  fold aliasing -44.6 dBFS   difference from folding the unlimited slave -51.9 dBFS
+
+== 4. Square slave through version 1's fold: level of harmonics 1-127 against grit ==
+  grit 0.00  RMS -0.1 dBFS
+  grit 0.25  RMS -3.1 dBFS
+  grit 0.45  RMS -16.2 dBFS
+  grit 0.50  RMS -318.4 dBFS
+  grit 0.55  RMS -16.2 dBFS
+  grit 0.75  RMS -3.1 dBFS
+  grit 1.00  RMS -0.1 dBFS
+
+== 5. Pulse and skewed triangle (version 2 grit on the square): closed form against 2^20 samples ==
+  worst difference -100.1 dBFS
+exit 0
