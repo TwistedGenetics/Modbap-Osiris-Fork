@@ -2,7 +2,8 @@ name: Build macOS (Apple Silicon)
 
 on:
   push:
-    branches: [main]
+    # dev/** builds and tests for review; they never publish a release (see "Publish release")
+    branches: [main, 'dev/**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -30,6 +31,17 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           make test 2>&1 | tee ci-logs/unit-tests.log
+
+      - name: Generator audit (WavPak Phase 1 measurements)
+        shell: bash
+        run: |
+          mkdir -p ci-logs
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q numpy
+          PATH="$RUNNER_TEMP/venv/bin:$PATH" tools/audit/run_audit.sh ci-logs/audit-results-macos.txt
+          cat ci-logs/audit-results-macos.txt
+          # The tables themselves, to compare with other platforms
+          gzip -9 -c build/audit/tables_2048.bin > ci-logs/tables_2048_macos.bin.gz
 
       - name: Build card tool
         run: make cardtool
@@ -252,7 +264,8 @@ jobs:
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screenshots
 
       - name: Publish release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        # main and tags only: development branches are never released
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.1-arm64-build{0}', github.run_number) }}
@@ -270,7 +283,7 @@ jobs:
           files: dist/*.zip
 
       - name: Publish logs on failure
-        if: failure() && github.event_name == 'push'
+        if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p ci-logs
           cd ci-logs
@@ -280,3 +293,18 @@ jobs:
           git add -A
           git commit -qm "Logs from failed build of ${GITHUB_SHA::7}" --allow-empty
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-logs
+
+      - name: Publish development results
+        # Logs, audit results and screenshots of a dev/** build, on their own branch ci-results/<branch>
+        if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/')
+        run: |
+          mkdir -p ci-logs
+          cp -f screenshots/*.png ci-logs/ 2>/dev/null || true
+          cd ci-logs
+          echo "${{ job.status }} ${GITHUB_SHA}" > STATUS
+          git init -q -b results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Results of ${GITHUB_SHA::7} on ${GITHUB_REF_NAME} (${{ job.status }})" --allow-empty
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "results:refs/heads/ci-results/${GITHUB_REF_NAME}"

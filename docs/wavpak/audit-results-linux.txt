@@ -1,0 +1,116 @@
+Generator audit: 87e70ad on Linux x86_64, 2026-12-01T01:00Z
+Compiler: c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+== Slider effect (normalised harmonic-magnitude distance, slider 0 vs 1, mean of 5 seeds) ==
+Sub        brightness 0.250  movement 0.040  grit 0.097
+Reese      brightness 1.201  movement 0.433  grit 1.275
+Neuro      brightness 2.040  movement 2.250  grit 3.339
+Wobble     brightness 3.975  movement 1.734  grit 0.641
+Hoover     brightness 0.790  movement 1.071  grit 0.000
+Stab       brightness 0.759  movement 0.928  grit 0.050
+Acid       brightness 2.674  movement 1.560  grit 0.970
+Warm       brightness 0.285  movement 0.075  grit 0.090
+Glassy     brightness 2.202  movement 0.413  grit 0.000
+Evolving   brightness 5.100  movement 2.406  grit 0.553
+Talking    brightness 3.644  movement 2.426  grit 2.517
+Bell       brightness 2.661  movement 2.280  grit 1.553
+Pluck      brightness 0.192  movement 0.884  grit 1.078
+Sync       brightness 0.951  movement 3.091  grit 2.231
+Fold       brightness 0.097  movement 2.253  grit 0.689
+Choir      brightness 6.134  movement 1.810  grit 5.246
+Strings    brightness 0.692  movement 0.584  grit 1.612
+
+== Per-frame RMS spread after peak normalisation (defaults, 10 seeds): worst max/min RMS ratio, worst adjacent-frame RMS step (dB) ==
+Sub       ratio 1.02 (0.2 dB)  max adjacent step 0.01 dB
+Reese     ratio 1.12 (1.0 dB)  max adjacent step 0.45 dB
+Neuro     ratio 2.07 (6.3 dB)  max adjacent step 4.12 dB
+Wobble    ratio 1.70 (4.6 dB)  max adjacent step 1.16 dB
+Hoover    ratio 1.50 (3.6 dB)  max adjacent step 0.36 dB
+Stab      ratio 1.18 (1.5 dB)  max adjacent step 0.31 dB
+Acid      ratio 1.59 (4.0 dB)  max adjacent step 1.72 dB
+Warm      ratio 1.09 (0.8 dB)  max adjacent step 0.04 dB
+Glassy    ratio 1.21 (1.7 dB)  max adjacent step 0.25 dB
+Evolving  ratio 1.42 (3.0 dB)  max adjacent step 0.39 dB
+Talking   ratio 1.61 (4.2 dB)  max adjacent step 1.44 dB
+Bell      ratio 1.70 (4.6 dB)  max adjacent step 0.80 dB
+Pluck     ratio 1.22 (1.7 dB)  max adjacent step 0.08 dB
+Sync      ratio 1.60 (4.1 dB)  max adjacent step 1.13 dB
+Fold      ratio 1.92 (5.7 dB)  max adjacent step 1.46 dB
+Choir     ratio 1.62 (4.2 dB)  max adjacent step 0.90 dB
+Strings   ratio 1.08 (0.7 dB)  max adjacent step 0.12 dB
+
+== Bass fundamental energy share (energy of harmonic 1 / total), defaults, 10 seeds: min over frames ==
+Sub       97.7% .. 99.3%
+Reese     79.6% .. 86.9%
+Neuro     23.8% .. 68.2%
+Wobble    23.1% .. 44.4%
+Talking   31.7% .. 66.6%
+
+== Seed collisions in the existing bulk loop (nextSeed chain, 4-digit seeds) ==
+128 tables: 1023 of 2000 starting seeds hit a repeated seed (51%)
+32 tables: 21 of 2000 (1%)
+
+== Timing (this Linux container, -O2, single thread) ==
+136 tables in 28 ms: 0.2 ms per table; 128 tables ~ 26 ms
+  Sub       0.3 ms
+  Reese     0.4 ms
+  Neuro     0.6 ms
+  Wobble    0.2 ms
+  Hoover    0.1 ms
+  Stab      0.0 ms
+  Acid      0.0 ms
+  Warm      0.0 ms
+  Glassy    0.0 ms
+  Evolving  0.1 ms
+  Talking   0.5 ms
+  Bell      0.3 ms
+  Pluck     0.0 ms
+  Sync      0.2 ms
+  Fold      0.3 ms
+  Choir     0.1 ms
+  Strings   0.4 ms
+
+Oversampling: worst harmonic-level error against the 65536-point build
+(levels relative to a full-scale sine; tables peak at 0.95; one 16-bit step is 3.1e-5)
+recipe          2048       8192      16384
+Sub          0.0e+00    0.0e+00    0.0e+00
+Reese        1.3e-06    6.0e-07    4.8e-07
+Neuro        1.3e-01    1.3e-01    1.3e-01
+Wobble       0.0e+00    0.0e+00    0.0e+00
+Hoover       0.0e+00    0.0e+00    0.0e+00
+Stab         0.0e+00    0.0e+00    0.0e+00
+Acid         0.0e+00    0.0e+00    0.0e+00
+Warm         0.0e+00    0.0e+00    0.0e+00
+Glassy       0.0e+00    0.0e+00    0.0e+00
+Evolving     0.0e+00    0.0e+00    0.0e+00
+Talking      1.4e-01    1.4e-01    1.4e-01
+Bell         8.0e-07    4.2e-07    2.4e-07
+Pluck        0.0e+00    0.0e+00    0.0e+00
+Sync         9.0e-03    3.3e-03    1.5e-03
+Fold         1.3e-04    7.4e-06    2.7e-06
+Choir        0.0e+00    0.0e+00    0.0e+00
+Strings      3.0e-07    3.0e-07    2.4e-07
+
+Where the 2048 vs 65536 difference sits (Neuro, seed 53, defaults): per-wave worst level error
+keyframe waves (0-based): [0, 6, 12, 19, 25, 31]
+worst error on keyframe waves: 2.4e-07   on in-between waves: 1.3e-01
+
+Spectral-morph phase ties: harmonics (above 1e-3 of the frame's largest) whose phase differs by pi
+within 1e-3 rad between neighbouring keyframes; 10 tables per recipe at defaults
+Sub       spectral  tables with a tie  0/10   ties 0
+Reese     spectral  tables with a tie  1/10   ties 1
+Neuro     spectral  tables with a tie 10/10   ties 374
+Wobble    spectral  tables with a tie  0/10   ties 0
+Hoover    crossfade tables with a tie  1/10   ties 1
+Stab      crossfade tables with a tie  0/10   ties 0
+Acid      crossfade tables with a tie  0/10   ties 0
+Warm      crossfade tables with a tie  0/10   ties 0
+Glassy    crossfade tables with a tie  0/10   ties 0
+Evolving  crossfade tables with a tie  0/10   ties 0
+Talking   spectral  tables with a tie 10/10   ties 594
+Bell      crossfade tables with a tie 10/10   ties 52
+Pluck     crossfade tables with a tie  0/10   ties 0
+Sync      crossfade tables with a tie  1/10   ties 1
+Fold      crossfade tables with a tie 10/10   ties 648
+Choir     crossfade tables with a tie  0/10   ties 0
+Strings   crossfade tables with a tie  0/10   ties 0
