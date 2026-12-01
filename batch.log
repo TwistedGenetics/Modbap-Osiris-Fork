@@ -1,0 +1,70 @@
+test tables written to /Users/runner/work/_temp/batch/src
+ok      01 Blanks.wav (32 waves, 8 blank, 8 filled)
+ok      02 Wide 24bit.wav (64 waves, 3 blank, 3 filled)
+ok      03 Stereo Float.wav (16 waves, 0 blank, 0 filled)
+ok      04 Leftover.wav (8 waves, 0 blank, 0 filled)
+skipped 05 Serum 2048.wav uses 2048-sample waves (Serum-style table), not 256
+ok      06 Tagged 256.wav (4 waves, 0 blank, 0 filled)
+ok      ROM A.wav (64 waves, 0 blank, 0 filled)
+ok      ROM B.wav (64 waves, 0 blank, 0 filled)
+ok      ROM C.wav (64 waves, 0 blank, 0 filled)
+ok      Sines.wav (64 waves, 0 blank, 0 filled)
+ok      Table 2.wav (32 waves, 0 blank, 0 filled)
+ok      Table 10.wav (32 waves, 0 blank, 0 filled)
+11 processed, 1 skipped, 11 blank waves filled
+11 files checked; loop jump before 2.000, after 0.0039; 0 problems
+01 Blanks.wav: OK
+02 Wide 24bit.wav: OK
+03 Stereo Float.wav: OK
+04 Leftover.wav: OK
+05 Serum 2048.wav: OK
+06 Tagged 256.wav: OK
+ROM A.wav: OK
+ROM B.wav: OK
+ROM C.wav: OK
+Sines.wav: OK
+Table 10.wav: OK
+Table 2.wav: OK
+afinfo: formats match
+ok      01 Blanks.wav (32 waves, 8 blank, 8 filled)
+ok      02 Wide 24bit.wav (64 waves, 3 blank, 3 filled)
+ok      03 Stereo Float.wav (16 waves, 0 blank, 0 filled)
+ok      04 Leftover.wav (8 waves, 0 blank, 0 filled)
+skipped 05 Serum 2048.wav uses 2048-sample waves (Serum-style table), not 256
+ok      06 Tagged 256.wav (4 waves, 0 blank, 0 filled)
+ok      ROM A.wav (64 waves, 0 blank, 0 filled)
+ok      ROM B.wav (64 waves, 0 blank, 0 filled)
+ok      ROM C.wav (64 waves, 0 blank, 0 filled)
+ok      Sines.wav (64 waves, 0 blank, 0 filled)
+ok      Table 2.wav (32 waves, 0 blank, 0 filled)
+ok      Table 10.wav (32 waves, 0 blank, 0 filled)
+11 processed, 1 skipped, 11 blank waves filled
+11 files checked; loop jump before 2.000, after 0.0039; 0 problems
+ok      01 Blanks.wav (32 waves, 8 blank, 0 filled)
+ok      02 Wide 24bit.wav (64 waves, 3 blank, 0 filled)
+ok      03 Stereo Float.wav (16 waves, 0 blank, 0 filled)
+ok      04 Leftover.wav (8 waves, 0 blank, 0 filled)
+skipped 05 Serum 2048.wav uses 2048-sample waves (Serum-style table), not 256
+ok      06 Tagged 256.wav (4 waves, 0 blank, 0 filled)
+ok      ROM A.wav (64 waves, 0 blank, 0 filled)
+ok      ROM B.wav (64 waves, 0 blank, 0 filled)
+ok      ROM C.wav (64 waves, 0 blank, 0 filled)
+ok      Sines.wav (64 waves, 0 blank, 0 filled)
+ok      Table 2.wav (32 waves, 0 blank, 0 filled)
+ok      Table 10.wav (32 waves, 0 blank, 0 filled)
+11 processed, 1 skipped, 0 blank waves filled
+11 files checked; loop jump before 2.000, after 0.0039; 0 problems
+ok      01 Blanks.wav (32 waves, 8 blank, 8 filled)
+ok      02 Wide 24bit.wav (64 waves, 3 blank, 3 filled)
+ok      03 Stereo Float.wav (16 waves, 0 blank, 0 filled)
+ok      04 Leftover.wav (8 waves, 0 blank, 0 filled)
+skipped 05 Serum 2048.wav uses 2048-sample waves (Serum-style table), not 256
+ok      06 Tagged 256.wav (4 waves, 0 blank, 0 filled)
+ok      ROM A.wav (64 waves, 0 blank, 0 filled)
+ok      ROM B.wav (64 waves, 0 blank, 0 filled)
+ok      ROM C.wav (64 waves, 0 blank, 0 filled)
+ok      Sines.wav (64 waves, 0 blank, 0 filled)
+ok      Table 2.wav (32 waves, 0 blank, 0 filled)
+ok      Table 10.wav (32 waves, 0 blank, 0 filled)
+11 processed, 1 skipped, 11 blank waves filled
+Batch checks passed

@@ -1,0 +1,63 @@
+preset                       ms  divers.   coher. abrupt intent  worstDip hash
+Analogue Morph             13.1     7.20    0.039      0      0      -0.0 7ADC9A51ABE81C39
+Dark Reese Evolution        7.1     1.62    0.011      0      0      -0.0 2B239E888DA7FD0C
+Bristol Rollers           182.8     6.96    0.075      0      0      -0.0 BF5ABC2D7C91206F
+Neuro Matrix              206.6    35.15    0.049      0    282      -0.1 82B7A857724DB64F
+Acid Matrix                 8.9     9.77    0.053      0      0      -0.1 8D05DAEA85C7462B
+FM Matrix                 167.9    44.64    0.013      0    658      -0.2 877A698BEF29F073
+Harmonic Ladder             7.5    66.53    0.004      0    564      -4.4 DBD4B1C46CC8318D
+Formant Matrix              7.8    10.42    0.057      0      0      -0.2 6A1CBC6FACE721CA
+Organic Evolution           9.1     6.15    0.043      0      0      -0.1 BD9B2DD2FC5C87C4
+Metallic Percussion       222.6    19.99    0.022      0      0      -0.0 D681710B9413ADC5
+Vintage Digital           167.6    12.58    0.188      0      0      -0.3 F885079E7AB3C240
+Warm Atmospheric            8.2     1.61    0.077      0      0      -0.0 58A45500CBE0D591
+Controlled Chaos          118.7    21.87    0.046      0    282      -4.5 2AC63C055EB3287E
+User Defined                5.5     5.13    0.035      0      0      -0.0 B787A933571D3912
+bandwidth 32, FM Matrix: max level above harmonic 32 = 3.5e-08; max 16x-render energy above harmonic 1024 = 3.3e-21
+bandwidth 32, Neuro Matrix: max level above harmonic 32 = 3.2e-08; max 16x-render energy above harmonic 1024 = 1.6e-05
+bandwidth 32, Controlled Chaos: max level above harmonic 32 = 2.8e-08; max 16x-render energy above harmonic 1024 = 0.00051
+bandwidth 32, Vintage Digital: max level above harmonic 32 = 4.5e-08; max 16x-render energy above harmonic 1024 = 2.9e-11
+bandwidth 32, Bristol Rollers: max level above harmonic 32 = 2e-08; max 16x-render energy above harmonic 1024 = 8.7e-20
+negative control (noise row at x = 17): 64 abrupt X edges at the row, 0 elsewhere
+Laplace: two anchor columns -> linear field, max error 2.3e-11
+anchors: identical anchors with full preservation fill the grid to within 6e-08
+anchors: a row of 32 different anchors; far from them the level is -11.50 dB (anchors -7.45 dB)
+harmonic ladder: 1024 cells checked, 0 with the wrong pitch multiple
+
+P2-1a, ROM A row (Analogue Morph):
+mode      within    out  betw.  maxDist   maxRMS  maxFund      dip  divers.      ms
+Original       0     92      0    54.22     8.83    60.00    -2.65     4.10    51.1
+Soft           7     52      0    57.27     8.83    60.00   -17.40     4.10    48.6
+Medium         3     35      0    60.46     8.60    60.00   -15.01     4.10    59.3
+Deep           0      7      0    61.94     7.56    60.00   -19.15     4.44    58.9
+  deep: 768 cells outside the zones, 768 identical to Original (the parameter progression is untouched)
+Adaptive       0      7      0    61.94     7.56    60.00   -19.15     4.44    50.2
+  P2-1 reported 91 steps out of the anchor row in the GUI run; here Original gives 92
+P2-1a opposing phases: level between them 0.00 dB re the source (no cancellation)
+P2-1b: clip-guard gain step between neighbours: per wave 2.45 dB, envelope (0.5 dB/cell) 0.50 dB
+  diagnostics (negative control): Exact duplicate files: 1 unintended, 0 explained by a mirrored or stepped axis
+  diagnostics (negative control): Repeated rows / columns: 0 / 1 unintended, 0 intentional
+  diagnostics (negative control): Static cells: 36 (largest region 36); cells in intentional plateaus: 0
+  diagnostics (negative control): Local continuity (median neighbour distance) 0.34; overall spectral diversity 7.29
+P2-1d genetic mutation across X: abrupt 0, coherence 0.0521 (without: 0.0000)
+P2-1e worst dips (non-intentional edges): X -4.43, Y -0.00, diagonals -4.43 / -4.43 dB; worst at rung x8
+P2-1e Linear               level along Y (X 21): lowest -2.86 dB re rung x1, largest step 1.49 dB
+P2-1e Equal power          level along Y (X 21): lowest -0.00 dB re rung x1, largest step 1.04 dB
+P2-1e Energy compensated   level along Y (X 21): lowest -0.00 dB re rung x1, largest step 0.00 dB
+P2-3 smoothing (sigma 2): harmonic-level jaggedness 84323 -> 57148
+P2-3 Deep           bandwidth  32, centroid 1.04, HF share 0.0000, crest 3.16 dB, odd/even 1.20 dB
+P2-3 Dark Analogue  bandwidth  48, centroid 1.11, HF share 0.0000, crest 2.78 dB, odd/even 2.35 dB
+P2-3 Warm           bandwidth  64, centroid 1.26, HF share 0.0001, crest 3.62 dB, odd/even 0.55 dB
+P2-3 Balanced       bandwidth  96, centroid 1.37, HF share 0.0003, crest 3.64 dB, odd/even 2.43 dB
+P2-3 Bright         bandwidth 127, centroid 1.82, HF share 0.0027, crest 3.79 dB, odd/even 5.79 dB
+P2-3 Aggressive     bandwidth 127, centroid 2.33, HF share 0.0081, crest 2.62 dB, odd/even 11.07 dB
+P2-3 Experimental   bandwidth 127, centroid 2.30, HF share 0.0083, crest 4.40 dB, odd/even 6.00 dB
+P2-4 rung x1: 127 source harmonics, alias-free to 189 Hz at 48 kHz, sub at 2:1 (an octave)
+P2-4 rung x2: 63 source harmonics, alias-free to 190 Hz at 48 kHz, sub at 4:1 (two octaves)
+P2-4 rung x3: 42 source harmonics, alias-free to 190 Hz at 48 kHz, sub at 6:1 (two octaves and a fifth)
+P2-4 rung x4: 31 source harmonics, alias-free to 194 Hz at 48 kHz, sub at 8:1 (three octaves)
+P2-4 rung x5: 25 source harmonics, alias-free to 192 Hz at 48 kHz, sub at 10:1 (three octaves and a major third)
+P2-4 rung x6: 21 source harmonics, alias-free to 190 Hz at 48 kHz, sub at 12:1 (three octaves and a fifth)
+P2-4 rung x8: 15 source harmonics, alias-free to 200 Hz at 48 kHz, sub at 16:1 (four octaves)
+P2-6 Controlled Chaos: 122 smooth regions (median-distance edges), 1024 cells
+273 checks, 0 failed

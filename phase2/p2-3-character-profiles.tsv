@@ -1,0 +1,8 @@
+profile	bandwidth	centroid_mean	hf_share_mean	crest_db_mean	odd_even_db_mean
+Deep	32	1.04	0.0000	3.16	1.20
+Dark Analogue	48	1.11	0.0000	2.78	2.35
+Warm	64	1.26	0.0001	3.62	0.55
+Balanced	96	1.37	0.0003	3.64	2.43
+Bright	127	1.82	0.0027	3.79	5.79
+Aggressive	127	2.33	0.0081	2.62	11.07
+Experimental	127	2.30	0.0083	4.40	6.00

@@ -1,0 +1,14 @@
+Analogue Morph	ms=13.1	diversity=7.204	coherence=0.0389	abrupt=0	intentional=0	worstDip=-0.02	hash=7ADC9A51ABE81C39	X: Open: Waveform shape 1 to 3	Y: Open: Brightness 0.2 to 0.9, Exponential
+Dark Reese Evolution	ms=7.1	diversity=1.620	coherence=0.0106	abrupt=0	intentional=0	worstDip=-0.00	hash=2B239E888DA7FD0C	X: Open: Spectral movement 0 to 0.8	Y: Open: Brightness 0.1 to 0.5
+Bristol Rollers	ms=182.8	diversity=6.958	coherence=0.0748	abrupt=0	intentional=0	worstDip=-0.03	hash=BF5ABC2D7C91206F	X: Open: Formant position 0.1 to 0.45	Y: Mirrored: Nonlinear character 0 to 0.5
+Neuro Matrix	ms=206.6	diversity=35.153	coherence=0.0492	abrupt=0	intentional=282	worstDip=-0.07	hash=82B7A857724DB64F	X: Open: FM ratio 1 to 4, Steps	Y: Open: Wavefolding 0 to 0.7; Resonance 0 to 12 dB
+Acid Matrix	ms=8.9	diversity=9.775	coherence=0.0532	abrupt=0	intentional=0	worstDip=-0.09	hash=8D05DAEA85C7462B	X: Open: Resonance 0 to 18 dB	Y: Open: Brightness 0.15 to 0.85; Formant position 0.15 to 0.6
+FM Matrix	ms=167.9	diversity=44.636	coherence=0.0131	abrupt=0	intentional=658	worstDip=-0.19	hash=877A698BEF29F073	X: Open: FM ratio 1 to 8, Steps	Y: Open: FM index 0 to 6, Exponential
+Harmonic Ladder	ms=7.5	diversity=66.526	coherence=0.0042	abrupt=0	intentional=564	worstDip=-4.43	hash=DBD4B1C46CC8318D	X: Open: Waveform shape 0 to 3	Y: Open: Harmonic pitch 0 to 1, Steps
+Formant Matrix	ms=7.8	diversity=10.416	coherence=0.0571	abrupt=0	intentional=0	worstDip=-0.19	hash=6A1CBC6FACE721CA	X: Open: Formant position 0.1 to 0.7	Y: Open: Resonance 3 to 20 dB
+Organic Evolution	ms=9.1	diversity=6.149	coherence=0.0427	abrupt=0	intentional=0	worstDip=-0.09	hash=BD9B2DD2FC5C87C4	X: Open: Spectral evolution 0 to 0.5	Y: Open: Spectral movement 0 to 0.6
+Metallic Percussion	ms=222.6	diversity=19.994	coherence=0.0223	abrupt=0	intentional=0	worstDip=-0.04	hash=D681710B9413ADC5	X: Open: Harmonic density 1 to 0.25	Y: Open: FM index 0 to 5
+Vintage Digital	ms=167.6	diversity=12.584	coherence=0.1883	abrupt=0	intentional=0	worstDip=-0.30	hash=F885079E7AB3C240	X: Open: Pulse width 0.5 to 0.05	Y: Open: Phase distortion 0 to 0.9
+Warm Atmospheric	ms=8.2	diversity=1.615	coherence=0.0773	abrupt=0	intentional=0	worstDip=-0.02	hash=58A45500CBE0D591	X: Open: Spectral tilt -6 to -2 dB/oct	Y: Circular: Spectral movement 0 to 0.7
+Controlled Chaos	ms=118.7	diversity=21.874	coherence=0.0458	abrupt=0	intentional=282	worstDip=-4.52	hash=2AC63C055EB3287E	X: Open: Spectral evolution 0.2 to 0.9	Y: Stepped (4 steps): Wavefolding 0 to 0.8
+User Defined	ms=5.5	diversity=5.129	coherence=0.0349	abrupt=0	intentional=0	worstDip=-0.00	hash=B787A933571D3912	X: Open: Brightness 0.2 to 0.9	Y: Open: Waveform shape 0 to 2

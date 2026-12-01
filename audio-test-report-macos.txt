@@ -1,0 +1,46 @@
+Generate WavPak: automated GUI run at 1024x656
+export folder: /Users/runner/work/Modbap-Osiris-Fork/Modbap-Osiris-Fork/audio-test/export (a plain folder; no SD card is touched)
+
+
+Audio path tests (OS-022): default output (disk), 44100 Hz
+PASS  an audio output is open (default output (disk), 44100 Hz)
+      audio reported-defect-empty-editor: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  reported defect reproduced: playing the editor's empty table gives digital silence
+      audio negative-control-stopped: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  negative control: stopped playback is detected as silent
+      layout audio-01-sdcard-playing: 5 buttons, 0 problems
+      audio bank-a-imported: peak 0.302, RMS -16.8 dBFS, DC -0.00098, f0 220.00 Hz (energy on its harmonics 0.9943; blind estimate 220.50 Hz), periodicity 0.9946, clipped 0, non-finite 0, longest zero run 0, centroid std 0.070, 19845 samples
+PASS  imported table, bank A (A3 02Ramp): audible, 220.00 Hz (want 220.00; 0.9943 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio bank-b-imported: peak 0.251, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9962; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.005, 19845 samples
+PASS  imported table, bank B (switched while playing) (B5 14Sawtooth FM 3): audible, 220.00 Hz (want 220.00; 0.9962 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+PASS  switching slots changed the sound (match to the previous slot 0.858336)
+      audio bank-c-64-waves: peak 0.239, RMS -21.6 dBFS, DC -0.00228, f0 220.00 Hz (energy on its harmonics 0.9958; blind estimate 220.50 Hz), periodicity 0.9939, clipped 0, non-finite 0, longest zero run 0, centroid std 0.030, 19845 samples
+PASS  64-wave imported table, bank C, position 9 (C2 ROM B): audible, 220.00 Hz (want 220.00; 0.9958 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio pitch-110: peak 0.310, RMS -16.8 dBFS, DC -0.00035, f0 110.00 Hz (energy on its harmonics 0.9970; blind estimate 109.98 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.098, 19845 samples
+PASS  pitch 110 Hz (A3 02Ramp): audible, 110.00 Hz (want 110.00; 0.9970 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+PASS  negative control: 110 Hz playback measured against 116.5 Hz is detected as the wrong pitch (109.999799 Hz)
+      audio pitch-440-fine+50: peak 0.292, RMS -16.8 dBFS, DC -0.00109, f0 452.90 Hz (energy on its harmonics 0.9942; blind estimate 454.64 Hz), periodicity 0.9931, clipped 0, non-finite 0, longest zero run 0, centroid std 0.003, 19845 samples
+PASS  pitch 440 Hz + 50 cents (A3 02Ramp): audible, 452.90 Hz (want 452.89; 0.9942 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio volume-minus-24: peak 0.076, RMS -28.8 dBFS, DC -0.00025, f0 220.00 Hz (energy on its harmonics 0.9943; blind estimate 220.50 Hz), periodicity 0.9946, clipped 0, non-finite 0, longest zero run 0, centroid std 0.060, 19845 samples
+PASS  volume -24 dB against -12 dB: RMS 11.999746 dB lower (want 12)
+      audio scan-off: peak 0.250, RMS -18.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9941; blind estimate 220.50 Hz), periodicity 0.9989, clipped 0, non-finite 0, longest zero run 0, centroid std 0.017, 35280 samples
+PASS  scanning off: the spectrum stays put (centroid std 0.016726)
+      audio scan-2hz-ping-pong: peak 0.252, RMS -19.3 dBFS, DC 0.00000, f0 219.84 Hz (energy on its harmonics 0.3327; blind estimate 220.50 Hz), periodicity 0.9284, clipped 0, non-finite 0, longest zero run 0, centroid std 3.367, 35280 samples
+PASS  scanning at 2 Hz (ping-pong): the spectrum moves (centroid std 3.367129)
+      audio scan-2hz-backward: peak 0.254, RMS -19.9 dBFS, DC 0.00001, f0 220.08 Hz (energy on its harmonics 0.3009; blind estimate 220.50 Hz), periodicity 0.9501, clipped 0, non-finite 0, longest zero run 0, centroid std 3.101, 35280 samples
+PASS  scanning backward: the spectrum moves (centroid std 3.101307)
+      audio stopped-after-play: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  Stop ends audible playback
+      audio empty-slot: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  an empty slot plays nothing and says so ("Empty slot: nothing to play")
+      audio invalid-slot: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+PASS  a slot with invalid samples is refused, plays nothing and says so ("Invalid waveform data: the table has non-finite samples")
+      audio after-screen-switch: peak 0.000, RMS -400.0 dBFS, DC 0.00000, f0 0.00 Hz (energy on its harmonics 0.0000; blind estimate 0.00 Hz), periodicity 0.0000, clipped 0, non-finite 0, longest zero run 19845, centroid std 0.000, 19845 samples
+      audio back-on-sdcard: peak 0.251, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9962; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.005, 19845 samples
+PASS  after the Editor page and back (B5 14Sawtooth FM 3): audible, 220.00 Hz (want 220.00; 0.9962 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+      audio device-reopened: peak 0.251, RMS -15.0 dBFS, DC -0.00000, f0 220.00 Hz (energy on its harmonics 0.9962; blind estimate 220.50 Hz), periodicity 0.9999, clipped 0, non-finite 0, longest zero run 0, centroid std 0.004, 19845 samples
+PASS  after the output device was reopened (B5 14Sawtooth FM 3): audible, 220.00 Hz (want 220.00; 0.9962 of the energy on its harmonics), wave match 1.0000, no clipping, no invalid samples, no dropouts
+PASS  the reopened device reports itself ready: default output (disk), 44100 Hz
+
+3 scripted clicks delivered to visible, enabled buttons
+RESULT: PASS

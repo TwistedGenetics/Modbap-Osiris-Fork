@@ -1,0 +1,20 @@
+fixtures: 522 (509 positive, 13 negative), 27 pairs, 3 packs -> fixtures-macos/manifest.json
+  bandwidth      12
+  duplicate      3
+  fundamental    3
+  hybrid         4
+  mutation       12
+  near           9
+  negative       13
+  nonlinear      7
+  normalisation  10
+  pack           383
+  pcm            1
+  preservation   3
+  recipe         34
+  source         1
+  sync           4
+  v1             17
+  vintage        6
+fixtures 522 (negative controls 13, all detected: True), pairs 27, packs 3
+RESULT: PASS (0 failures)

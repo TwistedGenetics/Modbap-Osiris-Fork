@@ -1,0 +1,12 @@
+disordered bank, Smooth XY transitions: neighbour distance 8.34 -> 1.46 (the unshuffled bank: 0.72); 27 moved, 3 fixed, 282 ms
+  Spectral similarity    8.34 -> 0.96, moved 29
+  Brightness             8.34 -> 2.71, moved 31
+  Fundamental energy     8.34 -> 2.69, moved 30
+  Harmonic complexity    8.34 -> 3.24, moved 31
+  RMS                    8.34 -> 4.22, moved 30
+  Warm to bright         8.34 -> 2.71, moved 31
+  Smooth XY transitions  8.34 -> 1.03, moved 31
+  Harmonic pitch         8.34 -> 2.71, moved 31
+  User priorities        8.34 -> 4.13, moved 30
+noise bank (negative control): 17.25 -> 17.05 (random pairs 17.25)
+35 checks, 0 failed

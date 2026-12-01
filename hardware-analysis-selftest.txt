@@ -1,0 +1,5 @@
+selftest {"x_selects": "file", "law": "linear (amplitude)"} -> X = file, Y = wave     linear (amplitude)   slope 3.101 intercept 15.499 ok
+selftest {"x_selects": "wave", "law": "linear (amplitude)"} -> X = wave, Y = file     linear (amplitude)   slope 3.100 intercept 15.500 ok
+selftest {"x_selects": "file", "law": "equal power"}   -> X = file, Y = wave     equal power          slope 3.099 intercept 15.498 ok
+selftest {"x_selects": "wave", "law": "stepped"}       -> X = wave, Y = file     stepped              slope 3.116 intercept 15.480 ok
+selftest: 4 of 4 cases recovered

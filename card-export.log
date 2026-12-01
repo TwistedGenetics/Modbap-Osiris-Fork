@@ -1,0 +1,72 @@
+filled 47 slots
+wrote 47 files to /Users/runner/work/_temp/card/Osiris (A 32, B 15, C 0, D 0)
+removed 0 macOS junk files
+bank A: 32 files
+bank B: 15 files
+bank C: 0 files
+bank D: 0 files
+47 files checked, 0 problems
+File:           /Users/runner/work/_temp/card/Osiris/A/Osiris_A_CI_Test_1.wav
+File type ID:   WAVE
+Num Tracks:     1
+----
+Data format:     1 ch,  44100 Hz, Int16
+                no channel layout.
+estimated duration: 0.185760 sec
+audio bytes: 16384
+audio packets: 8192
+bit rate: 705600 bits per second
+packet size upper bound: 2
+maximum packet size: 2
+audio data file offset: 44
+optimized
+source bit depth: I16
+----
+afinfo checked 47 files
+filled 4 slots
+wrote 4 files to /Users/runner/work/_temp/card/Osiris (A 4, B 0, C 0, D 0)
+backup: /Users/runner/work/_temp/card/Osiris_backup_20261201-174520
+removed 0 macOS junk files
+filled 4 slots
+wrote 4 files to /Users/runner/work/_temp/card/Osiris (A 4, B 0, C 0, D 0)
+backup: /Users/runner/work/_temp/card/Osiris_backup_20261201-174520_2
+moved to backup: A/Osiris_A_Second_1.wav
+moved to backup: A/Osiris_A_Second_2.wav
+moved to backup: A/Osiris_A_Second_3.wav
+moved to backup: A/Osiris_A_Second_4.wav
+removed 0 macOS junk files
+filled 4 slots
+cancelled: an Osiris folder already exists
+Osiris_A_Third_1.wav
+Osiris_A_Third_2.wav
+Osiris_A_Third_3.wav
+Osiris_A_Third_4.wav
+bank A: 4 files
+bank B: 0 files
+bank C: 0 files
+bank D: 0 files
+4 files checked, 0 problems
+filled 4 slots
+wrote 4 files to /Users/runner/work/_temp/card/Osiris (A 4, B 0, C 0, D 0)
+backup: /Users/runner/work/_temp/card/Osiris_backup_20261201-174520_3
+moved to backup: A/Osiris_A_Third_1.wav
+moved to backup: A/Osiris_A_Third_2.wav
+moved to backup: A/Osiris_A_Third_3.wav
+moved to backup: A/Osiris_A_Third_4.wav
+removed 2 macOS junk files
+bank A: pack "Fifth", 4 slots
+bank B: pack "", 0 slots
+bank C: pack "", 0 slots
+bank D: pack "", 0 slots
+4 slots filled
+22 slots round-tripped, 0 problems
+filled 18 slots
+wrote 18 files to /Users/runner/work/_temp/cycled-card/Osiris (A 18, B 0, C 0, D 0)
+removed 0 macOS junk files
+bank A: 18 files
+bank B: 0 files
+bank C: 0 files
+bank D: 0 files
+worst loop jump 0.0039
+18 files checked, 0 problems
+SD card export checks passed

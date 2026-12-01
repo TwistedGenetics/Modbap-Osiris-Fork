@@ -1,0 +1,20 @@
+PASS continuity-smooth (continuity, positive): abrupt files [] (expected []; median distance 0.98 dB)
+PASS continuity-noise-file (continuity, negative control): abrupt files [17] (expected [17]; median distance 1.03 dB)
+PASS mapping-x-wave (axis_mapping, positive): every wave is the transpose of continuity-smooth
+PASS ladder-rungs (harmonic_ladder, positive): pitch multiple per file as expected (0 waves differ)
+PASS bandwidth-32 (bandwidth, positive): nothing above harmonic 32 (strongest -149.0 dB)
+PASS bandwidth-violation (bandwidth, negative control): violation found in file 6 (-23.5 dB)
+PASS phase-stable (phase_stability, positive): worst crossfade dip -0.00 dB
+PASS phase-inverted (phase_stability, negative control): dip -56.0 dB found next to wave 10
+PASS rms-fade (rms_continuity, positive): largest RMS step 1.00 dB
+PASS rms-step (rms_continuity, negative control): 13.0 dB step found at wave 20
+PASS sorting-smooth-xy (sorting, positive): every table kept exactly, none lost or duplicated
+PASS sorting-smooth-xy (sorting, positive): the tables are where the order says
+PASS sorting-smooth-xy (sorting, positive): locked slots [1, 18, 32] unchanged
+PASS sorting-smooth-xy (sorting, positive): neighbouring files closer after sorting (8.84 -> 2.23 dB, independent measure)
+PASS anchors (anchor_preservation, positive): every anchor bit for bit
+PASS anchors-modified (anchor_preservation, negative control): the modified anchor found (file [5])
+PASS determinism (determinism, positive): same seed identical, another seed different
+PASS hardware-comparison (hardware_comparison, positive): procedure docs/phase2/HARDWARE_MEASUREMENT.md (validated by its own selftest)
+PASS corrupt-control: a one-bit change in a copy is detected (3 failures)
+RESULT: PASS (0 failures)

@@ -1,0 +1,4 @@
+blend	min_level_db_between_rungs	max_level_step_db
+Linear	-2.856	1.494
+Equal power	-0.000	1.035
+Energy compensated	-0.000	0.000

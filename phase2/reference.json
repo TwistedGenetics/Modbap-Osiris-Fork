@@ -1,0 +1,2106 @@
+{
+ "source": "diagnostic-wavpak",
+ "contains_audio": false,
+ "banks": {
+  "A": {
+   "files": [
+    {
+     "waves": 32,
+     "centroid_mean": 4.109433338289198,
+     "centroid_first": 3.241023364649145,
+     "centroid_last": 4.977738863906921,
+     "fundamental_share_mean": 0.8879483724078105,
+     "rms_db_mean": -6.0344440052969475,
+     "rms_db_range": 4.685153400263431e-05,
+     "wave_axis_step_median_db": 6.023576720696859,
+     "wave_axis_step_max_db": 6.023585593594124,
+     "relative_phase_spread": 8.148031844497417e-07,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_1.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.165455579015552,
+     "centroid_first": 3.297056369149136,
+     "centroid_last": 5.0338323345903815,
+     "fundamental_share_mean": 0.8879483372250753,
+     "rms_db_mean": -4.56859788654306,
+     "rms_db_range": 5.705435951686155e-05,
+     "wave_axis_step_median_db": 6.02357662808549,
+     "wave_axis_step_max_db": 6.023584519662761,
+     "relative_phase_spread": 1.0932278975136107,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_2.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.221477972934634,
+     "centroid_first": 3.353114992915304,
+     "centroid_last": 5.089814448916873,
+     "fundamental_share_mean": 0.8879486699000542,
+     "rms_db_mean": -6.58314100632327,
+     "rms_db_range": 6.623038302500106e-05,
+     "wave_axis_step_median_db": 6.023575216462068,
+     "wave_axis_step_max_db": 6.023584181392642,
+     "relative_phase_spread": 8.53567624992531e-07,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_3.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.277507794192037,
+     "centroid_first": 3.409150108003773,
+     "centroid_last": 5.145890845410954,
+     "fundamental_share_mean": 0.8879484640702775,
+     "rms_db_mean": -6.944910521755912,
+     "rms_db_range": 6.581859125187606e-05,
+     "wave_axis_step_median_db": 6.023577351697777,
+     "wave_axis_step_max_db": 6.023582600471379,
+     "relative_phase_spread": 5.794383928125014e-07,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_4.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.333525986793681,
+     "centroid_first": 3.465144001251379,
+     "centroid_last": 5.201927550554072,
+     "fundamental_share_mean": 0.8879484006363304,
+     "rms_db_mean": -6.75848339920328,
+     "rms_db_range": 5.772633108858116e-05,
+     "wave_axis_step_median_db": 6.023575213344828,
+     "wave_axis_step_max_db": 6.023588696749134,
+     "relative_phase_spread": 6.632865059160372e-07,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_5.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.389578418591384,
+     "centroid_first": 3.521166472662738,
+     "centroid_last": 5.258000404248492,
+     "fundamental_share_mean": 0.8879480612569187,
+     "rms_db_mean": -6.396691426599706,
+     "rms_db_range": 8.339699403414613e-05,
+     "wave_axis_step_median_db": 6.023578382549415,
+     "wave_axis_step_max_db": 6.023590620260901,
+     "relative_phase_spread": 1.5209167237102748,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_6.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.4456100753139545,
+     "centroid_first": 3.5772344296958276,
+     "centroid_last": 5.314013525440173,
+     "fundamental_share_mean": 0.8879479141172195,
+     "rms_db_mean": -6.833108825419446,
+     "rms_db_range": 5.878597262043428e-05,
+     "wave_axis_step_median_db": 6.02357913314073,
+     "wave_axis_step_max_db": 6.0235940813324484,
+     "relative_phase_spread": 7.959700364632097e-07,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_7.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.50159170174874,
+     "centroid_first": 3.63323774233303,
+     "centroid_last": 5.369942750602629,
+     "fundamental_share_mean": 0.887948687464915,
+     "rms_db_mean": -6.944916295982978,
+     "rms_db_range": 0.00010294393257570533,
+     "wave_axis_step_median_db": 6.023570063541652,
+     "wave_axis_step_max_db": 6.0235806650969295,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_8.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.557634676237707,
+     "centroid_first": 3.6892150261987795,
+     "centroid_last": 5.426088826247043,
+     "fundamental_share_mean": 0.8879483945138885,
+     "rms_db_mean": -6.868013422040351,
+     "rms_db_range": 6.729885628331544e-05,
+     "wave_axis_step_median_db": 6.023574411054242,
+     "wave_axis_step_max_db": 6.023585798497605,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_9.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.613667487663153,
+     "centroid_first": 3.7452927966701557,
+     "centroid_last": 5.481935254697724,
+     "fundamental_share_mean": 0.887948323737086,
+     "rms_db_mean": -6.710977858517212,
+     "rms_db_range": 7.286875940692994e-05,
+     "wave_axis_step_median_db": 6.023578038639012,
+     "wave_axis_step_max_db": 6.023590705173154,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_10.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.669682360205594,
+     "centroid_first": 3.801303617452662,
+     "centroid_last": 5.538085296797782,
+     "fundamental_share_mean": 0.8879484303030778,
+     "rms_db_mean": -6.894288605886846,
+     "rms_db_range": 7.132173324020386e-05,
+     "wave_axis_step_median_db": 6.0235763484017015,
+     "wave_axis_step_max_db": 6.023585643775841,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_11.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.725727142020987,
+     "centroid_first": 3.8573440462560202,
+     "centroid_last": 5.59399610000168,
+     "fundamental_share_mean": 0.8879481641838851,
+     "rms_db_mean": -6.94490937181779,
+     "rms_db_range": 6.426553144667224e-05,
+     "wave_axis_step_median_db": 6.023578590773689,
+     "wave_axis_step_max_db": 6.023589007796055,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_12.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.781748739427345,
+     "centroid_first": 3.9133986764969624,
+     "centroid_last": 5.650221920664133,
+     "fundamental_share_mean": 0.8879483828936087,
+     "rms_db_mean": -6.888985381647698,
+     "rms_db_range": 4.778814556249955e-05,
+     "wave_axis_step_median_db": 6.023578198453354,
+     "wave_axis_step_max_db": 6.0235894630722475,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_13.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.837753963483987,
+     "centroid_first": 3.9693972668552955,
+     "centroid_last": 5.706126638461356,
+     "fundamental_share_mean": 0.8879488583788295,
+     "rms_db_mean": -6.804794795479429,
+     "rms_db_range": 8.193261329569879e-05,
+     "wave_axis_step_median_db": 6.02357535601809,
+     "wave_axis_step_max_db": 6.023589392030477,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_14.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.893797663553258,
+     "centroid_first": 4.025364641323928,
+     "centroid_last": 5.762166093456548,
+     "fundamental_share_mean": 0.8879483888304354,
+     "rms_db_mean": -6.91001075798046,
+     "rms_db_range": 6.262365300280237e-05,
+     "wave_axis_step_median_db": 6.023578278461323,
+     "wave_axis_step_max_db": 6.02358886357936,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_15.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 4.949818854932891,
+     "centroid_first": 4.081431589489675,
+     "centroid_last": 5.81817147687853,
+     "fundamental_share_mean": 0.8879484403323635,
+     "rms_db_mean": -6.944907953954227,
+     "rms_db_range": 7.447617564793063e-05,
+     "wave_axis_step_median_db": 6.023576175769941,
+     "wave_axis_step_max_db": 6.023585376090507,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_16.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.005842104071448,
+     "centroid_first": 4.137412318306768,
+     "centroid_last": 5.874199943690603,
+     "fundamental_share_mean": 0.88794865735187,
+     "rms_db_mean": -6.888986010770363,
+     "rms_db_range": 6.38016737335434e-05,
+     "wave_axis_step_median_db": 6.023576222291639,
+     "wave_axis_step_max_db": 6.023586097962701,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_17.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.061877245729607,
+     "centroid_first": 4.1934746532431655,
+     "centroid_last": 5.930320515010312,
+     "fundamental_share_mean": 0.8879485612960405,
+     "rms_db_mean": -6.848332642194462,
+     "rms_db_range": 8.618003166471766e-05,
+     "wave_axis_step_median_db": 6.0235774349674465,
+     "wave_axis_step_max_db": 6.023588260547896,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_18.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.117888230356535,
+     "centroid_first": 4.249536569327854,
+     "centroid_last": 5.986323249003767,
+     "fundamental_share_mean": 0.8879485390423778,
+     "rms_db_mean": -6.921779778183586,
+     "rms_db_range": 6.984734970849615e-05,
+     "wave_axis_step_median_db": 6.023574782903319,
+     "wave_axis_step_max_db": 6.023581695228405,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_19.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.1738960045732,
+     "centroid_first": 4.305450711354434,
+     "centroid_last": 6.042156678301762,
+     "fundamental_share_mean": 0.8879490525857503,
+     "rms_db_mean": -6.944912773555103,
+     "rms_db_range": 4.592792339064289e-05,
+     "wave_axis_step_median_db": 6.023571237125486,
+     "wave_axis_step_max_db": 6.02358574803888,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_20.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.229950975875246,
+     "centroid_first": 4.361541575797339,
+     "centroid_last": 6.098349466986378,
+     "fundamental_share_mean": 0.887948538103912,
+     "rms_db_mean": -6.927475119320942,
+     "rms_db_range": 7.533095813982982e-05,
+     "wave_axis_step_median_db": 6.023577780362483,
+     "wave_axis_step_max_db": 6.023585328039851,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_21.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.285980823509318,
+     "centroid_first": 4.417578659076957,
+     "centroid_last": 6.1544180645452045,
+     "fundamental_share_mean": 0.8879482314651731,
+     "rms_db_mean": -6.83108060303436,
+     "rms_db_range": 8.738993480861268e-05,
+     "wave_axis_step_median_db": 6.023576129728575,
+     "wave_axis_step_max_db": 6.0235913316500955,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_22.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.342006524119155,
+     "centroid_first": 4.4735660954574055,
+     "centroid_last": 6.210371310912887,
+     "fundamental_share_mean": 0.8879482261056495,
+     "rms_db_mean": -6.900787864273324,
+     "rms_db_range": 5.104444463643887e-05,
+     "wave_axis_step_median_db": 6.023576169081769,
+     "wave_axis_step_max_db": 6.023586553648918,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_23.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.398012830046778,
+     "centroid_first": 4.529597796229993,
+     "centroid_last": 6.26646572469824,
+     "fundamental_share_mean": 0.8879484259490691,
+     "rms_db_mean": -6.9449026377617376,
+     "rms_db_range": 6.416266626452227e-05,
+     "wave_axis_step_median_db": 6.02357250688184,
+     "wave_axis_step_max_db": 6.023584525770385,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_24.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.454038334424256,
+     "centroid_first": 4.585592189183625,
+     "centroid_last": 6.322479378784865,
+     "fundamental_share_mean": 0.8879488220236045,
+     "rms_db_mean": -6.87336511021319,
+     "rms_db_range": 5.8866675269442226e-05,
+     "wave_axis_step_median_db": 6.023575027119703,
+     "wave_axis_step_max_db": 6.023585160462069,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_25.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.510075931468822,
+     "centroid_first": 4.641715315771233,
+     "centroid_last": 6.37849992888539,
+     "fundamental_share_mean": 0.8879484859388481,
+     "rms_db_mean": -6.879803734536427,
+     "rms_db_range": 7.322543575316587e-05,
+     "wave_axis_step_median_db": 6.023578850591557,
+     "wave_axis_step_max_db": 6.023590521061344,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_26.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.566104196497271,
+     "centroid_first": 4.697723352477112,
+     "centroid_last": 6.434521468068379,
+     "fundamental_share_mean": 0.8879485311120069,
+     "rms_db_mean": -6.908214402248355,
+     "rms_db_range": 4.0589708923732815e-05,
+     "wave_axis_step_median_db": 6.023576912160703,
+     "wave_axis_step_max_db": 6.023587543767637,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_27.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.622136510016602,
+     "centroid_first": 4.753747778346314,
+     "centroid_last": 6.49055958718706,
+     "fundamental_share_mean": 0.8879483222315874,
+     "rms_db_mean": -6.944905927743249,
+     "rms_db_range": 6.860943661646246e-05,
+     "wave_axis_step_median_db": 6.023576754738393,
+     "wave_axis_step_max_db": 6.0235964050616175,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_28.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.678167163365385,
+     "centroid_first": 4.809759810815061,
+     "centroid_last": 6.546562219087369,
+     "fundamental_share_mean": 0.8879480700589515,
+     "rms_db_mean": -6.929182063922987,
+     "rms_db_range": 5.789426657365482e-05,
+     "wave_axis_step_median_db": 6.023577582330497,
+     "wave_axis_step_max_db": 6.023589191476245,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_29.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.734177486876663,
+     "centroid_first": 4.865790433894174,
+     "centroid_last": 6.602607199866415,
+     "fundamental_share_mean": 0.8879485011445476,
+     "rms_db_mean": -6.910001089011258,
+     "rms_db_range": 6.915549438701873e-05,
+     "wave_axis_step_median_db": 6.023576272578222,
+     "wave_axis_step_max_db": 6.023582788353595,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_30.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.790206689915993,
+     "centroid_first": 4.921772637484002,
+     "centroid_last": 6.6586841938220305,
+     "fundamental_share_mean": 0.887948312549627,
+     "rms_db_mean": -6.936189597583799,
+     "rms_db_range": 4.559220067257286e-05,
+     "wave_axis_step_median_db": 6.0235756937124085,
+     "wave_axis_step_max_db": 6.023585370365983,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_31.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.846228167866824,
+     "centroid_first": 4.977829027683506,
+     "centroid_last": 6.714553719649039,
+     "fundamental_share_mean": 0.887948539987983,
+     "rms_db_mean": -6.944905486099161,
+     "rms_db_range": 6.993681461064938e-05,
+     "wave_axis_step_median_db": 6.023575413586709,
+     "wave_axis_step_max_db": 6.023591444037157,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_A_DIAG_32.wav"
+    }
+   ],
+   "file_axis_step_median_db": 6.023576090305607,
+   "file_axis_step_max_db": 6.0235781924125344,
+   "wave_axis_step_median_db": 6.023576310489961,
+   "rms_db_range_median": 6.602448713843856e-05
+  },
+  "B": {
+   "files": [
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_1.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_2.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_3.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.5000000130870408,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 2.000000012478987,
+     "fundamental_share_mean": 0.49999999989675276,
+     "rms_db_mean": -3.9254201973855087,
+     "rms_db_range": 2.3520441303936934e-05,
+     "wave_axis_step_median_db": 7.529469661657902,
+     "wave_axis_step_max_db": 7.529469661657902,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 16,
+      "2": 16
+     },
+     "file": "Osiris_B_DIAG_4.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_5.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_6.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_7.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_8.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 99.99999999362723,
+     "centroid_first": 99.99999999362723,
+     "centroid_last": 99.99999999362723,
+     "fundamental_share_mean": 0.0,
+     "rms_db_mean": -3.9253925882591547,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "10": 32
+     },
+     "file": "Osiris_B_DIAG_9.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 126.99999998630491,
+     "centroid_first": 126.99999998630491,
+     "centroid_last": 126.99999998630491,
+     "fundamental_share_mean": 7.332776265985602e-12,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_10.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 64.0,
+     "centroid_first": 64.0,
+     "centroid_last": 64.0,
+     "fundamental_share_mean": 0.0,
+     "rms_db_mean": -3.925361409615849,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "16": 32
+     },
+     "file": "Osiris_B_DIAG_11.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 3.3140163597352523,
+     "centroid_first": 3.3140163597352523,
+     "centroid_last": 3.3140163597352523,
+     "fundamental_share_mean": 0.6108411123853129,
+     "rms_db_mean": -7.079426523176472,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": 1.8504445658274398,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_12.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 0.5000000068475471,
+     "centroid_first": 0.0,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.49999999989675276,
+     "rms_db_mean": -101.96271597880309,
+     "rms_db_range": 196.07456804239385,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 5.324139056496683,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_13.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000024080963335,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.000020869146778,
+     "fundamental_share_mean": 0.9999999617326073,
+     "rms_db_mean": -19.42541946698544,
+     "rms_db_range": 30.99988100779233,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_14.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.059474727342165,
+     "centroid_first": 1.059474727342165,
+     "centroid_last": 1.059474727342165,
+     "fundamental_share_mean": 0.9960350189922991,
+     "rms_db_mean": -4.4002064683291495,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_15.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0634427223994407,
+     "centroid_first": 1.0634427223994407,
+     "centroid_last": 1.0634427223994407,
+     "fundamental_share_mean": 0.996034830496198,
+     "rms_db_mean": -4.439637491213612,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_16.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0674075648332753,
+     "centroid_first": 1.0674075648332753,
+     "centroid_last": 1.0674075648332753,
+     "fundamental_share_mean": 0.9960348498315954,
+     "rms_db_mean": -4.401975922126872,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_17.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0713750170277474,
+     "centroid_first": 1.0713750170277474,
+     "centroid_last": 1.0713750170277474,
+     "fundamental_share_mean": 0.9960347219659469,
+     "rms_db_mean": -4.320288261804699,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_18.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.075339695101531,
+     "centroid_first": 1.075339695101531,
+     "centroid_last": 1.075339695101531,
+     "fundamental_share_mean": 0.9960347534862778,
+     "rms_db_mean": -4.414973321795674,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_19.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0793058041976988,
+     "centroid_first": 1.0793058041976988,
+     "centroid_last": 1.0793058041976988,
+     "fundamental_share_mean": 0.9960347102537072,
+     "rms_db_mean": -4.439638332264745,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_20.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0832660979564517,
+     "centroid_first": 1.0832660979564517,
+     "centroid_last": 1.0832660979564517,
+     "fundamental_share_mean": 0.9960349481480345,
+     "rms_db_mean": -4.416871840068833,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_21.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0872347521635366,
+     "centroid_first": 1.0872347521635366,
+     "centroid_last": 1.0872347521635366,
+     "fundamental_share_mean": 0.9960347844047158,
+     "rms_db_mean": -4.351747167098435,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_22.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0911983858801277,
+     "centroid_first": 1.0911983858801277,
+     "centroid_last": 1.0911983858801277,
+     "fundamental_share_mean": 0.9960348532235319,
+     "rms_db_mean": -4.407546321805641,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_23.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0951633681725181,
+     "centroid_first": 1.0951633681725181,
+     "centroid_last": 1.0951633681725181,
+     "fundamental_share_mean": 0.9960348599728148,
+     "rms_db_mean": -4.439647861027119,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_24.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0991355108030756,
+     "centroid_first": 1.0991355108030756,
+     "centroid_last": 1.0991355108030756,
+     "fundamental_share_mean": 0.9960345799649716,
+     "rms_db_mean": -4.407542928665743,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_25.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1030966889886018,
+     "centroid_first": 1.1030966889886018,
+     "centroid_last": 1.1030966889886018,
+     "fundamental_share_mean": 0.9960347430293699,
+     "rms_db_mean": -4.37033927612122,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_26.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1070630077642272,
+     "centroid_first": 1.1070630077642272,
+     "centroid_last": 1.1070630077642272,
+     "fundamental_share_mean": 0.9960347037546401,
+     "rms_db_mean": -4.419874326424542,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_27.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1110288531612316,
+     "centroid_first": 1.1110288531612316,
+     "centroid_last": 1.1110288531612316,
+     "fundamental_share_mean": 0.9960346840997153,
+     "rms_db_mean": -4.439638638612568,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_28.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1149868807340406,
+     "centroid_first": 1.1149868807340406,
+     "centroid_last": 1.1149868807340406,
+     "fundamental_share_mean": 0.996034935363799,
+     "rms_db_mean": -4.427304253080032,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_29.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1189610411772084,
+     "centroid_first": 1.1189610411772084,
+     "centroid_last": 1.1189610411772084,
+     "fundamental_share_mean": 0.9960346322343326,
+     "rms_db_mean": -4.397700708625964,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_30.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.122938630632624,
+     "centroid_first": 1.122938630632624,
+     "centroid_last": 1.122938630632624,
+     "fundamental_share_mean": 0.9960342379105867,
+     "rms_db_mean": -4.429765723212377,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_31.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.126893878290681,
+     "centroid_first": 1.126893878290681,
+     "centroid_last": 1.126893878290681,
+     "fundamental_share_mean": 0.9960345665802239,
+     "rms_db_mean": -4.4396324789878685,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_B_DIAG_32.wav"
+    }
+   ],
+   "file_axis_step_median_db": 4.517668608138591,
+   "file_axis_step_max_db": 27.70687846041883,
+   "wave_axis_step_median_db": 0.0,
+   "rms_db_range_median": 0.0
+  },
+  "C": {
+   "files": [
+    {
+     "waves": 32,
+     "centroid_mean": 3.3140163597352523,
+     "centroid_first": 3.3140163597352523,
+     "centroid_last": 3.3140163597352523,
+     "fundamental_share_mean": 0.6108411123853129,
+     "rms_db_mean": -7.079426523176472,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": 1.8504445658274398,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_1.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 5.804465289860728,
+     "centroid_first": 5.804465289860728,
+     "centroid_last": 5.804465289860728,
+     "fundamental_share_mean": 0.0,
+     "rms_db_mean": -7.0420610191433,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "2": 32
+     },
+     "file": "Osiris_C_DIAG_2.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 8.005545248319454,
+     "centroid_first": 8.005545248319454,
+     "centroid_last": 8.005545248319454,
+     "fundamental_share_mean": 5.129031878949143e-13,
+     "rms_db_mean": -7.004912069884453,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "3": 32
+     },
+     "file": "Osiris_C_DIAG_3.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 9.985861250660838,
+     "centroid_first": 9.985861250660838,
+     "centroid_last": 9.985861250660838,
+     "fundamental_share_mean": 0.0,
+     "rms_db_mean": -6.9665750954454255,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "4": 32
+     },
+     "file": "Osiris_C_DIAG_4.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 11.882399914292625,
+     "centroid_first": 11.882399914292625,
+     "centroid_last": 11.882399914292625,
+     "fundamental_share_mean": 4.057555549307219e-13,
+     "rms_db_mean": -6.929460282797725,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "5": 32
+     },
+     "file": "Osiris_C_DIAG_5.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 13.683572992235337,
+     "centroid_first": 13.683572992235337,
+     "centroid_last": 13.683572992235337,
+     "fundamental_share_mean": 0.0,
+     "rms_db_mean": -6.889585033665757,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "6": 32
+     },
+     "file": "Osiris_C_DIAG_6.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 16.796618526747444,
+     "centroid_first": 16.796618526747444,
+     "centroid_last": 16.796618526747444,
+     "fundamental_share_mean": 0.0,
+     "rms_db_mean": -6.812018406176649,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "8": 32
+     },
+     "file": "Osiris_C_DIAG_7.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 9.708581297973613,
+     "centroid_first": 3.3140163597352523,
+     "centroid_last": 16.796135213260058,
+     "fundamental_share_mean": 0.09544392381119782,
+     "rms_db_mean": -7.143761682638318,
+     "rms_db_range": 0.15298787193163843,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 24.519883426724224,
+     "relative_phase_spread": 1.8504445658274395,
+     "pitch_multiples": {
+      "1": 5,
+      "2": 5,
+      "3": 4,
+      "4": 5,
+      "5": 4,
+      "6": 5,
+      "8": 4
+     },
+     "file": "Osiris_C_DIAG_8.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 9.708723144637183,
+     "centroid_first": 3.3139839965143016,
+     "centroid_last": 16.796810804818886,
+     "fundamental_share_mean": 0.09544377100826068,
+     "rms_db_mean": -8.266232722365089,
+     "rms_db_range": 0.15302859545770353,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 24.519941266783167,
+     "relative_phase_spread": 1.4578311832009583,
+     "pitch_multiples": {
+      "1": 5,
+      "2": 5,
+      "3": 4,
+      "4": 5,
+      "5": 4,
+      "6": 5,
+      "8": 4
+     },
+     "file": "Osiris_C_DIAG_9.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.13383673874689,
+     "centroid_first": 2.13383673874689,
+     "centroid_last": 2.13383673874689,
+     "fundamental_share_mean": 0.6311744090089003,
+     "rms_db_mean": -6.801277717969889,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": 1.8504446088933795,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_10.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.5143099838863887,
+     "centroid_first": 2.5143099838863887,
+     "centroid_last": 2.5143099838863887,
+     "fundamental_share_mean": 0.6195154563717423,
+     "rms_db_mean": -6.963929522471073,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": 1.8504445841777841,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_11.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.9113862182147847,
+     "centroid_first": 2.9113862182147847,
+     "centroid_last": 2.9113862182147847,
+     "fundamental_share_mean": 0.6137130112070676,
+     "rms_db_mean": -7.041432501382586,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": 1.8504445719432583,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_12.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 3.3140163597352523,
+     "centroid_first": 3.3140163597352523,
+     "centroid_last": 3.3140163597352523,
+     "fundamental_share_mean": 0.6108411123853129,
+     "rms_db_mean": -7.079426523176472,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": 1.8504445658274398,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_13.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_14.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_15.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_16.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0000000136950942,
+     "centroid_first": 1.0000000136950942,
+     "centroid_last": 1.0000000136950942,
+     "fundamental_share_mean": 0.9999999997935055,
+     "rms_db_mean": -3.9254319576061607,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_17.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0713750170277474,
+     "centroid_first": 1.0713750170277474,
+     "centroid_last": 1.0713750170277474,
+     "fundamental_share_mean": 0.9960347219659469,
+     "rms_db_mean": -4.320288261804699,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_18.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.075339695101531,
+     "centroid_first": 1.075339695101531,
+     "centroid_last": 1.075339695101531,
+     "fundamental_share_mean": 0.9960347534862778,
+     "rms_db_mean": -4.414973321795674,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_19.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0793058041976988,
+     "centroid_first": 1.0793058041976988,
+     "centroid_last": 1.0793058041976988,
+     "fundamental_share_mean": 0.9960347102537072,
+     "rms_db_mean": -4.439638332264745,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_20.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0832660979564517,
+     "centroid_first": 1.0832660979564517,
+     "centroid_last": 1.0832660979564517,
+     "fundamental_share_mean": 0.9960349481480345,
+     "rms_db_mean": -4.416871840068833,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_21.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0872347521635366,
+     "centroid_first": 1.0872347521635366,
+     "centroid_last": 1.0872347521635366,
+     "fundamental_share_mean": 0.9960347844047158,
+     "rms_db_mean": -4.351747167098435,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_22.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0911983858801277,
+     "centroid_first": 1.0911983858801277,
+     "centroid_last": 1.0911983858801277,
+     "fundamental_share_mean": 0.9960348532235319,
+     "rms_db_mean": -4.407546321805641,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_23.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0951633681725181,
+     "centroid_first": 1.0951633681725181,
+     "centroid_last": 1.0951633681725181,
+     "fundamental_share_mean": 0.9960348599728148,
+     "rms_db_mean": -4.439647861027119,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_24.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0991355108030756,
+     "centroid_first": 1.0991355108030756,
+     "centroid_last": 1.0991355108030756,
+     "fundamental_share_mean": 0.9960345799649716,
+     "rms_db_mean": -4.407542928665743,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_25.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1030966889886018,
+     "centroid_first": 1.1030966889886018,
+     "centroid_last": 1.1030966889886018,
+     "fundamental_share_mean": 0.9960347430293699,
+     "rms_db_mean": -4.37033927612122,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_26.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1070630077642272,
+     "centroid_first": 1.1070630077642272,
+     "centroid_last": 1.1070630077642272,
+     "fundamental_share_mean": 0.9960347037546401,
+     "rms_db_mean": -4.419874326424542,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_27.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1110288531612316,
+     "centroid_first": 1.1110288531612316,
+     "centroid_last": 1.1110288531612316,
+     "fundamental_share_mean": 0.9960346840997153,
+     "rms_db_mean": -4.439638638612568,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_28.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1149868807340406,
+     "centroid_first": 1.1149868807340406,
+     "centroid_last": 1.1149868807340406,
+     "fundamental_share_mean": 0.996034935363799,
+     "rms_db_mean": -4.427304253080032,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_29.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.1189610411772084,
+     "centroid_first": 1.1189610411772084,
+     "centroid_last": 1.1189610411772084,
+     "fundamental_share_mean": 0.9960346322343326,
+     "rms_db_mean": -4.397700708625964,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_30.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.122938630632624,
+     "centroid_first": 1.122938630632624,
+     "centroid_last": 1.122938630632624,
+     "fundamental_share_mean": 0.9960342379105867,
+     "rms_db_mean": -4.429765723212377,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_31.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.126893878290681,
+     "centroid_first": 1.126893878290681,
+     "centroid_last": 1.126893878290681,
+     "fundamental_share_mean": 0.9960345665802239,
+     "rms_db_mean": -4.4396324789878685,
+     "rms_db_range": 0.0,
+     "wave_axis_step_median_db": 0.0,
+     "wave_axis_step_max_db": 0.0,
+     "relative_phase_spread": null,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_C_DIAG_32.wav"
+    }
+   ],
+   "file_axis_step_median_db": 4.5176845889343875,
+   "file_axis_step_max_db": 27.083899451499054,
+   "wave_axis_step_median_db": 0.0,
+   "rms_db_range_median": 0.0
+  },
+  "D": {
+   "files": [
+    {
+     "waves": 32,
+     "centroid_mean": 1.0348854049309602,
+     "centroid_first": 1.0312896501337696,
+     "centroid_last": 1.0365647459226517,
+     "fundamental_share_mean": 0.9856978723050313,
+     "rms_db_mean": -6.511625874759568,
+     "rms_db_range": 0.003195655882425541,
+     "wave_axis_step_median_db": 0.1016342779410413,
+     "wave_axis_step_max_db": 0.18322519794125916,
+     "relative_phase_spread": 2.9784561812938735e-16,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_1.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0316992690415252,
+     "centroid_first": 1.0260408672482717,
+     "centroid_last": 1.0374316798356273,
+     "fundamental_share_mean": 0.988575177813335,
+     "rms_db_mean": -6.645380952647162,
+     "rms_db_range": 0.004511078167391602,
+     "wave_axis_step_median_db": 0.1770291785376179,
+     "wave_axis_step_max_db": 0.32639132718945885,
+     "relative_phase_spread": 1.0159262070249482,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_2.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0400489441921563,
+     "centroid_first": 1.0272765345502775,
+     "centroid_last": 1.0588555977835366,
+     "fundamental_share_mean": 0.9880376405473135,
+     "rms_db_mean": -6.765825709040543,
+     "rms_db_range": 0.009093718311636856,
+     "wave_axis_step_median_db": 0.27984838722225613,
+     "wave_axis_step_max_db": 0.6213131627229592,
+     "relative_phase_spread": 1.266690338960758,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_3.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.0608199152762359,
+     "centroid_first": 1.0355612975089759,
+     "centroid_last": 1.1022880434810736,
+     "fundamental_share_mean": 0.9837972678566854,
+     "rms_db_mean": -6.871717303222837,
+     "rms_db_range": 0.01721375590487817,
+     "wave_axis_step_median_db": 0.33537496288470875,
+     "wave_axis_step_max_db": 0.8794615321149304,
+     "relative_phase_spread": 1.282547298989242,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_4.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.094672712886874,
+     "centroid_first": 1.0513477497473311,
+     "centroid_last": 1.1687490057216563,
+     "fundamental_share_mean": 0.9756288202304648,
+     "rms_db_mean": -6.961887715877946,
+     "rms_db_range": 0.02897259501930005,
+     "wave_axis_step_median_db": 0.3673458862339189,
+     "wave_axis_step_max_db": 1.0998439125583739,
+     "relative_phase_spread": 1.6307814972628196,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_5.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.141985556316431,
+     "centroid_first": 1.0749733243775712,
+     "centroid_last": 1.2586620976831353,
+     "fundamental_share_mean": 0.9633872980655045,
+     "rms_db_mean": -7.035288866744521,
+     "rms_db_range": 0.04445358836992419,
+     "wave_axis_step_median_db": 0.39745241760028155,
+     "wave_axis_step_max_db": 1.1981558831341381,
+     "relative_phase_spread": 1.7461133694742719,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_6.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.20281184467872,
+     "centroid_first": 1.1066137259224307,
+     "centroid_last": 1.3719192191889005,
+     "fundamental_share_mean": 0.9470227419937842,
+     "rms_db_mean": -7.091031849507032,
+     "rms_db_range": 0.06372014745130716,
+     "wave_axis_step_median_db": 0.4247671512629721,
+     "wave_axis_step_max_db": 1.22373846422513,
+     "relative_phase_spread": 2.053591566350169,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_7.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.2768446746649178,
+     "centroid_first": 1.1462664370139763,
+     "centroid_last": 1.5076722776658311,
+     "fundamental_share_mean": 0.9265910630739979,
+     "rms_db_mean": -7.128425606286438,
+     "rms_db_range": 0.08664199232311809,
+     "wave_axis_step_median_db": 0.4434426592096775,
+     "wave_axis_step_max_db": 1.2306799773940071,
+     "relative_phase_spread": 2.018815354922524,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_8.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.3634059984169502,
+     "centroid_first": 1.193737705315499,
+     "centroid_last": 1.6644353902314994,
+     "fundamental_share_mean": 0.9022588355908308,
+     "rms_db_mean": -7.146989634459878,
+     "rms_db_range": 0.11294198896346064,
+     "wave_axis_step_median_db": 0.463500410488598,
+     "wave_axis_step_max_db": 1.2310217689116563,
+     "relative_phase_spread": 1.888950560352789,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_9.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.4614783286414328,
+     "centroid_first": 1.2486222309831352,
+     "centroid_last": 1.8400823404086004,
+     "fundamental_share_mean": 0.8742982177307614,
+     "rms_db_mean": -7.1464921133821395,
+     "rms_db_range": 0.14240525578292473,
+     "wave_axis_step_median_db": 0.48430064875423495,
+     "wave_axis_step_max_db": 1.2305128675960555,
+     "relative_phase_spread": 1.876622826334788,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_10.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.569721813510423,
+     "centroid_first": 1.310339923773146,
+     "centroid_last": 2.0319260451897616,
+     "fundamental_share_mean": 0.8430800125787514,
+     "rms_db_mean": -7.126934549782423,
+     "rms_db_range": 0.17458553007433153,
+     "wave_axis_step_median_db": 0.5010629344535819,
+     "wave_axis_step_max_db": 1.2308126491191713,
+     "relative_phase_spread": 1.9528475451139882,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_11.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.6865598714223684,
+     "centroid_first": 1.3781585018037217,
+     "centroid_last": 2.2370698067486874,
+     "fundamental_share_mean": 0.8090541221688192,
+     "rms_db_mean": -7.088591209137778,
+     "rms_db_range": 0.20913571884804583,
+     "wave_axis_step_median_db": 0.5166494520522942,
+     "wave_axis_step_max_db": 1.2317823676082433,
+     "relative_phase_spread": 1.943356451943715,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_12.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.8102193359736867,
+     "centroid_first": 1.4511734812951889,
+     "centroid_last": 2.4521732146867135,
+     "fundamental_share_mean": 0.772732812288729,
+     "rms_db_mean": -7.031948343344905,
+     "rms_db_range": 0.2455307705784957,
+     "wave_axis_step_median_db": 0.5330691328097306,
+     "wave_axis_step_max_db": 1.2312501162134515,
+     "relative_phase_spread": 1.9528474456802793,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_13.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.9388543626371997,
+     "centroid_first": 1.5284028768813356,
+     "centroid_last": 2.673912289004406,
+     "fundamental_share_mean": 0.7346630026276083,
+     "rms_db_mean": -6.957735876119159,
+     "rms_db_range": 0.28314520092435913,
+     "wave_axis_step_median_db": 0.5493734380190233,
+     "wave_axis_step_max_db": 1.2305171790832423,
+     "relative_phase_spread": 1.9230067448822348,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_14.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.0706023103936078,
+     "centroid_first": 1.6087777391765699,
+     "centroid_last": 2.8989140533458975,
+     "fundamental_share_mean": 0.6954015350702638,
+     "rms_db_mean": -6.866844499491923,
+     "rms_db_range": 0.3215601725686179,
+     "wave_axis_step_median_db": 0.5620900458821692,
+     "wave_axis_step_max_db": 1.230682615033216,
+     "relative_phase_spread": 1.9528476823469882,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_15.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.20367015889547,
+     "centroid_first": 1.6912500822819945,
+     "centroid_last": 3.1242605510143746,
+     "fundamental_share_mean": 0.6554929804542415,
+     "rms_db_mean": -6.76033262393891,
+     "rms_db_range": 0.3601684610867881,
+     "wave_axis_step_median_db": 0.5751252157171671,
+     "wave_axis_step_max_db": 1.2309042807215635,
+     "relative_phase_spread": 1.9007843106987878,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_16.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.26853348853764,
+     "centroid_first": 1.7318802086387726,
+     "centroid_last": 3.233527737643184,
+     "fundamental_share_mean": 0.6361295389346866,
+     "rms_db_mean": -6.971721901571096,
+     "rms_db_range": 0.37908535387482445,
+     "wave_axis_step_median_db": 0.5815533168969507,
+     "wave_axis_step_max_db": 1.2312510076991157,
+     "relative_phase_spread": 1.7949222272074208,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_17.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.253764655700234,
+     "centroid_first": 1.7221187902349886,
+     "centroid_last": 3.209476047267571,
+     "fundamental_share_mean": 0.642180415110824,
+     "rms_db_mean": -7.436412355176861,
+     "rms_db_range": 0.37513716104805983,
+     "wave_axis_step_median_db": 0.580486021790519,
+     "wave_axis_step_max_db": 1.2315890852714586,
+     "relative_phase_spread": 1.7078654329960095,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_18.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.221013283749251,
+     "centroid_first": 1.7005382458818785,
+     "centroid_last": 3.1561236910279917,
+     "fundamental_share_mean": 0.655601306246706,
+     "rms_db_mean": -7.76583479281736,
+     "rms_db_range": 0.3664157459197508,
+     "wave_axis_step_median_db": 0.577305199803003,
+     "wave_axis_step_max_db": 1.230684806903945,
+     "relative_phase_spread": 1.622394896937496,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_19.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.1702215008467656,
+     "centroid_first": 1.6671702486534117,
+     "centroid_last": 3.073226710188794,
+     "fundamental_share_mean": 0.6764029659481543,
+     "rms_db_mean": -7.924054974899598,
+     "rms_db_range": 0.3528962238430635,
+     "wave_axis_step_median_db": 0.5710588332969619,
+     "wave_axis_step_max_db": 1.2316534119827591,
+     "relative_phase_spread": 1.575792873761536,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_20.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.1061281337791584,
+     "centroid_first": 1.6252473628322204,
+     "centroid_last": 2.968374421290889,
+     "fundamental_share_mean": 0.7026367065115481,
+     "rms_db_mean": -7.891509573136661,
+     "rms_db_range": 0.335819304180764,
+     "wave_axis_step_median_db": 0.5623573863695895,
+     "wave_axis_step_max_db": 1.231103483968777,
+     "relative_phase_spread": 1.8634752576619031,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_21.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 2.0370971532365103,
+     "centroid_first": 1.5803469795500427,
+     "centroid_last": 2.855183143133341,
+     "fundamental_share_mean": 0.7308736744373743,
+     "rms_db_mean": -7.672353013236554,
+     "rms_db_range": 0.3175191644053905,
+     "wave_axis_step_median_db": 0.5517350579954944,
+     "wave_axis_step_max_db": 1.230843133660948,
+     "relative_phase_spread": 1.7628365423758063,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_22.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.971771460387228,
+     "centroid_first": 1.5380724161061827,
+     "centroid_last": 2.747703105836522,
+     "fundamental_share_mean": 0.7575740566899271,
+     "rms_db_mean": -7.292836131847331,
+     "rms_db_range": 0.3001685567099788,
+     "wave_axis_step_median_db": 0.5413451855461596,
+     "wave_axis_step_max_db": 1.231776633017919,
+     "relative_phase_spread": 1.7811120292616198,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_23.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.916068358539214,
+     "centroid_first": 1.5021999021147165,
+     "centroid_last": 2.655834293765046,
+     "fundamental_share_mean": 0.7803269283312051,
+     "rms_db_mean": -6.791876993009009,
+     "rms_db_range": 0.2853647471807257,
+     "wave_axis_step_median_db": 0.5271644285344981,
+     "wave_axis_step_max_db": 1.2315649615166553,
+     "relative_phase_spread": 1.8317351770725736,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_24.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.872264015231563,
+     "centroid_first": 1.4741040243916754,
+     "centroid_last": 2.5833988078277845,
+     "fundamental_share_mean": 0.7982091571287648,
+     "rms_db_mean": -6.210163150825973,
+     "rms_db_range": 0.2737643938287526,
+     "wave_axis_step_median_db": 0.5168532975539903,
+     "wave_axis_step_max_db": 1.231095119006093,
+     "relative_phase_spread": 2.0034264832046875,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_25.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.8399191798504935,
+     "centroid_first": 1.453416504192533,
+     "centroid_last": 2.529845032959149,
+     "fundamental_share_mean": 0.811409158676219,
+     "rms_db_mean": -5.582705848901414,
+     "rms_db_range": 0.2652187156750969,
+     "wave_axis_step_median_db": 0.5038130506655073,
+     "wave_axis_step_max_db": 1.2111918093247365,
+     "relative_phase_spread": 2.114386139637264,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_26.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.817227864161583,
+     "centroid_first": 1.4389328626383875,
+     "centroid_last": 2.49224899041592,
+     "fundamental_share_mean": 0.8206663950326281,
+     "rms_db_mean": -4.936060365857056,
+     "rms_db_range": 0.2592219911738267,
+     "wave_axis_step_median_db": 0.49048574622564917,
+     "wave_axis_step_max_db": 1.165696974465452,
+     "relative_phase_spread": 2.2059818941739073,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_27.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.802057980260416,
+     "centroid_first": 1.4292692917699434,
+     "centroid_last": 2.4670567133329597,
+     "fundamental_share_mean": 0.8268541083897033,
+     "rms_db_mean": -4.28860326382098,
+     "rms_db_range": 0.25522224863615506,
+     "wave_axis_step_median_db": 0.4774541696508391,
+     "wave_axis_step_max_db": 1.0811038325256976,
+     "relative_phase_spread": 2.0128135648668377,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_28.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.7924721023501378,
+     "centroid_first": 1.4231689013085338,
+     "centroid_last": 2.451145137337362,
+     "fundamental_share_mean": 0.8307640874784212,
+     "rms_db_mean": -3.652178455060678,
+     "rms_db_range": 0.2526741999502313,
+     "wave_axis_step_median_db": 0.4640355816180088,
+     "wave_axis_step_max_db": 1.0031145156607577,
+     "relative_phase_spread": 2.021398164213209,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_29.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.7869038965709327,
+     "centroid_first": 1.4196226418677118,
+     "centroid_last": 2.441883148054106,
+     "fundamental_share_mean": 0.833034612606567,
+     "rms_db_mean": -3.0338916606289335,
+     "rms_db_range": 0.25122770989086884,
+     "wave_axis_step_median_db": 0.44864415076699393,
+     "wave_axis_step_max_db": 0.922068152027435,
+     "relative_phase_spread": 2.0481683087131866,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_30.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.7841717205131147,
+     "centroid_first": 1.4178856388573966,
+     "centroid_last": 2.43735679767796,
+     "fundamental_share_mean": 0.8341483514871575,
+     "rms_db_mean": -2.43761697106215,
+     "rms_db_range": 0.25047044997211065,
+     "wave_axis_step_median_db": 0.4313221494365131,
+     "wave_axis_step_max_db": 0.8731259347019771,
+     "relative_phase_spread": 1.9847597745050303,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_31.wav"
+    },
+    {
+     "waves": 32,
+     "centroid_mean": 1.783412034657897,
+     "centroid_first": 1.417405665362153,
+     "centroid_last": 2.4361124562185807,
+     "fundamental_share_mean": 0.8344588457514722,
+     "rms_db_mean": -1.8651203786946078,
+     "rms_db_range": 0.25026076515790563,
+     "wave_axis_step_median_db": 0.41123177099650027,
+     "wave_axis_step_max_db": 0.8737299855179095,
+     "relative_phase_spread": 2.5517047924751983,
+     "pitch_multiples": {
+      "1": 32
+     },
+     "file": "Osiris_D_DIAG_32.wav"
+    }
+   ],
+   "file_axis_step_median_db": 0.9755139294343267,
+   "file_axis_step_max_db": 4.6188928865069645,
+   "wave_axis_step_median_db": 0.49577434033961554,
+   "rms_db_range_median": 0.2519509549205501
+  }
+ },
+ "suggested": {
+  "tilt_db_per_octave": -0.7599552581207973,
+  "brightness": 0.0,
+  "bandwidth": 127,
+  "spectral_slope_db_per_octave": -6.759955258120797,
+  "rolloff_harmonic": 2
+ }
+}

@@ -1,0 +1,3 @@
+analysed 4 banks; tilt -0.76 dB/oct, brightness 0.00, bandwidth 127 -> p2-reference
+1024 generated waves checked against 4096 reference waves (1436 distinctive): 0 near copies (threshold 0.9990)
+4096 generated waves checked against 4096 reference waves (1436 distinctive): 40993 near copies (threshold 0.9990)

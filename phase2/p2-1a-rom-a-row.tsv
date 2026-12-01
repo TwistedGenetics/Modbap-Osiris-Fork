@@ -1,0 +1,6 @@
+mode	within	out_of_anchors	between_anchors	max_distance	max_rms_step_db	max_fundamental_step_db	worst_dip_db	diversity	ms	anchors_exact
+Original	0	92	0	54.223	8.830	60.000	-2.645	4.095	51.1	1
+Soft	7	52	0	57.270	8.829	60.000	-17.405	4.095	48.6	1
+Medium	3	35	0	60.456	8.603	60.000	-15.013	4.095	59.3	1
+Deep	0	7	0	61.935	7.556	60.000	-19.153	4.443	58.9	1
+Adaptive	0	7	0	61.935	7.556	60.000	-19.153	4.443	50.2	1
