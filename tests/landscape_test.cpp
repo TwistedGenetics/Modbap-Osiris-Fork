@@ -410,6 +410,184 @@ static void responseNine(const std::string &evidence) {
 	}
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// P2-3 spectral character, P2-4 harmonic ladder controls, P2-6 smooth regions
+
+static void milestones3to6(const std::string &evidence) {
+	const uint64_t seed = 0x0123456789ABCDEFull;
+	// odd/even balance
+	{
+		Profile p = preset("Analogue Morph");
+		p.bandwidth = 64;
+		p.character.oddEven = 1.f; // even harmonics (k >= 2) removed
+		Landscape l;
+		CHECK(generate(p, seed, &l, nullptr));
+		double worst = 0.0;
+		for (int x = 0; x < N; x += 5)
+			for (int y = 0; y < N; y += 5) {
+				CellFeatures f = analyseWave(l.wave(x, y));
+				double even = 0.0;
+				for (int k = 2; k <= K; k += 2)
+					even += f.amp[k] * f.amp[k];
+				worst = std::max(worst, even / f.energy);
+			}
+		CHECK(worst < 1e-9);
+		p.character.oddEven = -1.f; // odd harmonics k >= 3 removed
+		generate(p, seed, &l, nullptr);
+		worst = 0.0;
+		for (int x = 0; x < N; x += 5)
+			for (int y = 0; y < N; y += 5) {
+				CellFeatures f = analyseWave(l.wave(x, y));
+				double odd = 0.0;
+				for (int k = 3; k <= K; k += 2)
+					odd += f.amp[k] * f.amp[k];
+				worst = std::max(worst, odd / f.energy);
+			}
+		CHECK(worst < 1e-9);
+	}
+	// fundamental floor, except on ladder rungs above x1
+	{
+		Profile p = preset("Analogue Morph");
+		p.character.fundamentalFloor = 0.5f;
+		Landscape l;
+		generate(p, seed, &l, nullptr);
+		double least = 1.0;
+		for (int x = 0; x < N; x++)
+			for (int y = 0; y < N; y++)
+				least = std::min(least, analyseWave(l.wave(x, y)).fundamentalShare);
+		CHECK(least >= 0.5 - 1e-3);
+		Profile h = preset("Harmonic Ladder");
+		h.character.fundamentalFloor = 0.5f;
+		generate(h, seed, &l, nullptr);
+		CHECK(analyseWave(l.wave(10, 31)).pitchMultiple == 8); // the x8 rung keeps its pitch
+	}
+	// register-aware bandwidth: nothing at or above half the rate at the highest note
+	{
+		Profile p = preset("Bright" == std::string("") ? "Analogue Morph" : "Analogue Morph");
+		p.character.registerNote = 84.f; // C6, 1046.5 Hz
+		p.character.registerRate = 48000.f;
+		Landscape l;
+		generate(p, seed, &l, nullptr);
+		int kmax = (int)floor(24000.0 / (440.0 * pow(2.0, (84 - 69) / 12.0)));
+		double worst = 0.0;
+		for (int x = 0; x < N; x += 3)
+			for (int y = 0; y < N; y += 3)
+				worst = std::max(worst, maxAbove(l.wave(x, y), kmax));
+		CHECK(worst < 1e-4 && kmax == 22);
+	}
+	// smoothing reduces the level jaggedness across harmonics; character profiles all generate within the bandwidth
+	{
+		Profile p = preset("Metallic Percussion");
+		Landscape a, b;
+		generate(p, seed, &a, nullptr);
+		p.character.smoothing = 2.f;
+		p.character.preservePeaks = false;
+		generate(p, seed, &b, nullptr);
+		auto rough = [&](const Landscape &l) {
+			double r = 0.0;
+			for (int x = 0; x < N; x += 4)
+				for (int y = 0; y < N; y += 4) {
+					CellFeatures f = analyseWave(l.wave(x, y));
+					double mx = 0.0;
+					for (int k = 1; k <= 64; k++)
+						mx = std::max(mx, f.amp[k]);
+					for (int k = 1; k < 64; k++)
+						r += fabs(20 * log10(std::max(f.amp[k] / mx, 1e-6)) - 20 * log10(std::max(f.amp[k + 1] / mx, 1e-6)));
+				}
+			return r;
+		};
+		double ra = rough(a), rb = rough(b);
+		CHECK(rb < 0.8 * ra); // the density mask's holes are kept by design (floor -120 dB)
+		printf("P2-3 smoothing (sigma 2): harmonic-level jaggedness %.0f -> %.0f\n", ra, rb);
+		std::string t = "profile\tbandwidth\tcentroid_mean\thf_share_mean\tcrest_db_mean\todd_even_db_mean\n";
+		for (int c = CHAR_DEEP; c < CHAR_COUNT; c++) {
+			Profile q = preset("Analogue Morph");
+			applyCharacter(&q, (CharacterProfile)c);
+			CHECK(validate(q).empty());
+			Landscape l;
+			CHECK(generate(q, seed, &l, nullptr));
+			double cen = 0, hf = 0, crest = 0, oe = 0, above = 0;
+			for (int x = 0; x < N; x++)
+				for (int y = 0; y < N; y++) {
+					CellFeatures f = analyseWave(l.wave(x, y));
+					cen += f.centroid / CELLS, hf += f.hfShare / CELLS, crest += f.crestDb / CELLS, oe += f.oddEvenDb / CELLS;
+					above = std::max(above, maxAbove(l.wave(x, y), q.bandwidth));
+				}
+			CHECK(above < 1e-4);
+			char row[200];
+			snprintf(row, sizeof row, "%s\t%d\t%.2f\t%.4f\t%.2f\t%.2f\n", characterName((CharacterProfile)c), q.bandwidth, cen,
+				hf, crest, oe);
+			t += row;
+			printf("P2-3 %-14s bandwidth %3d, centroid %.2f, HF share %.4f, crest %.2f dB, odd/even %.2f dB\n",
+				characterName((CharacterProfile)c), q.bandwidth, cen, hf, crest, oe);
+		}
+		if (!evidence.empty())
+			writeFile(evidence + "/p2-3-character-profiles.tsv", t);
+		// targets: settings only, valid
+		for (int t2 = 0; t2 < TM_COUNT; t2++) {
+			Profile q = preset("Analogue Morph");
+			applyTarget(&q, (TargetMode)t2);
+			CHECK(validate(q).empty() && std::string(targetNote((TargetMode)t2)).size() > 5);
+		}
+		// descriptors: a sine's crest factor is 3.01 dB
+		CHECK(fabs(analyseWave(sineWave(1, 0.0).data()).crestDb - 3.0103) < 0.01);
+		// profile text keeps the character
+		Profile q = preset("Analogue Morph");
+		applyCharacter(&q, CHAR_WARM);
+		applyTarget(&q, TM_SUB);
+		q.character.oddEven = 0.25f;
+		q.character.registerNote = 72.f;
+		Profile r;
+		std::string err;
+		CHECK(loadProfile(saveProfile(q), &r, &err) && saveProfile(r) == saveProfile(q));
+	}
+	// P2-4: layouts and the rung report
+	{
+		CHECK(ladderLayout(LL_OCTAVES, 0) == std::vector<int>({1, 2, 4, 8}));
+		CHECK(ladderLayout(LL_SERIES, 5) == std::vector<int>({1, 2, 3, 4, 5}));
+		Profile p = preset("Harmonic Ladder");
+		std::vector<RungInfo> rep = ladderReport(p);
+		CHECK(rep.size() == 7 && rep[6].multiple == 8 && rep[6].sourceHarmonics == 15 && rep[2].subRatio == 6 &&
+			rep[2].interval == "two octaves and a fifth" && rep[0].interval == "an octave");
+		p.bandwidth = 24;
+		rep = ladderReport(p);
+		CHECK(!rep[6].warning.empty()); // x8 keeps 3 harmonics
+		for (const RungInfo &r : ladderReport(preset("Harmonic Ladder")))
+			printf("P2-4 rung x%d: %d source harmonics, alias-free to %.0f Hz at 48 kHz, sub at %d:1 (%s)%s\n", r.multiple,
+				r.sourceHarmonics, r.highestNoteHz, r.subRatio, r.interval.c_str(), r.warning.empty() ? "" : " - warning");
+		// every layout generates with the right pitch multiples on its plateaus
+		for (int L = LL_LADDER; L <= LL_SERIES; L++) {
+			Profile q = preset("Harmonic Ladder");
+			q.ladder = ladderLayout((LadderLayout)L, 6);
+			q.y.assignments[0].steps = (int)q.ladder.size();
+			Landscape l;
+			CHECK(generate(q, seed, &l, nullptr));
+			int wrong = 0;
+			for (int y = 0; y < N; y++) {
+				int r = (int)floor((double)y / (N - 1) * q.ladder.size());
+				r = std::min(r, (int)q.ladder.size() - 1);
+				wrong += analyseWave(l.wave(12, y)).pitchMultiple % q.ladder[r] != 0 ? 1 : 0;
+			}
+			CHECK(wrong == 0);
+		}
+	}
+	// P2-6: smooth regions
+	{
+		Profile p = preset("Controlled Chaos");
+		Landscape l;
+		generate(p, seed, &l, nullptr);
+		static Analysis an;
+		analyse(l.samples, p.x, p.y, &an);
+		std::vector<int> labels;
+		std::vector<int> sizes = smoothRegions(an, 0.5, &labels);
+		int total = 0;
+		for (int s : sizes)
+			total += s;
+		CHECK(!sizes.empty() && total > 0);
+		printf("P2-6 Controlled Chaos: %zu smooth regions (median-distance edges), %d cells\n", sizes.size(), total);
+	}
+}
+
 int main(int argc, char **argv) {
 	std::string evidence = argc > 1 ? argv[1] : "";
 	std::string summary;
@@ -855,6 +1033,7 @@ int main(int argc, char **argv) {
 	}
 
 	responseNine(evidence);
+	milestones3to6(evidence);
 	if (!evidence.empty())
 		writeFile(evidence + "/presets.txt", summary);
 	printf("%d checks, %d failed\n", checks, failures);

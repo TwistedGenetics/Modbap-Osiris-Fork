@@ -79,6 +79,181 @@ const char *transitionCurveName(TransitionCurve c) {
 	static const char *n[TRANSITION_CURVE_COUNT] = {"Raised cosine", "Smoothstep", "Linear", "Gaussian"};
 	return c >= 0 && c < TRANSITION_CURVE_COUNT ? n[c] : "?";
 }
+const char *characterName(CharacterProfile c) {
+	static const char *n[CHAR_COUNT] = {"Custom", "Deep", "Dark Analogue", "Warm", "Balanced", "Bright", "Aggressive",
+		"Experimental"};
+	return c >= 0 && c < CHAR_COUNT ? n[c] : "?";
+}
+const char *targetName(TargetMode t) {
+	static const char *n[TM_COUNT] = {"General Purpose", "Unison", "Bend", "Fold", "Sync", "Noise", "FM",
+		"Fidelity (LoFi)", "Sub Friendly", "Experimental"};
+	return t >= 0 && t < TM_COUNT ? n[t] : "?";
+}
+const char *targetNote(TargetMode t) {
+	switch (t) {
+		case TM_UNISON: return "Hypothesis: detuned copies beat; a strong fundamental (share >= 30%) and moderate bandwidth (64) keep the stack clear.";
+		case TM_BEND: return "Hypothesis: the module's Bend compression is undocumented; bandwidth 32 leaves room for the harmonics it adds.";
+		case TM_FOLD: return "Hypothesis: folding generates harmonics from amplitude (published for analogue folders); simple sources (16 harmonics) leave room.";
+		case TM_SYNC: return "Hypothesis: sync repeats the cycle within a Hanning window; bandwidth 32 limits the content the window then spreads.";
+		case TM_NOISE: return "Hypothesis: phase noise is more audible on simple, smooth waves: 16 harmonics, smoothed levels.";
+		case TM_FM: return "Hypothesis: FM/PM sidebands grow with the modulator's content (Chowning 1973); near-sine sources (8 harmonics).";
+		case TM_FIDELITY: return "Fidelity (LoFi) is the module's resolution reduction, not a timbre mode; bandwidth 32 favours content that survives it (unmeasured).";
+		case TM_SUB: return "Ours: the sub is -1/-2 octave copies or a square/sine/triangle; a dominant fundamental (share >= 50%) keeps the low end together.";
+		case TM_EXPERIMENTAL: return "No constraints.";
+		default: return "Phase 1 defaults: no constraints.";
+	}
+}
+
+void applyCharacter(Profile *p, CharacterProfile c) {
+	// tilt dB/oct, roll-off corner (harmonic), slope, bandwidth, saturation gain, smoothing sigma (PROPOSAL.md 4.5)
+	struct Row { float tilt, corner, slope; int bw; float sat, sigma; };
+	static const Row rows[CHAR_COUNT] = {
+		{0, 0, 0, 0, 0, 0},              // custom: unchanged
+		{-6.f, 6.f, 2.0f, 32, 1.f, 2.f},
+		{-4.5f, 10.f, 1.5f, 48, 2.f, 1.5f},
+		{-3.f, 16.f, 1.2f, 64, 1.5f, 1.f},
+		{-1.5f, 24.f, 1.0f, 96, 1.f, 0.5f},
+		{0.f, 48.f, 0.5f, 127, 1.f, 0.f},
+		{1.f, 64.f, 0.3f, 127, 4.f, 0.f},
+		{0.f, 128.f, 0.f, 127, 1.f, 0.f},
+	};
+	p->characterProfile = c;
+	if (c == CHAR_CUSTOM)
+		return;
+	const Row &r = rows[c];
+	p->base[TILT] = r.tilt;
+	p->base[BRIGHTNESS] = (float)std::max(0.0, std::min(1.0, (log2((double)r.corner) - 1.0) / 6.0));
+	p->base[ROLLOFF] = r.slope;
+	p->bandwidth = r.bw;
+	p->base[NONLINEAR] = (float)std::max(0.0, std::min(1.0, (r.sat - 1.0) / 7.0 * 1.4)); // gain 1..4 -> drive 0..0.6
+	p->character.smoothing = r.sigma;
+	p->character.preservePeaks = true;
+	if (c == CHAR_EXPERIMENTAL) {
+		p->character = Character();
+		p->base[NONLINEAR] = 0.f;
+	}
+}
+
+void applyTarget(Profile *p, TargetMode t) {
+	p->target = t;
+	Character &c = p->character;
+	switch (t) {
+		case TM_UNISON: p->bandwidth = 64; c.fundamentalFloor = 0.3f; break;
+		case TM_BEND: p->bandwidth = 32; break;
+		case TM_FOLD: p->bandwidth = 16; p->base[FOLD] = 0.f; break;
+		case TM_SYNC: p->bandwidth = 32; break;
+		case TM_NOISE: p->bandwidth = 16; c.smoothing = std::max(c.smoothing, 1.f); break;
+		case TM_FM: p->bandwidth = 8; p->base[FM_INDEX] = 0.f; break;
+		case TM_FIDELITY: p->bandwidth = 32; break;
+		case TM_SUB: p->bandwidth = 64; c.fundamentalFloor = 0.5f; break;
+		default: break;
+	}
+}
+
+const char *ladderLayoutName(LadderLayout l) {
+	static const char *n[LADDER_LAYOUT_COUNT] = {"Ladder 1-8", "Octaves", "Octaves and fifths", "Harmonic series", "Custom"};
+	return l >= 0 && l < LADDER_LAYOUT_COUNT ? n[l] : "?";
+}
+
+std::vector<int> ladderLayout(LadderLayout l, int n) {
+	switch (l) {
+		case LL_LADDER: return {1, 2, 3, 4, 5, 6, 8};
+		case LL_OCTAVES: return {1, 2, 4, 8};
+		case LL_OCTAVES_FIFTHS: return {1, 2, 3, 4, 6, 8};
+		case LL_SERIES: {
+			std::vector<int> v;
+			for (int i = 1; i <= std::max(2, std::min(16, n)); i++)
+				v.push_back(i);
+			return v;
+		}
+		default: return std::vector<int>();
+	}
+}
+
+static std::string intervalName(int ratio) {
+	// ratio = 2^a * b, b odd: octaves plus an interval of the harmonic series
+	int oct = 0, r = ratio;
+	while (r % 2 == 0 && r > 1) {
+		r /= 2;
+		oct++;
+	}
+	int extraOct = 0;
+	while ((1 << (extraOct + 1)) <= r)
+		extraOct++;
+	oct += extraOct;
+	const char *name = "";
+	switch (r) {
+		case 1: name = ""; break;
+		case 3: name = " and a fifth"; break;
+		case 5: name = " and a major third"; break;
+		case 7: name = " and a (flat) minor seventh"; break;
+		case 9: name = " and a major second"; break;
+		case 11: name = " and an (sharp) fourth"; break;
+		case 13: name = " and a (flat) sixth"; break;
+		case 15: name = " and a major seventh"; break;
+		default: name = " and more"; break;
+	}
+	std::string o = oct == 1 ? "an octave" : oct == 2 ? "two octaves" : oct == 3 ? "three octaves" : oct == 4 ? "four octaves" :
+		std::to_string(oct) + " octaves";
+	return o + name;
+}
+
+std::vector<RungInfo> ladderReport(const Profile &p) {
+	std::vector<RungInfo> out;
+	double rate = p.character.registerRate;
+	for (int m : p.ladder) {
+		RungInfo r;
+		r.multiple = m;
+		r.sourceHarmonics = p.bandwidth / std::max(1, m);
+		int top = std::max(1, r.sourceHarmonics) * m;
+		r.highestNoteHz = rate * 0.5 / top;
+		r.subRatio = 2 * m;
+		r.interval = intervalName(2 * m);
+		if (r.sourceHarmonics < 4)
+			r.warning = "only " + std::to_string(r.sourceHarmonics) + " source harmonics fit: close to a sine, it can't carry the timbre";
+		out.push_back(r);
+	}
+	return out;
+}
+
+std::vector<int> smoothRegions(const Analysis &a, double percentile, std::vector<int> *labels) {
+	std::vector<double> ds;
+	for (const Edge &e : a.edges)
+		if ((e.dir == DIR_X || e.dir == DIR_Y) && !e.intentional && !e.wrap)
+			ds.push_back(e.distance);
+	std::sort(ds.begin(), ds.end());
+	double limit = ds.empty() ? 0.0 : ds[(size_t)std::min(ds.size() - 1.0, floor(percentile * (ds.size() - 1)))];
+	std::vector<int> parent(CELLS);
+	for (int c = 0; c < CELLS; c++)
+		parent[c] = c;
+	std::function<int(int)> root = [&](int c) { return parent[c] == c ? c : parent[c] = root(parent[c]); };
+	for (const Edge &e : a.edges) {
+		if ((e.dir != DIR_X && e.dir != DIR_Y) || e.intentional || e.wrap)
+			continue;
+		int c0 = e.x * N + e.y, c1 = e.dir == DIR_X ? (e.x + 1) * N + e.y : e.x * N + e.y + 1;
+		if (e.distance <= limit)
+			parent[root(c0)] = root(c1);
+	}
+	labels->assign(CELLS, -1);
+	std::map<int, int> ids, count;
+	std::vector<int> sizes;
+	for (int c = 0; c < CELLS; c++)
+		count[root(c)]++;
+	// regions: components joined by smooth edges, at least 4 cells
+	for (int c = 0; c < CELLS; c++) {
+		int r = root(c);
+		if (count[r] < 4)
+			continue;
+		if (!ids.count(r)) {
+			ids[r] = (int)sizes.size();
+			sizes.push_back(0);
+		}
+		(*labels)[c] = ids[r];
+		sizes[ids[r]]++;
+	}
+	return sizes;
+}
+
 const char *ladderBlendName(LadderBlend b) {
 	static const char *n[LADDER_BLEND_COUNT] = {"Linear", "Equal power", "Energy compensated"};
 	return b >= 0 && b < LADDER_BLEND_COUNT ? n[b] : "?";
@@ -421,6 +596,10 @@ std::string saveProfile(const Profile &p) {
 	o << "\n";
 	o << "ladder-blend " << p.ladderBlend << "\n";
 	o << "gain-slope " << fnum(p.gainSlopeDb) << "\n";
+	const Character &ch = p.character;
+	o << "character " << p.characterProfile << " " << p.target << " " << fnum(ch.oddEven) << " " << fnum(ch.smoothing) << " "
+	  << (ch.preservePeaks ? 1 : 0) << " " << fnum(ch.fundamentalFloor) << " " << fnum(ch.registerNote) << " "
+	  << fnum(ch.registerRate) << "\n";
 	for (const Anchor &a : p.anchors) {
 		o << "anchor " << a.x << " " << a.y << " " << a.snapshotId << " " << a.snapshotWave << " "
 		  << seeds::toHex(a.fingerprint) << " " << a.name << "\n";
@@ -585,6 +764,20 @@ bool loadProfile(const std::string &text, Profile *out, std::string *error) {
 				return fail("bad ladder blend");
 			p.ladderBlend = (LadderBlend)b;
 		}
+		else if (key == "character") {
+			int cp, tm, pp;
+			double oe, sm, ff, rn, rr;
+			if (!(ls >> cp >> tm >> oe >> sm >> pp >> ff >> rn >> rr) || cp < 0 || cp >= CHAR_COUNT || tm < 0 || tm >= TM_COUNT)
+				return fail("bad character");
+			p.characterProfile = (CharacterProfile)cp;
+			p.target = (TargetMode)tm;
+			p.character.oddEven = (float)oe;
+			p.character.smoothing = (float)sm;
+			p.character.preservePeaks = pp != 0;
+			p.character.fundamentalFloor = (float)ff;
+			p.character.registerNote = (float)rn;
+			p.character.registerRate = (float)rr;
+		}
 		else if (key == "gain-slope") {
 			double v;
 			if (!(ls >> v))
@@ -665,6 +858,11 @@ std::vector<std::string> validate(const Profile &p) {
 	if (!(p.transition.radiusX >= 0.f && p.transition.radiusX <= 32.f && p.transition.radiusY >= 0.f &&
 		p.transition.radiusY <= 32.f && p.transition.adaptiveMax >= 1.f && p.transition.adaptiveMax <= 32.f))
 		v.push_back("Transition widths must be 0 to 32 cells (adaptive maximum 1 to 32)");
+	if (!(p.character.oddEven >= -1.f && p.character.oddEven <= 1.f && p.character.smoothing >= 0.f &&
+		p.character.smoothing <= 4.f && p.character.fundamentalFloor >= 0.f && p.character.fundamentalFloor <= 0.9f &&
+		p.character.registerNote >= 0.f && p.character.registerNote <= 127.f && p.character.registerRate >= 8000.f &&
+		p.character.registerRate <= 384000.f))
+		v.push_back("Spectral character settings out of range");
 	if (!(p.gainSlopeDb >= 0.f && p.gainSlopeDb <= 12.f))
 		v.push_back("Gain slope must be 0 to 12 dB per cell");
 	{
@@ -1091,9 +1289,62 @@ static void cellSpectrum(const Context &ctx, const Spectrum *anchorBase, const f
 	*alias = 0.0;
 	if (v[PHASE_DIST] > 0.f || v[FM_INDEX] > 0.f || v[FOLD] > 0.f || v[NONLINEAR] > 0.f)
 		*alias = nonlinear(C, v[PHASE_DIST], v[FM_INDEX], v[FM_RATIO], v[FOLD], v[NONLINEAR]);
+	// P2-3: spectral character (only when set, so existing profiles are unchanged)
+	int bandwidth = p.bandwidth;
+	if (p.character.active()) {
+		const Character &ch = p.character;
+		if (ch.oddEven != 0.f)
+			for (int k = 2; k <= K; k++)
+				(*C)[k] *= sqrt(std::max(0.0, (k & 1) ? 1.0 + ch.oddEven : 1.0 - ch.oddEven));
+		if (ch.smoothing > 0.f) {
+			double mx = 0.0;
+			for (int k = 1; k <= K; k++)
+				mx = std::max(mx, std::abs((*C)[k]));
+			if (mx > 0.0) {
+				double L[K + 1], S[K + 1];
+				for (int k = 1; k <= K; k++)
+					L[k] = 20.0 * log10(std::max(std::abs((*C)[k]) / mx, 1e-6));
+				double sg = ch.smoothing;
+				int reach = (int)ceil(3.0 * sg);
+				for (int k = 1; k <= K; k++) {
+					double a = 0.0, w = 0.0;
+					for (int j = std::max(1, k - reach); j <= std::min(K, k + reach); j++) {
+						double g = exp(-0.5 * (j - k) * (j - k) / (sg * sg));
+						a += g * L[j];
+						w += g;
+					}
+					S[k] = a / w;
+				}
+				for (int k = 1; k <= K; k++) {
+					if (std::abs((*C)[k]) <= 0.0)
+						continue;
+					bool peak = ch.preservePeaks && L[k] > S[k] + 6.0 && (k == 1 || L[k] >= L[k - 1]) &&
+						(k == K || L[k] >= L[k + 1]);
+					if (!peak)
+						(*C)[k] *= pow(10.0, (S[k] - L[k]) / 20.0);
+				}
+			}
+		}
+		bool rung = ctx.ladder && v[HARMONIC_PITCH] > 0.f; // intentional higher-harmonic pitch: no fundamental floor
+		if (ch.fundamentalFloor > 0.f && !rung) {
+			double rest = 0.0;
+			for (int k = 2; k <= K; k++)
+				rest += std::norm((*C)[k]);
+			double f = std::min(0.9, (double)ch.fundamentalFloor), e1 = std::norm((*C)[1]);
+			if (rest > 0.0 && e1 / (e1 + rest) < f) {
+				double a = sqrt(f * rest / (1.0 - f));
+				(*C)[1] = std::abs((*C)[1]) > 0.0 ? (*C)[1] * (a / std::abs((*C)[1])) : cplx(a, 0.0);
+			}
+		}
+		if (ch.registerNote > 0.f) {
+			double f0 = 440.0 * pow(2.0, (ch.registerNote - 69.0) / 12.0);
+			int kmax = (int)floor((ch.registerRate * 0.5 - 1e-9) / f0);
+			bandwidth = std::max(1, std::min(bandwidth, kmax));
+		}
+	}
 	// Bandwidth (Phase 1's raised-cosine taper), applied last, so nothing above it is ever stored
 	for (int k = 1; k <= K; k++)
-		(*C)[k] *= gen::bandwidthGain(k, p.bandwidth);
+		(*C)[k] *= gen::bandwidthGain(k, bandwidth);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1785,6 +2036,12 @@ CellFeatures analyseWave(const float *wave) {
 			H -= q * log(q);
 	}
 	f.entropy = H / log((double)K);
+	f.crestDb = ss > 0.0 ? 20.0 * log10(pk / sqrt(ss / WAVE)) : 0.0;
+	double odd = 0.0, even = 0.0;
+	for (int k = 2; k <= K; k++)
+		((k & 1) ? odd : even) += f.amp[k] * f.amp[k];
+	f.oddEvenDb = 10.0 * log10(std::max(odd, 1e-20) / std::max(even, 1e-20));
+	f.oddEvenDb = std::max(-60.0, std::min(60.0, f.oddEvenDb));
 	f.pitchMultiple = 1;
 	for (int m = 16; m >= 2; m--) {
 		double e = 0.0;
@@ -1939,7 +2196,8 @@ double waveDistance(const float *a, const float *b, const CellFeatures &fa, cons
 
 const char *Analysis::mapName(int m) {
 	static const char *n[MAP_COUNT] = {"Fundamental strength", "Brightness", "Spectral complexity", "RMS",
-		"Morph continuity", "High-frequency energy", "Waveform similarity", "Harmonic pitch"};
+		"Morph continuity", "High-frequency energy", "Waveform similarity", "Harmonic pitch", "Crest factor",
+		"Odd/even balance"};
 	return m >= 0 && m < MAP_COUNT ? n[m] : "?";
 }
 
@@ -2117,6 +2375,8 @@ void analyse(const std::vector<float> &samples, const AxisConfig &xa, const Axis
 			A.map[Analysis::MAP_HF][x][y] = f.hfShare;
 			A.map[Analysis::MAP_SIMILARITY][x][y] = 0.0;
 			A.map[Analysis::MAP_PITCH][x][y] = f.pitchMultiple;
+			A.map[Analysis::MAP_CREST][x][y] = f.crestDb;
+			A.map[Analysis::MAP_ODD_EVEN][x][y] = f.oddEvenDb;
 		}
 	int simCount[N][N] = {};
 	for (const Edge &e : A.edges) {

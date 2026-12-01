@@ -180,6 +180,30 @@ struct Genetic {
 enum LadderBlend { LADDER_LINEAR, LADDER_EQUAL_POWER, LADDER_ENERGY, LADDER_BLEND_COUNT };
 const char *ladderBlendName(LadderBlend b);
 
+/** P2-3: spectral character and anti-harshness. Independent controls with closed forms (ALGORITHMS.md section 16);
+the profiles below only set them (and some base values) to starting points. None is a validated "harshness" measure. */
+enum CharacterProfile { CHAR_CUSTOM, CHAR_DEEP, CHAR_DARK_ANALOGUE, CHAR_WARM, CHAR_BALANCED, CHAR_BRIGHT, CHAR_AGGRESSIVE,
+	CHAR_EXPERIMENTAL, CHAR_COUNT };
+const char *characterName(CharacterProfile c);
+/** P2-3: Target Timbre Mode source profiles (PROPOSAL.md section 4.6). Hypotheses: untested on the module. Fidelity
+(LoFi) is the module's Fidelity processing, not a timbre mode; Sub Friendly is ours. */
+enum TargetMode { TM_GENERAL, TM_UNISON, TM_BEND, TM_FOLD, TM_SYNC, TM_NOISE, TM_FM, TM_FIDELITY, TM_SUB, TM_EXPERIMENTAL,
+	TM_COUNT };
+const char *targetName(TargetMode t);
+const char *targetNote(TargetMode t); // what it does and why (labelled hypothesis)
+
+struct Character {
+	float oddEven = 0.f;          // -1..1: power gain (1 + b) on odd harmonics k >= 3, (1 - b) on even ones
+	float smoothing = 0.f;        // 0..4: Gaussian smoothing of the harmonic levels (dB) across k, sigma in harmonics
+	bool preservePeaks = true;    // smoothing keeps local peaks more than 6 dB above the smoothed envelope
+	float fundamentalFloor = 0.f; // 0..0.9: the fundamental's least share of each wave's energy (not on ladder rungs > 1)
+	float registerNote = 0.f;     // MIDI note of the highest note to be played (0: off): harmonics at or above half the
+	                              // rate there are removed (register-aware bandwidth)
+	float registerRate = 48000.f; // the rate assumed for that: 48 kHz (Phase 1's conservative choice) or 96 kHz (the
+	                              // module's claimed engine rate, unmeasured: M4)
+	bool active() const { return oddEven != 0.f || smoothing > 0.f || fundamentalFloor > 0.f || registerNote > 0.f; }
+};
+
 struct Profile {
 	std::string name = "User Defined";
 	float base[PARAM_COUNT];
@@ -201,8 +225,32 @@ struct Profile {
 	/** P2-1b: with anchors, each generated wave above PEAK is brought down; the gain (dB) is then smoothed so it changes
 	by at most this much per cell (a lower envelope: never louder, so never clipping). 0: per wave, as P2-1. */
 	float gainSlopeDb = 0.5f;
+	Character character;        // P2-3
+	CharacterProfile characterProfile = CHAR_CUSTOM;
+	TargetMode target = TM_GENERAL;
 	Profile();
 };
+
+/** P2-3: set the character controls (and tilt, brightness, roll-off, bandwidth, saturation) to a profile's starting
+point; set a target mode's source constraints. Both are plain settings afterwards: every control stays editable. */
+void applyCharacter(Profile *p, CharacterProfile c);
+
+/** P2-4: harmonic ladder layouts */
+enum LadderLayout { LL_LADDER, LL_OCTAVES, LL_OCTAVES_FIFTHS, LL_SERIES, LL_CUSTOM, LADDER_LAYOUT_COUNT };
+const char *ladderLayoutName(LadderLayout l);
+/** The multipliers of a layout (LL_SERIES: 1..n; LL_CUSTOM: empty, the user's list stays) */
+std::vector<int> ladderLayout(LadderLayout l, int n);
+/** What each rung can hold and where it sits. Pitch and sub relations are derived, not measured (M6). */
+struct RungInfo {
+	int multiple = 1;
+	int sourceHarmonics = 0;   // source harmonics that fit below the bandwidth after multiplication
+	double highestNoteHz = 0;  // the highest oscillator f0 at which the rung's top harmonic stays below rate / 2
+	int subRatio = 2;          // perceived pitch : the sub's square/sine/triangle (one octave below the oscillator)
+	std::string interval;      // that ratio as an interval ("two octaves and a fifth")
+	std::string warning;       // too few harmonics to carry the timbre, etc.
+};
+std::vector<RungInfo> ladderReport(const Profile &p);
+void applyTarget(Profile *p, TargetMode t);
 
 /** The provisional presets of the spec's section 4 (every value is a starting point, PROPOSAL.md section 4.1) */
 std::vector<std::string> presetNames();
@@ -283,6 +331,8 @@ struct CellFeatures {
 	double entropy = 0.0;          // normalised spectral entropy, 0..1
 	double hfShare = 0.0;          // energy share of harmonics 32 and above
 	int pitchMultiple = 1;         // largest m <= 16 with >= 99% of the energy at multiples of m (0: silent)
+	double crestDb = 0.0;          // peak / RMS, dB (P2-3)
+	double oddEvenDb = 0.0;        // odd (k >= 3) against even (k >= 2) harmonic energy, dB (P2-3)
 	double amp[K + 1], ph[K + 1];  // harmonic amplitudes and phases (sine phase)
 	double energy = 0.0;
 };
@@ -322,7 +372,7 @@ struct Analysis {
 	std::vector<std::string> summary; // human-readable lines
 	/** Per-cell map values for the heatmaps */
 	enum Map { MAP_FUNDAMENTAL, MAP_BRIGHTNESS, MAP_COMPLEXITY, MAP_RMS, MAP_CONTINUITY, MAP_HF, MAP_SIMILARITY,
-		MAP_PITCH, MAP_COUNT };
+		MAP_PITCH, MAP_CREST, MAP_ODD_EVEN, MAP_COUNT };
 	double map[MAP_COUNT][N][N];
 	static const char *mapName(int m);
 };
@@ -333,6 +383,10 @@ void analyse(const std::vector<float> &samples, const AxisConfig &x, const AxisC
 	const std::vector<bool> *anchors = nullptr);
 /** Which cells of a landscape are anchors (for analyse()) */
 std::vector<bool> anchorMask(const Landscape &l);
+
+/** P2-6: smooth regions: 4-connected cells whose X and Y edges (non-intentional) are all below the given percentile of
+the landscape's neighbour distances. labels[cell] = region number (-1: none); returns the region sizes. */
+std::vector<int> smoothRegions(const Analysis &a, double percentile, std::vector<int> *labels);
 
 /** The edge distance between two waves (level difference + |RMS difference| + 10 (1 - aligned correlation)), with
 their features (analyseWave) */
