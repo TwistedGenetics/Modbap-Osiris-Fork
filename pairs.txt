@@ -1,0 +1,14 @@
+Difference between paired renders (RMS of the sample difference, dB relative to the file's RMS)
+  m1_Neuro_v1_static.wav         vs v2:     0.7 dB
+  m1_Neuro_v1_slow.wav           vs v2:    -5.3 dB
+  m1_Neuro_v1_fast.wav           vs v2:    -5.3 dB
+  m1_Talking_v1_static.wav       vs v2:   -45.3 dB
+  m1_Talking_v1_slow.wav         vs v2:   -12.5 dB
+  m1_Talking_v1_fast.wav         vs v2:   -12.9 dB
+  m1_Reese_v1_static.wav         vs v2:   -80.1 dB
+  m1_Reese_v1_slow.wav           vs v2:   -65.7 dB
+  m1_Reese_v1_fast.wav           vs v2:   -66.7 dB
+  m1_Sub_v1_static.wav           vs v2:    -inf dB
+  m1_Sub_v1_slow.wav             vs v2:  -108.0 dB
+  m1_Sub_v1_fast.wav             vs v2:  -108.7 dB
+  item6_Sync_v1_grit0.wav        vs v2:   -37.4 dB
