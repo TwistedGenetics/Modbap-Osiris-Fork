@@ -353,7 +353,7 @@ static void testDuplicatesAndRetries() {
 		x = qa::toPcm(x) / 32768.f;
 	u = t;
 	for (float &x : u)
-		x += 0.1f / 32768.f;
+		x += 0.1f / 32768.f; // still inside the same 16-bit step (a floor)
 	CHECK(qa::compare(qa::analyse(t), qa::analyse(u)).exact);
 	u[100] += 3.0f / 32768.f;
 	CHECK(!qa::compare(qa::analyse(t), qa::analyse(u)).exact);
@@ -493,9 +493,10 @@ static void testQualityChecks() {
 	narrow.vintage = true;
 	CHECK(!fails(good, narrow, "bandwidth")); // vintage: reported as a warning instead
 	// PCM: full scale both ways, and the hash follows the samples
-	CHECK(qa::toPcm(1.f) == 32767 && qa::toPcm(-1.f) == -32768 && qa::toPcm(2.f) == 32767 && qa::toPcm(-2.f) == -32768 &&
-		qa::toPcm(0.6f / 32768.f) == 1 && qa::toPcm(0.4f / 32768.f) == 0 && qa::toPcm(1.5f / 32768.f) == 2 &&
-		qa::toPcm(2.5f / 32768.f) == 2);
+	// PCM as libsndfile writes it: a floor at 16 bits after scaling by 32768
+	CHECK(qa::toPcm(1.f) == 32767 && qa::toPcm(-1.f) == -32768 && qa::toPcm(2.f) == 32767 && qa::toPcm(-2.f) == -32768);
+	CHECK(qa::toPcm(0.9f / 32768.f) == 0 && qa::toPcm(1.f / 32768.f) == 1 && qa::toPcm(-1e-9f) == -1 &&
+		qa::toPcm(-1.f / 32768.f) == -1 && qa::toPcm(0.f) == 0);
 	CHECK(qa::pcmHash(qa::canonicalPcm(good)) == qa::analyse(good).hash);
 	// Similarity: a table against itself is 0, against a different recipe clearly not
 	qa::Features a = qa::analyse(good), b = qa::analyse(gen::generate(gen::defaults(gen::CHOIR)));

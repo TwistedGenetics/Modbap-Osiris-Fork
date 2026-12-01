@@ -10,17 +10,18 @@
 namespace qa {
 
 int16_t toPcm(float x) {
-	// As libsndfile (1.2.2, measured by tests/pcm_test.cpp) writes 16-bit PCM from floats with clipping on
-	// (writeWavetable): scaled by 0x8000 in float, values past the 16-bit range clipped, the rest rounded by lrintf (to
-	// nearest, ties to even). So +1 clips to 32767 and -1 is -32768.
+	// libsndfile 1.2.2, src/pcm.c, f2les_clip_array (16-bit WAV from floats, clipping on, as writeWavetable writes):
+	// scaled by 2^31 in float, clipped, rounded to a 32-bit integer by lrintf, then the top 16 bits kept (an arithmetic
+	// shift: a floor at 16 bits). Measured against the real exporter by tests/pcm_test.cpp.
 	if (!(x == x))
 		return 0;
-	float t = x * 32768.0f;
-	if (t > 32767.0f)
+	float scaled = x * (8.0f * 0x10000000);
+	if (scaled >= (1.0 * 0x7FFFFFFF))
 		return 32767;
-	if (t < -32768.0f)
+	if (scaled <= (-8.0 * 0x10000000))
 		return -32768;
-	return (int16_t)lrintf(t);
+	int value = (int)lrintf(scaled);
+	return (int16_t)(value >> 16);
 }
 
 std::vector<int16_t> canonicalPcm(const std::vector<float> &table) {

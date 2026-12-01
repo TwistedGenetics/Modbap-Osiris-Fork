@@ -19,10 +19,10 @@ namespace qa {
 static const int WAVE = 256;
 static const int H = 127;
 
-/** The 16-bit sample a float becomes on export, as the card exporter's libsndfile (1.2.2) does it with clipping on:
-times 32768 (in float), clipped to -32768..32767, otherwise rounded to nearest with ties to even (lrintf). So +1
-becomes 32767 (clipped) and -1 becomes -32768. tests/pcm_test.cpp checks every sample of a sweep against the real
-exporter on the Mac (a libsndfile that scaled differently would fail it). */
+/** The 16-bit sample a float becomes on export, exactly as the card exporter's libsndfile (1.2.2, src/pcm.c,
+f2les_clip_array) makes it: x * 2^31 in float, clipped, rounded to a 32-bit integer (lrintf), top 16 bits kept. That is
+a floor at 16 bits: +1 clips to 32767, -1 is -32768, and a tiny negative value becomes -1. tests/pcm_test.cpp checks
+every sample of a sweep against the real exporter on the Mac. */
 int16_t toPcm(float x);
 std::vector<int16_t> canonicalPcm(const std::vector<float> &table);
 /** 64-bit hash of exported PCM (SplitMix64 chain, as seeds.hpp); equal tables give equal hashes on every platform */
