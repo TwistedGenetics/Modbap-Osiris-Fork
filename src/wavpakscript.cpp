@@ -410,8 +410,23 @@ void expectSlot(const AudioMeasure &m, int b, int s, const std::string &what, fl
 	snprintf(t, sizeof(t), "%s (%c%d %s): audible, %.2f Hz (want %.2f; %.4f of the energy on its harmonics), wave match "
 		"%.4f, no clipping, no invalid samples, no dropouts", what.c_str(), 'A' + b, s + 1, slot.name.c_str(), m.f0, f0,
 		m.comb, match);
-	check(!m.silent() && fabs(m.f0 / f0 - 1.0) < 0.005 && m.comb > 0.98 && match > 0.99 && m.clipped == 0 && m.nonFinite == 0 &&
-		m.zeroRun < 64 && m.periodicity > 0.95 && fabs(m.dc) < 0.01, t);
+	bool ok = !m.silent() && fabs(m.f0 / f0 - 1.0) < 0.005 && m.comb > 0.98 && match > 0.99 && m.clipped == 0 &&
+		m.nonFinite == 0 && m.zeroRun < 64 && m.periodicity > 0.95 && fabs(m.dc) < 0.01;
+	check(ok, t);
+	if (!ok) {
+		// What the audition thought it was doing
+		int bad = 0;
+		double peak = 0;
+		for (float v : slot.samples) {
+			bad += !(v == v) || v > 1e30f || v < -1e30f;
+			peak = std::max(peak, (double)fabsf(v));
+		}
+		report << "        diagnostics: playEnabled " << playEnabled << ", audition problem \"" << cardAuditionProblem()
+		       << "\", slot filled " << slot.filled << ", waves " << slot.waveCount << ", samples " << slot.samples.size()
+		       << ", non-finite " << bad << ", table peak " << peak << ", output " << audioStatus() << ", volume "
+		       << playVolume << ", morphZ " << morphZ << "\n";
+		saveCapture(std::string("failed-slot-") + (char)('A' + b) + std::to_string(s + 1) + "-table", slot.samples, 44100);
+	}
 }
 
 Bank savedEditor;

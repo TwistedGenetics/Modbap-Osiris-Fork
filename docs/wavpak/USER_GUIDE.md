@@ -92,6 +92,28 @@ Select a slot in the grid. The audition panel plays it through the app's normal 
 - **Discard** throws the staged pack away.
 - **Save Project...** on the SD Card page now also saves the WavPak session: sources (bit for bit), bank settings, seed, locks and custom profiles. **Open Project...** restores it, so you can regenerate later.
 
+## Audition on the SD Card page (OS-022)
+
+You can listen to any table on the card without opening it in the editor. Select a slot; the **Audition** panel under the slot's picture plays it.
+
+- **Play / Stop**, **< Prev / Next >**: step through the filled slots of all four banks while it plays.
+- **Pitch** and **Fine** (cents), **Position** (which wave), **Volume**.
+- **Scan** with **Speed** and **Forward / Backward / Ping-pong**: sweeps through the table.
+- **Play when a slot is selected**: start playing as soon as you click a slot.
+- The **level meter** shows what is actually being sent to the output.
+- The **status line** says what is playing, or why nothing is:
+  - "Empty slot";
+  - "Invalid waveform data";
+  - a device problem.
+
+While the SD Card page is shown, the Play button at the top of the window also plays the selected slot. On other pages it plays the editor's table, as before. **Audio Output** in the menu bar shows the current output and its status, and lets you pick a device or go back to the system default. If you unplug the device in use, the app moves to the default device.
+
+The audition is a software preview of the table. It is not an emulation of the Osiris module's own oscillator: what you hear on the module can differ in interpolation and aliasing.
+
+**Please check this by ear:**
+1. Select a few slots in each bank and press Play, using built-in speakers, headphones and, if you have one, a USB interface.
+2. Report anything silent, glitchy or wrong, with the slot and the Audio Output menu's status line.
+
 ## Export to the SD card
 
 Exporting is unchanged and stays on the SD Card page: **Export to SD Card...**, choose the card or a folder, and choose what to do with an existing Osiris folder (back it up, or merge). Nothing is ever written to a card automatically. A complete WavPak is 128 files: `Osiris/A` to `Osiris/D`, 32 files each, named `Osiris_<bank>_<pack>_<n>.wav`, 16-bit PCM mono 44.1 kHz, 8,192 samples (32 waves × 256).
