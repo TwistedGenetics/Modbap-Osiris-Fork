@@ -387,9 +387,27 @@ void addCapture(const std::string &name, std::function<void()> setup, std::funct
 }
 
 /** Plays card slot (b, s) through the SD Card page's own Play button, at wave z, 220 Hz, -12 dB, no scan */
+float chosenZ = 0.f;
+
 void auditionSlot(int b, int s, float z = 0.f) {
 	uiSetPage(5);
 	cardSelect(b, s);
+	// z < 0: the table's loudest wave (a table made from a source can carry the source's silent waves: here the
+	// editor's, which the legacy screenshot pages blank in the full run)
+	if (z < 0.f) {
+		const osiris::Slot &slot = cardGet()->slots[b][s];
+		int best = 0;
+		double bestE = -1;
+		for (int w = 0; w < slot.waveCount; w++) {
+			double e = 0;
+			for (int i = 0; i < WAVE_LEN; i++)
+				e += slot.samples[(size_t)w * WAVE_LEN + i] * slot.samples[(size_t)w * WAVE_LEN + i];
+			if (e > bestE)
+				bestE = e, best = w;
+		}
+		z = slot.waveCount > 1 ? (float)best * (BANK_LEN - 1) / (slot.waveCount - 1) : 0.f;
+	}
+	chosenZ = z;
 	playFrequency = 220.f;
 	playFineCents = 0.f;
 	playVolume = -12.f;
@@ -403,6 +421,8 @@ void auditionSlot(int b, int s, float z = 0.f) {
 
 /** The audition plays (b, s): not silent, at the pitch, continuous, and the slot's own wave */
 void expectSlot(const AudioMeasure &m, int b, int s, const std::string &what, float z = 0.f, double f0 = 220.0) {
+	if (z < 0.f)
+		z = chosenZ;
 	const osiris::Slot &slot = cardGet()->slots[b][s];
 	std::vector<double> want = tableHarmonics(slot.samples, slot.waveCount, z);
 	double match = m.harm.empty() ? 0 : cosine(m.harm, want);
@@ -543,11 +563,11 @@ void addAudioSteps(const std::string &phase) {
 		addCapture("generated-synthesis-bank-b", [] { auditionSlot(1, 6); }, [](const AudioMeasure &m) {
 			expectSlot(m, 1, 6, "generated table (random synthesis)");
 		}, 0.45, "audio-02-sdcard-generated");
-		addCapture("generated-mutation-bank-c", [] { auditionSlot(2, 6, 12.f); }, [](const AudioMeasure &m) {
-			expectSlot(m, 2, 6, "genetically mutated table (source mutation)", 12.f);
+		addCapture("generated-mutation-bank-c", [] { auditionSlot(2, 6, -1.f); }, [](const AudioMeasure &m) {
+			expectSlot(m, 2, 6, "genetically mutated table (source mutation), its loudest wave", -1.f);
 		});
-		addCapture("generated-hybrid-bank-d", [] { auditionSlot(3, 6, 20.f); }, [](const AudioMeasure &m) {
-			expectSlot(m, 3, 6, "hybrid table", 20.f);
+		addCapture("generated-hybrid-bank-d", [] { auditionSlot(3, 6, -1.f); }, [](const AudioMeasure &m) {
+			expectSlot(m, 3, 6, "hybrid table, its loudest wave", -1.f);
 		});
 		addCapture("generated-bank-a", [] { auditionSlot(0, 6); }, [](const AudioMeasure &m) {
 			expectSlot(m, 0, 6, "generated table, bank A");

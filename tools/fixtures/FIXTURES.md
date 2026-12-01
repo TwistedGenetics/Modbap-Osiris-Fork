@@ -124,7 +124,7 @@ The thresholds are this package's, chosen to separate the controls clearly; they
 
 ## Cross-platform tolerances
 
-Version 2 is reproducible across platforms within ±1 sixteen-bit step on clean tables (ALGORITHMS.md §15). Version 1 uses float maths with the platform's library and is reproducible on the same platform only: its fixtures carry `platform_stable: false`. Hashes are exact on one platform. Between platforms the comparison is by sample difference (at most 1 step) and by the `cross_platform_tolerances` in the manifest.
+Version 2 is reproducible across platforms within ±1 sixteen-bit step on clean tables (ALGORITHMS.md §15). Version 1 uses float maths with the platform's library and is reproducible on the same platform only. Vintage tables can land on the neighbouring quantisation level on another platform (whole levels; see ALGORITHMS.md §15). Both carry `platform_stable: false` and are compared on the same platform only. Hashes are exact on one platform. Between platforms the comparison is by sample difference (at most 1 step) and by the `cross_platform_tolerances` in the manifest.
 
 ## What this package doesn't do
 

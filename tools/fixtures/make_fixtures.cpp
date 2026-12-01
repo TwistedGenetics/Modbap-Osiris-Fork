@@ -482,7 +482,9 @@ static Fixture &synth(const std::string &category, const std::string &name, cons
 	f.generator = p.version == 1 ? "v1" : "v2";
 	f.bandwidth = p.version >= 2 ? p.bandwidth : 127;
 	f.bandLimited = p.vintage == gen::VINTAGE_OFF;
-	f.platformStable = p.version >= 2;
+	// Version 1 uses the platform's float maths; vintage quantisation can land on the neighbouring level on another
+	// platform (whole levels, ALGORITHMS.md section 15): both are compared on the same platform only
+	f.platformStable = p.version >= 2 && p.vintage == gen::VINTAGE_OFF;
 	return f;
 }
 
@@ -1005,6 +1007,7 @@ int main(int argc, char **argv) {
 				f.bandwidth = p.banks[b].bandwidth;
 				f.bandLimited = slot.provenance.find("vintage=Off") != std::string::npos ||
 					slot.provenance.find("kind=synth") == std::string::npos;
+				f.platformStable = f.bandLimited;
 				f.levelChecked = false; // the engine's quality check is the one that applies (and is recorded)
 				finish(f);
 				files.push_back(jstr(f.wavPath));
