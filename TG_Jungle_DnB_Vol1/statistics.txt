@@ -1,0 +1,140 @@
+Pack: TWISTED GENETICS — JUNGLE & DNB VOL. 1
+Master seed: 54474A4E47444E42
+Generator version: 2
+Requested 128, accepted 126, failed 2
+Candidates 155, rejected 29 (exact duplicates 0, near-duplicates 29, invalid 0), retries 27
+Generation time 291 ms (this machine, one thread)
+
+Bank A (Dark Bass): requested 32, accepted 30, failed 2, candidates 57, source tables 0
+  recipes: Sub 3 Reese 9 Neuro 8 Wobble 4 Talking 6
+  mean distance to the nearest other table in the bank (diagnostic): 0.356
+Bank B (Old School & Analogue): requested 32, accepted 32, failed 0, candidates 32, source tables 0
+  recipes: Hoover 8 Stab 6 Acid 8 Warm 2 Sync 4 Fold 4
+  mean distance to the nearest other table in the bank (diagnostic): 0.280
+Bank C (Digital & Metallic): requested 32, accepted 32, failed 0, candidates 32, source tables 0
+  recipes: Neuro 4 Glassy 6 Bell 8 Pluck 4 Sync 4 Fold 6
+  mean distance to the nearest other table in the bank (diagnostic): 0.595
+Bank D (Atmospheric & Organic): requested 32, accepted 32, failed 0, candidates 34, source tables 0
+  recipes: Warm 6 Glassy 4 Evolving 10 Choir 6 Strings 6
+  mean distance to the nearest other table in the bank (diagnostic): 0.365
+
+Warnings:
+  Bank A slot 18: no candidate passed in 8 attempts (last: attempt 8: near-duplicate (distance 0.023)). The slot is unchanged; its best candidate can be accepted explicitly.
+  Bank A slot 32: no candidate passed in 8 attempts (last: attempt 8: near-duplicate (distance 0.010)). The slot is unchanged; its best candidate can be accepted explicitly.
+
+Profile:
+osiris-wavpak-profile 1
+pack TWISTED GENETICS — JUNGLE & DNB VOL. 1
+seed 54474A4E47444E42
+crossbank 0
+bank A Dark Bass
+enabled 1
+tables 32
+exactCounts 1
+shuffle 1
+recipe Reese 10 10 0.15 0.65 0.3 0.9 0.05 0.45 3 7
+recipe Neuro 8 8 0.25 0.85 0.45 0.95 0.25 0.85 4 8
+recipe Talking 6 6 0.2 0.7 0.4 0.95 0.05 0.5 4 8
+recipe Wobble 4 4 0.15 0.6 0.4 0.95 0.1 0.6 3 7
+recipe Sub 4 4 0.05 0.35 0.1 0.4 0 0.15 2 4
+source 0
+sourceCount 0
+exactSource 0
+mutation 1
+strength 0.6 1.4
+preservation 0.2 0.6
+hybrid 0.3 0.8
+mutationMovement -1
+bandwidth 127
+normalise 0
+floor 0
+protectFundamental 1
+vintage 0 0
+motions
+attempts 8
+diversity 1 1 0.05 0.98
+quality 1 0.5 12 3 -80
+bank B Old School & Analogue
+enabled 1
+tables 32
+exactCounts 1
+shuffle 1
+recipe Hoover 8 8 0.3 0.8 0.2 0.85 0.05 0.35 3 6
+recipe Acid 8 8 0.2 0.8 0.3 0.95 0.2 0.75 3 7
+recipe Stab 6 6 0.3 0.85 0.2 0.7 0.1 0.6 2 5
+recipe Sync 4 4 0.3 0.85 0.3 0.95 0 0.5 3 7
+recipe Fold 4 4 0.2 0.8 0.3 0.9 0.1 0.7 3 7
+recipe Warm 2 2 0.05 0.4 0.1 0.6 0 0.15 2 5
+source 0
+sourceCount 0
+exactSource 0
+mutation 1
+strength 0.6 1.4
+preservation 0.2 0.6
+hybrid 0.3 0.8
+mutationMovement -1
+bandwidth 127
+normalise 0
+floor 0
+protectFundamental 1
+vintage 0 0
+motions
+attempts 8
+diversity 1 1 0.05 0.98
+quality 0 0.5 12 3 -80
+bank C Digital & Metallic
+enabled 1
+tables 32
+exactCounts 1
+shuffle 1
+recipe Bell 8 8 0.2 0.8 0.2 0.8 0 0.5 3 6
+recipe Glassy 6 6 0.3 0.9 0.2 0.8 0 0.4 3 6
+recipe Fold 6 6 0.2 0.8 0.3 0.9 0.1 0.7 3 7
+recipe Neuro 4 4 0.25 0.85 0.45 0.95 0.25 0.85 4 8
+recipe Sync 4 4 0.3 0.85 0.3 0.95 0 0.5 3 7
+recipe Pluck 4 4 0.3 0.9 0.3 0.9 0 0.4 2 5
+source 0
+sourceCount 0
+exactSource 0
+mutation 1
+strength 0.6 1.4
+preservation 0.2 0.6
+hybrid 0.3 0.8
+mutationMovement -1
+bandwidth 127
+normalise 0
+floor 0
+protectFundamental 1
+vintage 0 0
+motions
+attempts 8
+diversity 1 1 0.05 0.98
+quality 0 0.5 12 3 -80
+bank D Atmospheric & Organic
+enabled 1
+tables 32
+exactCounts 1
+shuffle 1
+recipe Evolving 10 10 0.1 0.7 0.3 0.9 0 0.35 3 8
+recipe Strings 6 6 0.2 0.7 0.2 0.8 0 0.3 3 7
+recipe Choir 6 6 0.15 0.6 0.2 0.8 0 0.25 3 7
+recipe Warm 6 6 0.05 0.4 0.1 0.6 0 0.15 2 5
+recipe Glassy 4 4 0.3 0.9 0.2 0.8 0 0.4 3 6
+source 0
+sourceCount 0
+exactSource 0
+mutation 1
+strength 0.6 1.4
+preservation 0.2 0.6
+hybrid 0.3 0.8
+mutationMovement -1
+bandwidth 127
+normalise 0
+floor 0
+protectFundamental 1
+vintage 0 0
+motions
+attempts 8
+diversity 1 1 0.05 0.98
+quality 0 0.5 12 3 -80
+end
