@@ -25,7 +25,7 @@ int main(){
  printf("128 tables: %d of %d starting seeds hit a repeated seed (%.0f%%)\n",withDup,trials,100.f*withDup/trials);
  withDup=0;for(unsigned start=0;start<2000;start++){std::set<unsigned> s;unsigned seed=start;bool dup=false;for(int i=0;i<32;i++){seed=gen::nextSeed(seed);if(!s.insert(seed).second)dup=true;}withDup+=dup;}
  printf("32 tables: %d of 2000 (%.0f%%)\n",withDup,100.f*withDup/2000);
- printf("\n== Timing (this Linux container, -O2, single thread) ==\n");
+ printf("\n== Timing (this machine, -O2, single thread; platform in the header above) ==\n");
  auto t0=std::chrono::steady_clock::now();int n=0;for(int r=0;r<8;r++)for(int t=0;t<gen::TYPE_COUNT;t++){gen::Params p=gen::defaults((gen::Type)t);p.seed=r*7+1;gen::generate(p);n++;}
  double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();printf("%d tables in %.0f ms: %.1f ms per table; 128 tables ~ %.0f ms\n",n,ms,ms/n,ms/n*128);
  for(int t=0;t<gen::TYPE_COUNT;t++){auto a=std::chrono::steady_clock::now();for(int r=0;r<5;r++){gen::Params p=gen::defaults((gen::Type)t);p.seed=r+1;gen::generate(p);}printf("  %-9s %.1f ms\n",gen::typeName((gen::Type)t),std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count()/5);}
