@@ -62,8 +62,51 @@ enum EdgeMode {
 	EDGE_LEAVE, // leave blank
 };
 
+/** How a spectral morph turns a harmonic's phase from one wave to the other.
+
+PHASE_LEGACY is the original rule: the shorter way round. When the phases are exactly opposite (a difference of pi)
+both ways are equally short, and floating-point rounding decides, so the result can differ between builds and
+platforms (finding OS-014). It is kept unchanged for generator version 1 and the editor's existing features.
+
+PHASE_POSITIVE_TIE (generator version 2 onwards) is interpolateHarmonic() below, computed in double precision: it
+weighs each harmonic's phase by how reliable it is, so that rounding-sized differences between builds can't change the
+result by much more than rounding. */
+enum PhaseRule {
+	PHASE_LEGACY,
+	PHASE_POSITIVE_TIE,
+};
+/** Provisional constants of the version 2 rule (independent review response 02, D3). Levels are relative to the
+loudest harmonic of the same wave. */
+static const double PHASE_TIE_TOLERANCE = 1e-4; // radians: the narrowest tie zone, for strong harmonics
+static const double PHASE_NOISE = 1e-5;         // assumed relative noise floor of a harmonic's level, from float maths
+static const double PHASE_RELIABLE_LOW = 1e-4;  // below this relative level a harmonic's phase is treated as unknown
+static const double PHASE_RELIABLE_HIGH = 1e-3; // above this it is fully trusted; in between, a smooth transition
+
+/** The phase change to travel from `phA` to `phB` (radians, any range): the shorter way, except that differences
+within `tolerance` of pi turn the positive way whichever side of pi rounding put them. The result lies in
+(-(pi - tolerance), pi + tolerance]; a tolerance of pi or more makes every step positive. The one discontinuity sits at
+-(pi - tolerance), away from pi where real opposite-phase harmonics land. Double precision. */
+double phaseStep(double phA, double phB, double tolerance = PHASE_TIE_TOLERANCE);
+
+/** One harmonic at `t` (0..1) between two waves, under PHASE_POSITIVE_TIE. Returns its level and phase.
+
+`magA`, `magB` are the harmonic's levels and `maxA`, `maxB` the loudest harmonic's level in each wave, so rA = magA /
+maxA and rB = magB / maxB are relative levels. The phase of a quiet harmonic is mostly rounding noise (estimated as
+PHASE_NOISE / r radians), so the result combines two blends:
+  - spectral S: level (1 - t) magA + t magB, phase phA + d t, with d = phaseStep(phA, phB, tolerance) and the tie zone
+    widened by the phase uncertainty: tolerance = min(pi/2, PHASE_TIE_TOLERANCE + PHASE_NOISE (1/rA + 1/rB)). Capping it
+    at pi/2 keeps the rule's one discontinuity away from a phase difference of zero, where two noisy phases sit.
+  - crossfade X: (1 - t) A + t B as complex numbers, which involves no choice of direction at all.
+  - result: c S + (1 - c) X, where c rises from 0 to 1 as the weaker side's relative level goes from
+    PHASE_RELIABLE_LOW to PHASE_RELIABLE_HIGH (a smoothstep on a log scale).
+Reliable harmonics (c = 1) get the plain spectral blend; faint ones are crossfaded, so a harmonic growing out of
+silence keeps the phase of the side where it is audible. Continuous in every input except across the tie-zone edge of
+reliable harmonics. */
+void interpolateHarmonic(double magA, double phA, double maxA, double magB, double phB, double maxB, double t, double *mag,
+	double *ph);
+
 /** One wave between `a` (t = 0) and `b` (t = 1) */
-void morph(const float *a, const float *b, float t, MorphMode mode, float *out);
+void morph(const float *a, const float *b, float t, MorphMode mode, float *out, PhaseRule rule = PHASE_LEGACY);
 
 /** Fills the blank runs found by `report`. Returns how many waves were filled. */
 int fillBlanks(float *samples, int waveCount, const BlankReport &report, MorphMode mode, EdgeMode edges);
@@ -95,7 +138,8 @@ std::vector<Segment> segmentsFor(const std::vector<int> &keyframes);
 
 /** Replaces the waves between neighbouring keyframes with morphs from one keyframe to the next. Keyframes are not
 changed. Returns how many waves were written. */
-int morphKeyframes(float *samples, int waveCount, const std::vector<int> &keyframes, MorphMode mode, Curve c);
+int morphKeyframes(float *samples, int waveCount, const std::vector<int> &keyframes, MorphMode mode, Curve c,
+	PhaseRule rule = PHASE_LEGACY);
 
 /** Root-mean-square level of one wave */
 float rms(const float *wave);

@@ -140,7 +140,128 @@ struct Fft {
 	}
 };
 
-void morph(const float *a, const float *b, float t, MorphMode mode, float *out) {
+double phaseStep(double phA, double phB, double tolerance) {
+	const double TWO_PI = 2.0 * M_PI;
+	// Wrap into [-pi, pi)
+	double d = phB - phA;
+	d -= TWO_PI * floor((d + M_PI) / TWO_PI);
+	// Near-opposite phases (either side of pi) turn the positive way
+	if (d < -(M_PI - fmin(tolerance, M_PI)))
+		d += TWO_PI;
+	return d;
+}
+
+static double reliability(double r) {
+	if (r <= PHASE_RELIABLE_LOW)
+		return 0.0;
+	if (r >= PHASE_RELIABLE_HIGH)
+		return 1.0;
+	double x = (log(r) - log(PHASE_RELIABLE_LOW)) / (log(PHASE_RELIABLE_HIGH) - log(PHASE_RELIABLE_LOW));
+	return x * x * (3.0 - 2.0 * x);
+}
+
+void interpolateHarmonic(double magA, double phA, double maxA, double magB, double phB, double maxB, double t, double *mag,
+	double *ph) {
+	double rA = maxA > 0.0 ? magA / maxA : 0.0, rB = maxB > 0.0 ? magB / maxB : 0.0;
+	double c = reliability(fmin(rA, rB));
+	// Spectral: levels move linearly, the phase turns by d
+	double specMag = magA + (magB - magA) * t, specPh = phA;
+	if (c > 0.0) {
+		const double tiny = 1e-30;
+		double tolerance = fmin(M_PI / 2, PHASE_TIE_TOLERANCE + PHASE_NOISE * (1.0 / fmax(rA, tiny) + 1.0 / fmax(rB, tiny)));
+		specPh = phA + phaseStep(phA, phB, tolerance) * t;
+	}
+	if (c >= 1.0) {
+		*mag = specMag;
+		*ph = specPh;
+		return;
+	}
+	// Crossfade: the two harmonics as complex numbers
+	double re = (1.0 - t) * magA * cos(phA) + t * magB * cos(phB);
+	double im = (1.0 - t) * magA * sin(phA) + t * magB * sin(phB);
+	if (c > 0.0) {
+		re = c * specMag * cos(specPh) + (1.0 - c) * re;
+		im = c * specMag * sin(specPh) + (1.0 - c) * im;
+	}
+	*mag = hypot(re, im);
+	*ph = (re == 0.0 && im == 0.0) ? phA : atan2(im, re);
+}
+
+// Version 2's spectral morph works in double precision throughout, so that rounding differences between builds
+// (single-precision FFTs, fused multiply-add or not) stay far below one 16-bit step (D4). A plain DFT with a
+// precomputed table: 256 points is small enough, and the same table gives the same twiddles everywhere.
+namespace {
+
+const int HALF = WAVE / 2;
+
+struct Twiddles {
+	double c[WAVE], s[WAVE];
+	Twiddles() {
+		for (int i = 0; i < WAVE; i++) {
+			c[i] = cos(2.0 * M_PI * i / WAVE);
+			s[i] = sin(2.0 * M_PI * i / WAVE);
+		}
+	}
+};
+
+const Twiddles &twiddles() {
+	static const Twiddles t; // thread-safe initialisation (C++11)
+	return t;
+}
+
+struct DSpectrum {
+	double re[HALF + 1], im[HALF + 1];
+};
+
+void dft(const float *x, DSpectrum &out) {
+	const Twiddles &tw = twiddles();
+	for (int k = 0; k <= HALF; k++) {
+		double re = 0.0, im = 0.0;
+		for (int n = 0; n < WAVE; n++) {
+			int i = (k * n) % WAVE;
+			re += x[n] * tw.c[i];
+			im -= x[n] * tw.s[i];
+		}
+		out.re[k] = re;
+		out.im[k] = im;
+	}
+}
+
+void idft(const DSpectrum &in, float *out) {
+	const Twiddles &tw = twiddles();
+	for (int n = 0; n < WAVE; n++) {
+		double v = in.re[0] + ((n & 1) ? -in.re[HALF] : in.re[HALF]);
+		for (int k = 1; k < HALF; k++) {
+			int i = (k * n) % WAVE;
+			v += 2.0 * (in.re[k] * tw.c[i] - in.im[k] * tw.s[i]);
+		}
+		out[n] = (float)(v / WAVE);
+	}
+}
+
+/** The version 2 spectral blend of two spectra */
+void blendSpectra(const DSpectrum &a, const DSpectrum &b, double t, DSpectrum &out) {
+	// DC and Nyquist are real: blend directly
+	out.re[0] = a.re[0] + (b.re[0] - a.re[0]) * t;
+	out.im[0] = 0.0;
+	out.re[HALF] = a.re[HALF] + (b.re[HALF] - a.re[HALF]) * t;
+	out.im[HALF] = 0.0;
+	double maxA = 0.0, maxB = 0.0;
+	for (int k = 1; k < HALF; k++) {
+		maxA = fmax(maxA, hypot(a.re[k], a.im[k]));
+		maxB = fmax(maxB, hypot(b.re[k], b.im[k]));
+	}
+	for (int k = 1; k < HALF; k++) {
+		double magA = hypot(a.re[k], a.im[k]), magB = hypot(b.re[k], b.im[k]), mag, ph;
+		interpolateHarmonic(magA, atan2(a.im[k], a.re[k]), maxA, magB, atan2(b.im[k], b.re[k]), maxB, t, &mag, &ph);
+		out.re[k] = mag * cos(ph);
+		out.im[k] = mag * sin(ph);
+	}
+}
+
+} // namespace
+
+void morph(const float *a, const float *b, float t, MorphMode mode, float *out, PhaseRule rule) {
 	// The ends are the neighbours themselves, exactly
 	if (t <= 0.f || t >= 1.f) {
 		memcpy(out, t <= 0.f ? a : b, sizeof(float) * WAVE);
@@ -149,6 +270,14 @@ void morph(const float *a, const float *b, float t, MorphMode mode, float *out) 
 	if (mode == CROSSFADE) {
 		for (int i = 0; i < WAVE; i++)
 			out[i] = a[i] + (b[i] - a[i]) * t;
+		return;
+	}
+	if (rule == PHASE_POSITIVE_TIE) {
+		DSpectrum sa, sb, so;
+		dft(a, sa);
+		dft(b, sb);
+		blendSpectra(sa, sb, t, so);
+		idft(so, out);
 		return;
 	}
 
@@ -170,6 +299,7 @@ void morph(const float *a, const float *b, float t, MorphMode mode, float *out) 
 			phA = phB;
 		if (magB < 1e-9f)
 			phB = phA;
+		// The original rule, unchanged (PHASE_LEGACY; version 2 returned above)
 		float d = phB - phA;
 		while (d > (float)M_PI)
 			d -= 2.f * (float)M_PI;
@@ -294,7 +424,8 @@ std::vector<Segment> segmentsFor(const std::vector<int> &keyframes) {
 	return segments;
 }
 
-int morphKeyframes(float *samples, int waveCount, const std::vector<int> &keyframes, MorphMode mode, Curve c) {
+int morphKeyframes(float *samples, int waveCount, const std::vector<int> &keyframes, MorphMode mode, Curve c,
+	PhaseRule rule) {
 	int written = 0;
 	float tmp[WAVE];
 	for (const Segment &seg : segmentsFor(keyframes)) {
@@ -304,8 +435,26 @@ int morphKeyframes(float *samples, int waveCount, const std::vector<int> &keyfra
 		std::vector<float> a(samples + seg.from * WAVE, samples + (seg.from + 1) * WAVE);
 		std::vector<float> b(samples + seg.to * WAVE, samples + (seg.to + 1) * WAVE);
 		int span = seg.to - seg.from;
+		if (rule == PHASE_POSITIVE_TIE && mode == SPECTRAL) {
+			// Same result as morph() wave by wave, with each keyframe's spectrum computed once
+			DSpectrum sa, sb, so;
+			dft(a.data(), sa);
+			dft(b.data(), sb);
+			for (int w = seg.from + 1; w < seg.to; w++) {
+				float t = curve(c, (float)(w - seg.from) / span);
+				if (t <= 0.f || t >= 1.f) {
+					memcpy(samples + w * WAVE, t <= 0.f ? a.data() : b.data(), sizeof(tmp));
+				}
+				else {
+					blendSpectra(sa, sb, t, so);
+					idft(so, samples + w * WAVE);
+				}
+				written++;
+			}
+			continue;
+		}
 		for (int w = seg.from + 1; w < seg.to; w++) {
-			morph(a.data(), b.data(), curve(c, (float)(w - seg.from) / span), mode, tmp);
+			morph(a.data(), b.data(), curve(c, (float)(w - seg.from) / span), mode, tmp, rule);
 			memcpy(samples + w * WAVE, tmp, sizeof(tmp));
 			written++;
 		}

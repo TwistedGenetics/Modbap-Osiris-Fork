@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "pffft/pffft.h"
+#include "seeds.hpp"
 
 namespace gen {
 
@@ -156,7 +157,7 @@ void saturate(Spectrum &s, float amount, float cutoff) {
 
 /** A blend of two keyframes, t = 0..1. Crossfade mixes the waves (their harmonics as complex numbers); spectral mixes
 the harmonic levels and turns each phase the short way round, which keeps the level up between out-of-phase waves. */
-Spectrum blend(const Spectrum &a, const Spectrum &b, float t, wt::MorphMode mode) {
+Spectrum blend(const Spectrum &a, const Spectrum &b, float t, wt::MorphMode mode, wt::PhaseRule rule) {
 	Spectrum s;
 	if (mode == wt::CROSSFADE) {
 		for (int k = 1; k <= H; k++) {
@@ -169,9 +170,24 @@ Spectrum blend(const Spectrum &a, const Spectrum &b, float t, wt::MorphMode mode
 		if (spectrumRms(s) >= 0.35f * fminf(spectrumRms(a), spectrumRms(b)))
 			return s;
 	}
+	// Loudest harmonic of each side, for the version 2 rule's relative levels
+	double maxA = 0.0, maxB = 0.0;
 	for (int k = 1; k <= H; k++) {
-		s.amp[k] = (1.f - t) * a.amp[k] + t * b.amp[k];
-		s.ph[k] = a.ph[k] + t * remainderf(b.ph[k] - a.ph[k], 2.f * PI);
+		maxA = fmax(maxA, a.amp[k]);
+		maxB = fmax(maxB, b.amp[k]);
+	}
+	for (int k = 1; k <= H; k++) {
+		if (rule == wt::PHASE_POSITIVE_TIE) {
+			double mag, ph;
+			wt::interpolateHarmonic(a.amp[k], a.ph[k], maxA, b.amp[k], b.ph[k], maxB, t, &mag, &ph);
+			s.amp[k] = (float)mag;
+			s.ph[k] = (float)ph;
+		}
+		else {
+			// version 1, unchanged
+			s.amp[k] = (1.f - t) * a.amp[k] + t * b.amp[k];
+			s.ph[k] = a.ph[k] + t * remainderf(b.ph[k] - a.ph[k], 2.f * PI);
+		}
 	}
 	return s;
 }
@@ -601,6 +617,23 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				Spectrum &key = keys[i];
 				float r = spectrumRms(key);
 				float t = mix * i / (K - 1);
+				if (p.version >= 2) {
+					// The shared phase rule (wt::interpolateHarmonic), as in the morphs. The version 1 blend below averages
+					// unit phasors, which becomes rounding noise where the two phases are opposite (finding OS-014).
+					double maxA = 0.0, maxKey = 0.0;
+					for (int k = 1; k <= H; k++) {
+						maxA = fmax(maxA, a.amp[k]);
+						maxKey = fmax(maxKey, r > 1e-9f ? key.amp[k] / r : 0.f);
+					}
+					for (int k = 1; k <= H; k++) {
+						float kb = r > 1e-9f ? key.amp[k] / r : 0.f;
+						double mag, ph;
+						wt::interpolateHarmonic(a.amp[k], a.ph[k], maxA, kb, key.ph[k], maxKey, t, &mag, &ph);
+						key.amp[k] = (float)mag;
+						key.ph[k] = (float)ph;
+					}
+					continue;
+				}
 				for (int k = 1; k <= H; k++) {
 					float kb = r > 1e-9f ? key.amp[k] / r : 0.f;
 					float re = (1.f - t) * cosf(a.ph[k]) + t * cosf(key.ph[k]);
@@ -683,7 +716,7 @@ std::vector<float> motionPath(const Params &p, int W, int K) {
 		break;
 	case RANDOM_WALK: {
 		// Its own random numbers, so mutating the sound doesn't change the path
-		Rng walk((((uint64_t)p.seed << 8) ^ (uint64_t)p.type) + 0xABCDEFull);
+		Rng walk(p.seed64 ? seeds::derive(p.seed64, seeds::WALK) : (((uint64_t)p.seed << 8) ^ (uint64_t)p.type) + 0xABCDEFull);
 		float x = 0.f, v = 0.f, lo = 0.f, hi = 0.f;
 		for (int w = 0; w < W; w++) {
 			pos[w] = x;
@@ -835,7 +868,7 @@ bool sameParams(const Params &a, const Params &b) {
 	return a.type == b.type && a.brightness == b.brightness && a.movement == b.movement && a.grit == b.grit &&
 		a.keyframes == b.keyframes && a.morph == b.morph && a.seed == b.seed && a.waves == b.waves && a.motion == b.motion &&
 		a.vintage == b.vintage && a.source == b.source && a.sourceMix == b.sourceMix && a.genes == b.genes &&
-		a.generation == b.generation;
+		a.generation == b.generation && a.version == b.version && a.seed64 == b.seed64;
 }
 
 const char *groupName(Group g) {
@@ -878,7 +911,9 @@ std::vector<float> generate(const Params &p, std::vector<uint32_t> *genesOut) {
 	if (genesOut)
 		genesOut->clear();
 	// Only the seed and type pick the random choices, so the sliders adjust the same table rather than reshuffling it
-	Rng rng(((uint64_t)p.seed << 8) ^ (uint64_t)p.type, p.genes.empty() ? NULL : &p.genes, genesOut);
+	Rng rng(p.seed64 ? p.seed64 : ((uint64_t)p.seed << 8) ^ (uint64_t)p.type, p.genes.empty() ? NULL : &p.genes, genesOut);
+	// Version 2 onwards: opposite-phase harmonics turn a fixed way instead of the way rounding happens to pick
+	wt::PhaseRule rule = p.version >= 2 ? wt::PHASE_POSITIVE_TIE : wt::PHASE_LEGACY;
 	std::vector<Spectrum> spectra = keyframeSpectra(p, rng);
 	int K = keyframeCount(p, W);
 
@@ -887,7 +922,7 @@ std::vector<float> generate(const Params &p, std::vector<uint32_t> *genesOut) {
 		std::vector<int> positions = keyframePositions(p);
 		for (int i = 0; i < K; i++)
 			toWave(spectra[i], &table[(size_t)positions[i] * N]);
-		wt::morphKeyframes(table.data(), W, positions, p.morph, wt::LINEAR);
+		wt::morphKeyframes(table.data(), W, positions, p.morph, wt::LINEAR, rule);
 
 		// A crossfade can thin out between keyframes whose harmonics are out of phase. Where that happens, redo the
 		// segment as a spectral morph, which keeps the level.
@@ -901,7 +936,7 @@ std::vector<float> generate(const Params &p, std::vector<uint32_t> *genesOut) {
 					std::vector<int> pair;
 					pair.push_back(seg.from);
 					pair.push_back(seg.to);
-					wt::morphKeyframes(table.data(), W, pair, wt::SPECTRAL, wt::LINEAR);
+					wt::morphKeyframes(table.data(), W, pair, wt::SPECTRAL, wt::LINEAR, rule);
 				}
 			}
 		}
@@ -914,7 +949,7 @@ std::vector<float> generate(const Params &p, std::vector<uint32_t> *genesOut) {
 			if (i0 > K - 2)
 				i0 = K - 2;
 			float t = x - i0;
-			Spectrum s = t < 1e-6f ? spectra[i0] : (t > 1.f - 1e-6f ? spectra[i0 + 1] : blend(spectra[i0], spectra[i0 + 1], t, p.morph));
+			Spectrum s = t < 1e-6f ? spectra[i0] : (t > 1.f - 1e-6f ? spectra[i0 + 1] : blend(spectra[i0], spectra[i0 + 1], t, p.morph, rule));
 			toWave(s, &table[(size_t)w * N]);
 		}
 	}
@@ -990,7 +1025,10 @@ Params breed(const Params &a, const Params &b, float amount, uint32_t seed) {
 
 std::string tableName(const Params &p) {
 	char buf[64];
-	snprintf(buf, sizeof(buf), "%s_%04u", typeName(p.type), (unsigned)(p.seed % 10000));
+	if (p.seed64)
+		snprintf(buf, sizeof(buf), "%s_%04X", typeName(p.type), (unsigned)(p.seed64 >> 48));
+	else
+		snprintf(buf, sizeof(buf), "%s_%04u", typeName(p.type), (unsigned)(p.seed % 10000));
 	std::string name = buf;
 	if (p.generation > 0)
 		name += "_g" + std::to_string(p.generation);

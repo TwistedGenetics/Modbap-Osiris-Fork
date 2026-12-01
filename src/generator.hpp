@@ -93,9 +93,18 @@ struct Params {
 	/** Mutate & breed: the random draws the recipe made, changed a little. Empty means "straight from the seed". */
 	std::vector<uint32_t> genes;
 	int generation;   // 0 for a fresh table, +1 for each mutation or breeding
+	/** Generator version. 1 reproduces build 11 (commit 87e70ad) exactly and stays the default for the single-table
+	window. 2 carries the output-changing corrections (so far: the deterministic phase-tie rule, finding OS-014). */
+	int version;
+	/** A full 64-bit seed (from seeds::derive), used instead of `seed` when nonzero. It seeds the recipe's random
+	numbers directly, so it should already include the recipe; 0 keeps the legacy 4-digit behaviour. */
+	uint64_t seed64;
 	Params() : type(REESE), brightness(0.5f), movement(0.5f), grit(0.3f), keyframes(4), morph(wt::SPECTRAL), seed(427), waves(32),
-		motion(SWEEP), vintage(VINTAGE_OFF), sourceMix(0.7f), generation(0) {}
+		motion(SWEEP), vintage(VINTAGE_OFF), sourceMix(0.7f), generation(0), version(1), seed64(0) {}
 };
+
+/** The newest generator version */
+static const int LATEST_VERSION = 2;
 
 bool sameParams(const Params &a, const Params &b);
 
@@ -115,7 +124,8 @@ Params mutate(const Params &parent, float amount, uint32_t seed);
 /** A child of two tables of the same type: each random draw comes from one parent or the other, sliders in between */
 Params breed(const Params &a, const Params &b, float amount, uint32_t seed);
 
-/** "Reese_0427", "Reese_0427_g2" after mutating, "Reese_0427_SP1200" with vintage character */
+/** "Reese_0427", "Reese_0427_g2" after mutating, "Reese_0427_SP1200" with vintage character. With a 64-bit seed the
+number is the seed's top 16 bits in hex ("Reese_7F3A"): a label only, the full seed is kept separately. */
 std::string tableName(const Params &params);
 
 /** A new random seed (0..9999) from a counter, the clock or anything else */

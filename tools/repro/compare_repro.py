@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Measures how far apart two runs of tools/repro/repro_tables are (independent review response 02, D4).
+
+Usage: compare_repro.py <a.bin> <a-manifest.txt> <b.bin> <b-manifest.txt> [--label-a X] [--label-b Y] [--target-lsb N]
+
+For each table it measures, on the samples as exported (16-bit, scaled by 32767, rounded, clipped):
+  - maximum error, in 16-bit steps
+  - RMS error, in 16-bit steps
+  - spectral error: the largest difference in any harmonic's level (1-127), in dB relative to full scale
+  - samples outside the target (default +-1 step)
+and summarises them per recipe, separately for clean tables and for vintage tables (S950, SP-1200, Crush). Vintage
+quantisation turns a rounding-sized difference that sits on a level boundary into a whole 12-bit or 8-bit level (16 or
+256 steps of 16-bit), so those are reported as level flips and the target applies to clean tables only. With
+--target-lsb, exits with 1 if any clean-table sample is outside the target. Needs numpy.
+"""
+import argparse
+import math
+import sys
+from collections import OrderedDict
+
+import numpy as np
+
+N = 256
+
+
+def load(binary, manifest):
+    names, counts = [], []
+    with open(manifest) as f:
+        for line in f:
+            name, waves, _hash = line.split()
+            names.append(name)
+            counts.append(int(waves))
+    data = np.fromfile(binary, dtype=np.float32)
+    if data.size != sum(counts) * N:
+        sys.exit("%s: %d samples, manifest says %d" % (binary, data.size, sum(counts) * N))
+    tables, pos = OrderedDict(), 0
+    for name, waves in zip(names, counts):
+        tables[name] = data[pos:pos + waves * N].reshape(waves, N)
+        pos += waves * N
+    return tables
+
+
+def to16(x):
+    return np.clip(np.round(x.astype(np.float64) * 32767.0), -32768, 32767)
+
+
+def db(x):
+    return 20.0 * math.log10(x) if x > 0 else float("-inf")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("a_bin")
+    ap.add_argument("a_manifest")
+    ap.add_argument("b_bin")
+    ap.add_argument("b_manifest")
+    ap.add_argument("--label-a", default="A")
+    ap.add_argument("--label-b", default="B")
+    ap.add_argument("--target-lsb", type=int, default=None)
+    args = ap.parse_args()
+    a = load(args.a_bin, args.a_manifest)
+    b = load(args.b_bin, args.b_manifest)
+    if list(a.keys()) != list(b.keys()):
+        sys.exit("the two runs don't contain the same tables")
+
+    clean = [n for n in a if not is_vintage(n)]
+    vintage = [n for n in a if is_vintage(n)]
+    target = args.target_lsb if args.target_lsb is not None else 1
+    outside = report(a, b, clean, target, "%s vs %s, clean tables" % (args.label_a, args.label_b))
+    if vintage:
+        print()
+        report(a, b, vintage, target, "%s vs %s, vintage tables (quantised on purpose)" % (args.label_a, args.label_b))
+    if args.target_lsb is not None and outside > 0:
+        print("TARGET MISSED: %d clean-table samples differ by more than %d step(s)" % (outside, target))
+        sys.exit(1)
+    if args.target_lsb is not None:
+        print("Target met: every clean-table sample within +-%d step(s)" % target)
+
+
+def is_vintage(name):
+    return name.rsplit("/", 1)[-1] in ("s950", "sp1200", "crush")
+
+
+def report(a, b, names, target, title):
+    per_recipe = OrderedDict()
+    worst_tables = []
+    total_samples = total_outside = identical = 0
+    for name in names:
+        qa, qb = to16(a[name]), to16(b[name])
+        err = np.abs(qa - qb)
+        max_err = float(err.max())
+        rms_err = float(math.sqrt(np.mean((qa - qb) ** 2)))
+        la = np.abs(np.fft.rfft(a[name].astype(np.float64), axis=-1))[:, 1:128] / (N / 2)
+        lb = np.abs(np.fft.rfft(b[name].astype(np.float64), axis=-1))[:, 1:128] / (N / 2)
+        spec = float(np.abs(la - lb).max())
+        n_out = int((err > target).sum())
+        total_samples += err.size
+        total_outside += n_out
+        identical += max_err == 0
+        recipe = name.split("/")[0]
+        r = per_recipe.setdefault(recipe, dict(tables=0, identical=0, max=0.0, rms=0.0, spec=0.0, outside=0, bad=0))
+        r["tables"] += 1
+        r["identical"] += max_err == 0
+        r["max"] = max(r["max"], max_err)
+        r["rms"] = max(r["rms"], rms_err)
+        r["spec"] = max(r["spec"], spec)
+        r["outside"] += n_out
+        r["bad"] += n_out > 0
+        worst_tables.append((max_err, name, rms_err, spec, n_out))
+
+    print("%s: %d tables, %d samples" % (title, len(names), total_samples))
+    print("Errors on the exported 16-bit samples; spectral error = largest harmonic-level difference, dB re full scale")
+    print("%-9s %7s %9s %9s %10s %11s %12s %13s" % ("recipe", "tables", "identical", "max LSB", "RMS LSB",
+                                                     "spectral dB", "samples >%d" % target, "tables >%d" % target))
+    for recipe, r in per_recipe.items():
+        print("%-9s %7d %9d %9d %10.3f %11.1f %12d %13d" % (recipe, r["tables"], r["identical"], r["max"], r["rms"],
+                                                             db(r["spec"]), r["outside"], r["bad"]))
+    print("total: %d of %d tables identical; %d samples outside +-%d step(s) in %d tables" % (
+        identical, len(names), total_outside, target, sum(r["bad"] for r in per_recipe.values())))
+    worst_tables.sort(reverse=True)
+    print("largest differences:")
+    for max_err, name, rms_err, spec, outside in worst_tables[:8]:
+        print("  %-34s max %6d LSB  RMS %8.3f LSB  spectral %6.1f dB  outside %d" % (name, max_err, rms_err, db(spec), outside))
+    return total_outside
+
+
+if __name__ == "__main__":
+    main()

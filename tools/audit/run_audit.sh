@@ -15,13 +15,13 @@ CC=${CC:-cc}
 FLAGS="-std=c++11 -O2 -Isrc -Iext"
 
 $CC -O2 -DPFFFT_SIMD_DISABLE -c ext/pffft/pffft.c -o "$B/pffft.o"
-$CXX $FLAGS tools/audit/audit.cpp src/generator.cpp src/wtprocess.cpp "$B/pffft.o" -o "$B/audit"
+$CXX $FLAGS tools/audit/audit.cpp src/generator.cpp src/seeds.cpp src/wtprocess.cpp "$B/pffft.o" -o "$B/audit"
 
 # The generator with its oversampled intermediate length changed (OVER is a constant in src/generator.cpp)
 grep -q "const int OVER = 2048;" src/generator.cpp
 for n in 2048 8192 16384 65536; do
 	sed "s/const int OVER = 2048;/const int OVER = $n;/" src/generator.cpp > "$B/generator_$n.cpp"
-	$CXX $FLAGS -Isrc tools/audit/dump_tables.cpp "$B/generator_$n.cpp" src/wtprocess.cpp "$B/pffft.o" -o "$B/dump_$n"
+	$CXX $FLAGS -Isrc tools/audit/dump_tables.cpp "$B/generator_$n.cpp" src/seeds.cpp src/wtprocess.cpp "$B/pffft.o" -o "$B/dump_$n"
 	"$B/dump_$n" "$B/tables_$n.bin"
 done
 
