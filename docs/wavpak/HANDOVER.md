@@ -142,7 +142,7 @@ Add the source snapshot for source slots. Seeds come from SplitMix64 derivation 
 | --- | --- | --- |
 | OS-020 | Version 1 can't be compared with the released build 11 binary's output (fast-math, old compiler, no headless mode) | Documented limitation; source compatibility proven |
 | OS-021 | macOS CI display is 1024×768; MacBook sizes are tested on Linux/Xvfb | Real-MacBook test is a product-owner acceptance step; Linux tests don't establish native macOS usability |
-| OS-022 | No audible output on the SD Card page | Fixed in code and tested on the callback's output; physical audible playback needs your confirmation |
+| OS-022 | No audible output on the SD Card page | Fixed in code and tested on the callback's output; product owner's listening check reported "seems ok" on 2026-12-01 (provisional) |
 | M4-1 | Quality and diversity thresholds provisional | Needs listening evaluation |
 | M4-2 | Default pack: 2 Dark Bass slots unresolved at Balanced | Resolved through the window's options |
 | M4-3 | Exporter floors to 16 bits (−½ step DC, about −96 dBFS) | Existing behaviour, documented |

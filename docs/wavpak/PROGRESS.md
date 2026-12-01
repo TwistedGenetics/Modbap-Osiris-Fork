@@ -168,7 +168,7 @@ DSP-Lab is not modified. Bringing the package into DSP-Lab needs your authorisat
 
 | ID | Issue | Status |
 | --- | --- | --- |
-| OS-022 | No audio on the SD Card page | Fixed and tested. Physical playback to be confirmed by you. |
+| OS-022 | No audio on the SD Card page | Fixed and tested. Product owner's listening check, 2026-12-01: "seems ok" (provisional pass; screens and output device not yet recorded). Final acceptance with the reviewer. |
 | OS-020 | Version 1 can't be compared with the released build 11 binary | Documented limitation |
 | OS-021 | The macOS CI display is 1024×768 | A real-MacBook test is an acceptance requirement |
 | M4-1 | Thresholds are provisional | Listening evaluation |
@@ -181,7 +181,7 @@ DSP-Lab is not modified. Bringing the package into DSP-Lab needs your authorisat
 
 ## Outstanding decisions
 
-1. OS-022: please confirm audible playback on your Mac (speakers, headphones, interface).
+1. OS-022: provisional pass reported 2026-12-01. Please note which screens (SD Card, Generate WavPak) and which output device you checked.
 2. M6-1: how silent source waves should be handled.
 3. Whether to bring the fixture package into DSP-Lab.
 4. The listening evaluation (M4-1), the real-MacBook pass (OS-021) and the hardware test (HANDOVER.md §10).
