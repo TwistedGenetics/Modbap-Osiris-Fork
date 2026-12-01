@@ -30,6 +30,8 @@ struct Host {
 	std::function<pak::CardImage()> live;       // the live card as an image
 	std::function<void(const std::string &, bool)> say;
 	std::function<void(int bank, int slot)> wrote; // a slot now holds a landscape table (not a Phase 1 table)
+	/** P2-2: the staged bank's tables were reordered: order[new slot] = old slot (the window moves its records) */
+	std::function<void(int bank, const int *order)> sorted;
 };
 
 void designerPanel(Host &h, float height);
@@ -43,6 +45,7 @@ Bank *previewSource();
 void onCommitted(const pak::CardImage &committed);
 void onDiscarded();
 void onUndone();
+void onRedone();
 
 std::string sessionText();
 bool loadSession(const std::string &text, std::string *error);
@@ -77,5 +80,17 @@ const xy::AxisMapping &mapping();
 hash; 0 if that bank has no record */
 uint64_t reproduceCommitted(int bank, uint64_t *recordedHash);
 int committedBankCount();
+
+// P2-1a / P2-2 automation
+void scriptTransition(int mode);
+/** Plans and applies a sort of the target bank in the staged card; false if refused or unchanged */
+bool scriptSort(Host &h, int mode, bool allowCoherent);
+std::string lastSortNotes();
+void scriptSortDescending(bool d);
+/** 0 shows the current result, 1 the comparison (Original, or the bank before sorting) */
+void scriptView(int view);
+const xy::Analysis &comparison();
+bool haveComparison();
+const xy::Landscape &originalLandscape();
 
 } // namespace intel

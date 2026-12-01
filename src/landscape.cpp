@@ -1931,6 +1931,12 @@ static void compareCells(const float *wa, const float *wb, const CellFeatures &a
 	e->distance = e->magnitudeDb + fabs(e->rmsDeltaDb) + 10.0 * (1.0 - e->alignedCorrelation);
 }
 
+double waveDistance(const float *a, const float *b, const CellFeatures &fa, const CellFeatures &fb) {
+	Edge e;
+	compareCells(a, b, fa, fb, &e);
+	return e.distance;
+}
+
 const char *Analysis::mapName(int m) {
 	static const char *n[MAP_COUNT] = {"Fundamental strength", "Brightness", "Spectral complexity", "RMS",
 		"Morph continuity", "High-frequency energy", "Waveform similarity", "Harmonic pitch"};

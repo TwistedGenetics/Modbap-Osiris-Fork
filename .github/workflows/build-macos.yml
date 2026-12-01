@@ -91,6 +91,7 @@ jobs:
           set -o pipefail
           mkdir -p p2-evidence ci-logs
           ./build/landscape_test p2-evidence | tee ci-logs/landscape-test-macos.txt
+          ./build/sorting_test | tee ci-logs/sorting-test-macos.txt
           make diagnostic-wavpak DIAG=diagnostic-wavpak
           "$RUNNER_TEMP/venv-repro/bin/python" -I tools/hardware/analyse.py selftest diagnostic-wavpak | tee ci-logs/hardware-analysis-selftest.txt
           (cd diagnostic-wavpak && zip -qr "$GITHUB_WORKSPACE/osiris-diagnostic-wavpak.zip" Osiris manifest.json)
@@ -322,6 +323,7 @@ jobs:
           test -f screenshots/wavpak-16-after-undo.png
           test -f screenshots/p2-03-landscape-generated.png
           test -f screenshots/p2-08-legacy-grid-xy.png
+          test -f screenshots/p2-12-sorted-smooth.png
           cp screenshots/wavpak-gui-report.txt ci-logs/wavpak-gui-report-macos.txt
           grep -q "RESULT: PASS" screenshots/wavpak-gui-report.txt
           # The macOS runner's display is 1024x768, so this run is at the app's default window size (1024x653 inside
@@ -416,7 +418,7 @@ jobs:
           # landscape analysis
           mkdir -p ci-logs/phase2
           cp -f osiris-diagnostic-wavpak.zip ci-logs/phase2/ 2>/dev/null || true
-          cp -f p2-evidence/presets.txt p2-evidence/*.profile ci-logs/phase2/ 2>/dev/null || true
+          cp -f p2-evidence/presets.txt p2-evidence/*.profile p2-evidence/*.tsv ci-logs/phase2/ 2>/dev/null || true
           cp -f p2-evidence/analogue-morph-maps.csv p2-evidence/fm-matrix-maps.csv ci-logs/phase2/ 2>/dev/null || true
           cp -f screenshots/p2-landscape-*.csv ci-logs/phase2/ 2>/dev/null || true
           cd ci-logs
@@ -459,6 +461,8 @@ jobs:
           g++ -std=c++11 -O2 -Isrc -Iext tests/library_test.cpp src/wavpak_library.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/library_test
           ./build/library_test
           g++ -std=c++11 -O2 -ffp-contract=off -Isrc -Iext tests/landscape_test.cpp src/landscape.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/landscape_test
+          g++ -std=c++11 -O2 -ffp-contract=off -Isrc -Iext tests/sorting_test.cpp src/banksort.cpp src/landscape.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/sorting_test
+          ./build/sorting_test
           mkdir -p p2-evidence-linux
           ./build/landscape_test p2-evidence-linux
           tar czf p2-evidence-linux.tar.gz p2-evidence-linux

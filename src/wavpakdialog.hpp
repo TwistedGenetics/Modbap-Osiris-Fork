@@ -24,6 +24,8 @@ bool wavpakLoadIntelligence(const std::string &text, std::string *error);
 void wavpakSetMode(int mode);
 bool wavpakIntelligenceGenerate();
 void wavpakIntelligenceAnalyseStaged(int bank);
+/** P2-2: sorts the intelligence mode's target bank in the staged card (bsort::Mode) */
+bool wavpakIntelligenceSort(int mode, bool allowCoherent);
 void wavpakSetFrameBudget(double ms);
 bool wavpakRunning();
 bool wavpakStaging();

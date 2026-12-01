@@ -4,6 +4,7 @@
 #include "intelligence.hpp"
 
 #include "OsirisEdit.hpp"
+#include "banksort.hpp"
 #include "seeds.hpp"
 #include "theme.hpp"
 #include "uiscript.hpp"
@@ -43,6 +44,20 @@ bool haveAnalysis = false;
 std::string analysisLabel; // what the map shows: "Generated landscape" or "Staged bank B"
 std::vector<float> mapSamples; // what the map and the preview show (CELLS x WAVE)
 xy::AxisConfig mapX, mapY;     // the topologies the analysis used
+// Before/after: the comparison result (P2-1a: the Original transition mode; P2-2: the bank before sorting)
+xy::Analysis cmpAn;
+bool haveCmp = false;
+std::vector<float> cmpSamples;
+std::string cmpLabel;
+int view = 0; // 0 current, 1 comparison
+xy::Landscape origLand;
+// P2-2 sorting
+int sortMode = bsort::SMOOTH_XY;
+bool sortDescending = false, sortAllowCoherent = false, sortProtectAnchors = true;
+bsort::Priorities sortPri;
+std::string sortNotes;
+std::vector<std::string> sortRecords; // "bank order..." lines kept in the session
+xy::Diagnostics diag;
 
 struct Record {
 	std::string profileText;
@@ -168,6 +183,7 @@ void setMapSource(const std::vector<float> &samples, const xy::AxisConfig &x, co
 	mapX = x;
 	mapY = y;
 	xy::analyse(mapSamples, mapX, mapY, &an, anchors);
+	diag = xy::diagnose(mapSamples, mapX, mapY, axisMap, an);
 	haveAnalysis = true;
 	analysisLabel = label;
 	stagedPreview.clear(); // restage the preview
@@ -201,7 +217,7 @@ void updatePreview() {
 			std::copy(prof.anchors[na].wave.begin(), prof.anchors[na].wave.end(), want.begin() + (size_t)c * xy::WAVE);
 	}
 	else
-		want = mapSamples;
+		want = view == 1 && haveCmp ? cmpSamples : mapSamples;
 	if (want != stagedPreview || !previewBank) {
 		stagedPreview = want;
 		previewBank = audioStageLandscape(stagedPreview.data());
@@ -300,6 +316,19 @@ bool generateInto(Host &h) {
 	sessionUsed = true;
 	std::vector<bool> mask = xy::anchorMask(land);
 	setMapSource(land.samples, prof.x, prof.y, "Generated landscape", &mask);
+	// P2-1a: the same landscape without source transitions, for before/after maps and A/B audition
+	haveCmp = false;
+	if (!prof.anchors.empty() && prof.transition.mode != xy::T_ORIGINAL) {
+		xy::Profile o = prof;
+		o.transition.mode = xy::T_ORIGINAL;
+		if (xy::generate(o, seed, &origLand, nullptr)) {
+			std::vector<bool> om = xy::anchorMask(origLand);
+			xy::analyse(origLand.samples, o.x, o.y, &cmpAn, &om);
+			cmpSamples = origLand.samples;
+			cmpLabel = "Original (no source transitions)";
+			haveCmp = true;
+		}
+	}
 	h.beginStaging();
 	xy::StageOptions o;
 	o.bank = targetBank;
@@ -317,10 +346,11 @@ bool generateInto(Host &h) {
 	r.hash = land.hash();
 	r.mapping = axisMap;
 	pendingRecords[targetBank] = r;
-	char t[400];
+	char t[600];
 	snprintf(t, sizeof t, "Landscape staged in bank %c: %d tables (%d locked kept); abrupt transitions: %d within the "
-		"landscape, %d out of the anchors; coherence %.3f. Review, then Commit to Card.", 'A' + targetBank, n, N - n,
-		an.abruptCount, an.nearAnchorAbruptCount, an.coherence);
+		"landscape, %d out of the anchors%s; coherence %.3f. Review, then Commit to Card.", 'A' + targetBank, n, N - n,
+		an.abruptCount, an.nearAnchorAbruptCount,
+		haveCmp ? (" (Original: " + std::to_string(cmpAn.nearAnchorAbruptCount) + ")").c_str() : "", an.coherence);
 	if (an.nearAnchorAbruptCount > 0)
 		snprintf(t + strlen(t), sizeof t - strlen(t), " The anchors' neighbouring waves differ a lot, so the landscape "
 			"can't follow them closely in every direction.");
@@ -465,6 +495,87 @@ void anchorsEditor(Host &h) {
 	}
 }
 
+void transitionEditor() {
+	ui::SectionHeading("SOURCE TRANSITION");
+	xy::Transition &t = prof.transition;
+	static const char *modes[xy::TRANSITION_MODE_COUNT] = {"Original", "Soft", "Medium", "Deep", "Adaptive", "Custom"};
+	int m = t.mode;
+	if (seg("transition", modes, xy::TRANSITION_MODE_COUNT, &m))
+		t.mode = (xy::TransitionMode)m;
+	if (t.mode != xy::T_ORIGINAL) {
+		static const char *curves[xy::TRANSITION_CURVE_COUNT] = {"Raised cosine", "Smoothstep", "Linear", "Gaussian"};
+		int c = t.curve;
+		if (seg("tcurve", curves, xy::TRANSITION_CURVE_COUNT, &c))
+			t.curve = (xy::TransitionCurve)c;
+		float half = (ImGui::GetContentRegionAvailWidth() - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+		if (t.mode == xy::T_CUSTOM) {
+			ImGui::PushItemWidth(half);
+			slider("##trx", "Influence X", &t.radiusX, 0.f, 16.f, "%.1f cells");
+			ImGui::SameLine();
+			slider("##try", "Influence Y", &t.radiusY, 0.f, 16.f, "%.1f cells");
+			ImGui::PopItemWidth();
+		}
+		if (t.mode == xy::T_ADAPTIVE)
+			slider("##tmax", "Adaptive: widest zone", &t.adaptiveMax, 1.f, 16.f, "%.1f cells");
+		slider("##tam", "Source influence", &t.amount, 0.f, 1.f, "%.2f");
+		ImGui::Checkbox("Preserve fundamental", &t.preserveFundamental);
+		ImGui::SameLine();
+		ImGui::Checkbox("Protect source gain", &t.protectGain);
+	}
+	wrappedText(theme.textDim, "How far each protected source passes its own spectrum on to the waves around it. The "
+		"sources themselves are never changed; Original is P2-1's behaviour. The map's Compare switch shows (and plays) "
+		"the result without transitions.");
+	if (haveLand && !land.zoneY.empty() && t.mode != xy::T_ORIGINAL) {
+		float zx = 0, zy = 0;
+		for (size_t i = 0; i < land.zoneX.size(); i++) {
+			zx = std::max(zx, land.zoneX[i]);
+			zy = std::max(zy, land.zoneY[i]);
+		}
+		char b[160];
+		snprintf(b, sizeof b, "Last run: widest zone X %.1f, Y %.1f cells; %d conflicting source pair(s)", zx, zy, land.conflicts);
+		wrappedText(theme.textDim, b);
+	}
+}
+
+void geneticEditor() {
+	if (!ImGui::CollapsingHeader("Genetic mutation (Phase 1 engine)"))
+		return;
+	evo::Mutation &g = prof.genetic.settings;
+	wrappedText(theme.textDim, "Spectral evolution (a parameter) only nudges levels and phases with smooth spatial noise. "
+		"Genetic mutation runs the Phase 1 mutation engine down each column, with the same genes everywhere; its "
+		"strength follows the Genetic mutation parameter across X (assign it to an axis or set its base value). "
+		"Anchors are protected waves.");
+	static const char *depths[3] = {"Subtle", "Moderate", "Aggressive"};
+	static int depth = 1;
+	if (seg("gdepth", depths, 3, &depth)) {
+		evo::Mutation keep = g;
+		g = depth == 0 ? evo::subtle() : depth == 1 ? evo::moderate() : evo::aggressive();
+		g.waves = keep.waves;
+		g.gain = keep.gain;
+		g.preservation = keep.preservation;
+		g.protectFundamental = keep.protectFundamental;
+		g.protectedHarmonics = keep.protectedHarmonics;
+	}
+	float half = (ImGui::GetContentRegionAvailWidth() - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+	ImGui::PushItemWidth(half);
+	slider("##ga", "Harmonic amplitude", &g.amplitude, 0.f, 1.f, "%.2f");
+	ImGui::SameLine();
+	slider("##gp", "Relative phase", &g.phase, 0.f, 1.f, "%.2f");
+	slider("##ge", "Spectral envelope", &g.envelope, 0.f, 1.f, "%.2f");
+	ImGui::SameLine();
+	slider("##gt", "Spectral tilt", &g.tilt, 0.f, 1.f, "%.2f");
+	slider("##gr", "Add / remove", &g.addRemove, 0.f, 1.f, "%.2f");
+	ImGui::SameLine();
+	slider("##gf", "Formants", &g.formant, 0.f, 1.f, "%.2f");
+	slider("##gn", "Nonlinear", &g.nonlinear, 0.f, 1.f, "%.2f");
+	ImGui::SameLine();
+	slider("##gm", "Movement (along Y)", &g.movement, 0.f, 1.f, "%.2f");
+	ImGui::PopItemWidth();
+	slider("##gpres", "Source preservation", &g.preservation, 0.f, 1.f, "%.2f");
+	ImGui::Checkbox("Protect the fundamental", &g.protectFundamental);
+	slider("##gstr", "Strength (base value)", &prof.base[xy::GENETIC], 0.f, 1.f, "%.2f");
+}
+
 void hardwareEditor() {
 	ui::SectionHeading("HARDWARE PROFILE");
 	static const char *xs[2] = {"X selects the file", "X selects the wave"};
@@ -554,6 +665,14 @@ void designerPanel(Host &h, float height) {
 		ImGui::SameLine();
 		if (seg("level", levels, xy::LEVEL_COUNT, &lv))
 			prof.level = (xy::Level)lv;
+		static const char *blends[xy::LADDER_BLEND_COUNT] = {"Linear", "Equal power", "Energy"};
+		int lb = prof.ladderBlend;
+		ImGui::AlignFirstTextHeightToWidgets();
+		ImGui::TextDisabled("Rung blend");
+		ImGui::SameLine();
+		if (seg("ladderblend", blends, xy::LADDER_BLEND_COUNT, &lb))
+			prof.ladderBlend = (xy::LadderBlend)lb;
+		slider("##gslope", "Clip-guard gain slope (anchors)", &prof.gainSlopeDb, 0.f, 6.f, "%.1f dB/cell");
 		ImGui::AlignFirstTextHeightToWidgets();
 		ImGui::TextDisabled("Ladder multipliers");
 		ImGui::SameLine();
@@ -570,6 +689,10 @@ void designerPanel(Host &h, float height) {
 	ImGui::Separator();
 	anchorsEditor(h);
 	ImGui::Separator();
+	transitionEditor();
+	ImGui::Separator();
+	geneticEditor();
+	ImGui::Separator();
 	hardwareEditor();
 	std::vector<std::string> problems = xy::validate(prof);
 	for (const std::string &p : problems)
@@ -581,7 +704,18 @@ void mapPanel(Host &h, float height) {
 	ImGui::BeginChild("xymap", ImVec2(0, height), true);
 	ImGui::TextColored(v4(theme.accent), "32 x 32 BANK MAP");
 	ImGui::SameLine();
-	ImGui::TextDisabled("%s", haveAnalysis ? analysisLabel.c_str() : "nothing generated yet");
+	ImGui::TextDisabled("%s", haveAnalysis ? (view == 1 && haveCmp ? cmpLabel.c_str() : analysisLabel.c_str()) :
+		"nothing generated yet");
+	const xy::Analysis &mA = view == 1 && haveCmp ? cmpAn : an;
+	if (haveCmp) {
+		static const char *views[2] = {"After (current)", "Before"};
+		ImGui::AlignFirstTextHeightToWidgets();
+		ImGui::TextDisabled("Compare");
+		ImGui::SameLine();
+		seg("view", views, 2, &view);
+	}
+	else
+		view = 0;
 	static const char *maps[xy::Analysis::MAP_COUNT] = {"Fundamental", "Brightness", "Complexity", "RMS",
 		"Continuity", "HF energy", "Similarity", "Pitch"};
 	seg("map", maps, xy::Analysis::MAP_COUNT, &mapKind);
@@ -612,12 +746,12 @@ void mapPanel(Host &h, float height) {
 		std::vector<double> vals;
 		for (int x = 0; x < N; x++)
 			for (int y = 0; y < N; y++)
-				vals.push_back(an.map[mapKind][x][y]);
+				vals.push_back(mA.map[mapKind][x][y]);
 		std::sort(vals.begin(), vals.end());
 		double lo = vals[(size_t)(0.02 * (vals.size() - 1))], hi = vals[(size_t)(0.98 * (vals.size() - 1))];
 		for (int x = 0; x < N; x++)
 			for (int y = 0; y < N; y++) {
-				double t = hi > lo ? std::max(0.0, std::min(1.0, (an.map[mapKind][x][y] - lo) / (hi - lo))) : 0.5;
+				double t = hi > lo ? std::max(0.0, std::min(1.0, (mA.map[mapKind][x][y] - lo) / (hi - lo))) : 0.5;
 				// dark blue -> teal -> yellow (perceptually ordered, readable on dark and light themes)
 				float r = (float)(t < 0.5 ? 0.10 + 0.0 * t : 0.10 + 1.7 * (t - 0.5)),
 					g = (float)(0.15 + 0.75 * t), b = (float)(t < 0.5 ? 0.45 + 0.2 * t : 0.55 - 0.9 * (t - 0.5));
@@ -625,7 +759,7 @@ void mapPanel(Host &h, float height) {
 				dl->AddRectFilled(a, a + ImVec2(cell, cell), ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, 1.f)));
 			}
 		if (showEdges)
-			for (const xy::Edge &e : an.edges) {
+			for (const xy::Edge &e : mA.edges) {
 				if (!e.abrupt && !e.intentional)
 					continue;
 				if (e.dir != xy::DIR_X && e.dir != xy::DIR_Y)
@@ -673,10 +807,10 @@ void mapPanel(Host &h, float height) {
 		int cx = std::max(0, std::min(N - 1, (int)(mp.x / cell))), cy = std::max(0, std::min(N - 1, N - 1 - (int)(mp.y / cell)));
 		int f, w;
 		axisMap.toCard(cx, cy, &f, &w);
-		const xy::CellFeatures &cf = an.cells[cx][cy];
+		const xy::CellFeatures &cf = mA.cells[cx][cy];
 		ImGui::SetTooltip("X %d, Y %d -> file %d, wave %d (%s)\n%s: %.3g\nRMS %.1f dB, fundamental %.0f%%, centroid %.1f, "
 			"pitch x%d", cx + 1, cy + 1, f + 1, w + 1, axisMap.verified ? "measured mapping" : "unverified mapping",
-			xy::Analysis::mapName(mapKind), an.map[mapKind][cx][cy], cf.rmsDb, 100.0 * cf.fundamentalShare, cf.centroid,
+			xy::Analysis::mapName(mapKind), mA.map[mapKind][cx][cy], cf.rmsDb, 100.0 * cf.fundamentalShare, cf.centroid,
 			cf.pitchMultiple);
 	}
 	ImGui::SetCursorScreenPos(ImVec2(p0.x - 24.f, p0.y + side + 18.f));
@@ -684,16 +818,54 @@ void mapPanel(Host &h, float height) {
 		double lo = 1e30, hi = -1e30;
 		for (int x = 0; x < N; x++)
 			for (int y = 0; y < N; y++) {
-				lo = std::min(lo, an.map[mapKind][x][y]);
-				hi = std::max(hi, an.map[mapKind][x][y]);
+				lo = std::min(lo, mA.map[mapKind][x][y]);
+				hi = std::max(hi, mA.map[mapKind][x][y]);
 			}
 		char t[300];
 		snprintf(t, sizeof t, "%s: %.3g to %.3g (colours span the 2nd to 98th percentile, dark to bright). %s",
 			xy::Analysis::mapName(mapKind), lo, hi, axisMap.describe().c_str());
 		wrappedText(theme.textDim, t);
-		if (ImGui::CollapsingHeader("Continuity summary", ImGuiTreeNodeFlags_DefaultOpen))
-			for (size_t i = 0; i < an.summary.size(); i++)
-				wrappedText(theme.textDim, an.summary[i]);
+		if (ImGui::CollapsingHeader("Continuity summary", ImGuiTreeNodeFlags_DefaultOpen)) {
+			for (size_t i = 0; i < mA.summary.size(); i++)
+				wrappedText(theme.textDim, mA.summary[i]);
+			if (view == 0)
+				for (const std::string &line : diag.lines)
+					wrappedText(theme.textDim, line);
+			if (haveLand && view == 0 && analysisLabel == "Generated landscape")
+				for (const std::string &n : land.notices)
+					wrappedText(warnColor(), n);
+		}
+	}
+
+	// P2-2: bank sorting
+	ImGui::Separator();
+	if (ImGui::CollapsingHeader("Intelligent bank sorting")) {
+		const char *modes[bsort::MODE_COUNT];
+		for (int m = 0; m < bsort::MODE_COUNT; m++)
+			modes[m] = bsort::modeName((bsort::Mode)m);
+		ImGui::PushItemWidth(-1);
+		ImGui::Combo("##sortmode", &sortMode, modes, bsort::MODE_COUNT);
+		ImGui::PopItemWidth();
+		ImGui::Checkbox("Descending", &sortDescending);
+		ImGui::SameLine();
+		ImGui::Checkbox("Protect anchor slots", &sortProtectAnchors);
+		ImGui::Checkbox("Allow sorting a coherent landscape", &sortAllowCoherent);
+		if (sortMode == bsort::USER) {
+			slider("##pb", "Brightness", &sortPri.brightness, -1.f, 1.f, "%.2f");
+			slider("##pf", "Fundamental", &sortPri.fundamental, -1.f, 1.f, "%.2f");
+			slider("##pc", "Complexity", &sortPri.complexity, -1.f, 1.f, "%.2f");
+			slider("##pr", "RMS", &sortPri.rms, -1.f, 1.f, "%.2f");
+			slider("##pp", "Harmonic pitch", &sortPri.pitch, -1.f, 1.f, "%.2f");
+			slider("##ph", "HF energy", &sortPri.hf, -1.f, 1.f, "%.2f");
+		}
+		char sl[48];
+		snprintf(sl, sizeof sl, "Sort Bank %c", 'A' + targetBank);
+		if (uiButton(sl, ImVec2(0, 0), !h.busy))
+			scriptSort(h, sortMode, sortAllowCoherent);
+		wrappedText(theme.textDim, "Moves whole tables only: samples, names and provenance are kept exactly. Locked "
+			"slots stay. Into the staged card: Commit, Discard, Undo and Redo as usual.");
+		if (!sortNotes.empty())
+			wrappedText(theme.text, sortNotes);
 	}
 
 	// Audition: the 32 x 32 bank preview
@@ -801,8 +973,15 @@ void onDiscarded() {
 	pendingRecords.clear();
 }
 
+std::map<int, Record> redoCommitted;
+
 void onUndone() {
+	redoCommitted = committed;
 	committed = previousCommitted;
+}
+
+void onRedone() {
+	committed = redoCommitted;
 }
 
 bool used() {
@@ -831,11 +1010,15 @@ std::string sessionText() {
 		  << mappingText(r.second.mapping) << "\n";
 		o << "profile-begin\n" << r.second.profileText << "profile-end\n";
 	}
+	for (const std::string &r : sortRecords)
+		o << "sorted " << r << "\n";
 	o << "end-session\n";
 	return o.str();
 }
 
 bool loadSession(const std::string &text, std::string *error) {
+	sortRecords.clear();
+	haveCmp = false;
 	if (text.empty()) {
 		prof = xy::preset("Analogue Morph");
 		committed.clear();
@@ -918,6 +1101,11 @@ bool loadSession(const std::string &text, std::string *error) {
 			if (!xy::loadProfile(r.profileText, &check, &err))
 				return fail("committed record: " + err);
 			recs[b] = r;
+		}
+		else if (key == "sorted") {
+			std::string rest;
+			std::getline(ls, rest);
+			sortRecords.push_back(rest.size() > 1 ? rest.substr(1) : rest);
 		}
 		else if (key == "end-session") {
 			ended = true;
@@ -1002,6 +1190,79 @@ bool scriptAnchors(int id, int placement, int x, int y, int wave) {
 		}
 	sessionUsed = true;
 	return true;
+}
+
+void scriptTransition(int mode) {
+	prof.transition.mode = (xy::TransitionMode)std::max(0, std::min((int)xy::TRANSITION_MODE_COUNT - 1, mode));
+}
+
+bool scriptSort(Host &h, int mode, bool allowCoherent) {
+	if (h.busy)
+		return false;
+	h.beginStaging();
+	bsort::Options o;
+	o.mode = (bsort::Mode)mode;
+	o.descending = sortDescending;
+	o.allowCoherent = allowCoherent;
+	o.protectAnchors = sortProtectAnchors;
+	o.priorities = sortPri;
+	for (int s = 0; s < N; s++)
+		o.locked[s] = h.locked && h.locked[targetBank][s];
+	// before: the staged bank as a landscape (open axes), for the comparison maps
+	std::vector<float> beforeSamples;
+	bool present[N][N];
+	xy::fromCard(*h.staged, targetBank, axisMap, &beforeSamples, present);
+	bsort::Result r = bsort::plan(*h.staged, targetBank, o);
+	sortNotes.clear();
+	for (const std::string &n : r.notes)
+		sortNotes += (sortNotes.empty() ? "" : "\n") + n;
+	if (!r.changed) {
+		h.say(r.notes.empty() ? std::string("Not sorted") : r.notes.back(), r.refused);
+		return false;
+	}
+	bsort::apply(r, targetBank, h.staged);
+	h.sorted(targetBank, r.order);
+	std::string rec = std::string(1, (char)('A' + targetBank)) + " " + bsort::modeName(o.mode) + ":";
+	for (int i = 0; i < N; i++)
+		rec += " " + std::to_string(r.order[i] + 1);
+	sortRecords.push_back(rec);
+	sessionUsed = true;
+	std::vector<float> after;
+	xy::fromCard(*h.staged, targetBank, axisMap, &after, present);
+	xy::AxisConfig open;
+	setMapSource(after, open, open, std::string("Staged bank ") + (char)('A' + targetBank) + " after sorting");
+	xy::analyse(beforeSamples, open, open, &cmpAn);
+	cmpSamples = beforeSamples;
+	cmpLabel = std::string("Staged bank ") + (char)('A' + targetBank) + " before sorting";
+	haveCmp = true;
+	mapKind = xy::Analysis::MAP_CONTINUITY;
+	h.say(r.notes.back(), false);
+	return true;
+}
+
+void scriptSortDescending(bool d) {
+	sortDescending = d;
+}
+
+std::string lastSortNotes() {
+	return sortNotes;
+}
+
+void scriptView(int v) {
+	view = v ? 1 : 0;
+	stagedPreview.clear();
+}
+
+const xy::Analysis &comparison() {
+	return cmpAn;
+}
+
+bool haveComparison() {
+	return haveCmp;
+}
+
+const xy::Landscape &originalLandscape() {
+	return origLand;
 }
 
 void scriptClearAnchors() {

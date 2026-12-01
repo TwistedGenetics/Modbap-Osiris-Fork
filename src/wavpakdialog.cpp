@@ -120,6 +120,11 @@ std::string scriptDialogPath; // the automated GUI run answers file dialogs with
 // card: their Phase 1 records are cleared on commit (they are no longer Phase 1 tables).
 int dialogMode = 0;
 bool xyWritten[BANKS][SLOTS] = {};
+// P2-2: how the staged banks were reordered (sortOrder[b][new slot] = old slot), so the committed tables' records and
+// regeneration counts move with them; and the records after the last commit, for Redo
+int sortOrder[BANKS][SLOTS];
+pak::TableRecord recordsAfterCommit[BANKS][SLOTS];
+int regenerationBeforeCommit[BANKS][SLOTS], regenerationAfterCommit[BANKS][SLOTS];
 
 // Running budget per frame (smaller in screenshot mode so progress can be seen)
 double frameBudgetMs = 12.0;
@@ -361,6 +366,9 @@ void beginStaging() {
 			pending[b][s] = bestRecord[b][s] = pak::TableRecord();
 		}
 	memset(xyWritten, 0, sizeof xyWritten);
+	for (int b = 0; b < BANKS; b++)
+		for (int s = 0; s < SLOTS; s++)
+			sortOrder[b][s] = s;
 	staging = true;
 	haveStats = false;
 }
@@ -493,8 +501,15 @@ void commit() {
 	}
 	applyCardImage(live, *card);
 	cardChanged();
-	// The records of the committed tables become the session's (the old ones are kept for Undo)
+	// The records of the committed tables become the session's (the old ones are kept for Undo); tables moved by
+	// sorting take their records and regeneration counts with them
 	memcpy(recordsBeforeCommit, session.records, sizeof(session.records));
+	memcpy(regenerationBeforeCommit, session.regeneration, sizeof(session.regeneration));
+	for (int b = 0; b < BANKS; b++)
+		for (int s = 0; s < SLOTS; s++) {
+			session.records[b][s] = recordsBeforeCommit[b][sortOrder[b][s]];
+			session.regeneration[b][s] = regenerationBeforeCommit[b][sortOrder[b][s]];
+		}
 	for (int b = 0; b < BANKS; b++)
 		for (int s = 0; s < SLOTS; s++)
 			if (pending[b][s].used && staged.slots[b][s].filled)
@@ -504,6 +519,8 @@ void commit() {
 			if (xyWritten[b][s])
 				session.records[b][s] = pak::TableRecord(); // a landscape table: its record is the intelligence session's
 	intel::onCommitted(staged);
+	memcpy(recordsAfterCommit, session.records, sizeof(session.records));
+	memcpy(regenerationAfterCommit, session.regeneration, sizeof(session.regeneration));
 	committed = std::move(transaction);
 	staging = false;
 	int n = 0;
@@ -535,6 +552,7 @@ void undoCommit() {
 	applyCardImage(live, *card);
 	cardChanged();
 	memcpy(session.records, recordsBeforeCommit, sizeof(session.records));
+	memcpy(session.regeneration, regenerationBeforeCommit, sizeof(session.regeneration));
 	intel::onUndone();
 	setMessage("Undone: the card is back as it was before the commit.");
 }
@@ -1718,6 +1736,25 @@ void reviewPanel(float height) {
 	ImGui::EndChild();
 }
 
+void redoCommit() {
+	if (!committed || !committed->canRedo())
+		return;
+	osiris::Card *card = cardGet();
+	pak::CardImage live = cardImage(*card);
+	std::string error;
+	if (!committed->redo(live, &error)) {
+		setMessage("Can't redo: " + error, true);
+		return;
+	}
+	cardSnapshot("Redo Generate WavPak");
+	applyCardImage(live, *card);
+	cardChanged();
+	memcpy(session.records, recordsAfterCommit, sizeof(session.records));
+	memcpy(session.regeneration, regenerationAfterCommit, sizeof(session.regeneration));
+	intel::onRedone();
+	setMessage("Redone: the committed change is back on the card.");
+}
+
 intel::Host intelligenceHost() {
 	intel::Host h;
 	h.library = &session.library;
@@ -1732,6 +1769,26 @@ intel::Host intelligenceHost() {
 		xyWritten[b][s] = true;
 		pending[b][s] = pak::TableRecord();
 		outcomes[b][s] = pak::SlotOutcome();
+	};
+	h.sorted = [](int b, const int *order) {
+		// everything the window keeps per staged slot moves with its table
+		int prevOrder[SLOTS];
+		pak::TableRecord prevPending[SLOTS], prevBest[SLOTS];
+		bool prevXy[SLOTS];
+		std::vector<pak::SlotOutcome> prevOut(outcomes[b], outcomes[b] + SLOTS);
+		for (int s = 0; s < SLOTS; s++) {
+			prevOrder[s] = sortOrder[b][s];
+			prevPending[s] = pending[b][s];
+			prevBest[s] = bestRecord[b][s];
+			prevXy[s] = xyWritten[b][s];
+		}
+		for (int s = 0; s < SLOTS; s++) {
+			sortOrder[b][s] = prevOrder[order[s]];
+			pending[b][s] = prevPending[order[s]];
+			bestRecord[b][s] = prevBest[order[s]];
+			xyWritten[b][s] = prevXy[order[s]];
+			outcomes[b][s] = prevOut[order[s]];
+		}
 	};
 	return h;
 }
@@ -1786,7 +1843,7 @@ void actionBar() {
 	float bw = 150.f;
 	ImGui::AlignFirstTextHeightToWidgets();
 	std::string m = message;
-	float room = right - 3 * bw - 40.f - ImGui::GetCursorPosX();
+	float room = right - 4 * bw - 40.f - ImGui::GetCursorPosX();
 	if (ImGui::CalcTextSize(m.c_str()).x > room) {
 		while (!m.empty() && ImGui::CalcTextSize((m + "...").c_str()).x > room)
 			m.pop_back();
@@ -1798,9 +1855,12 @@ void actionBar() {
 		ImGui::TextDisabled("%s", m.c_str());
 	if (ImGui::IsItemHovered() && m != message)
 		ImGui::SetTooltip("%s", message.c_str());
-	ImGui::SameLine(right - 3 * bw - 2 * ImGui::GetStyle().ItemSpacing.x);
+	ImGui::SameLine(right - 4 * bw - 3 * ImGui::GetStyle().ItemSpacing.x);
 	if (uiButton("Undo Commit", ImVec2(bw, 0), committed && committed->canUndo() && !staging))
 		undoCommit();
+	ImGui::SameLine();
+	if (uiButton("Redo Commit", ImVec2(bw, 0), committed && committed->canRedo() && !staging))
+		redoCommit();
 	ImGui::SameLine();
 	if (uiButton("Discard", ImVec2(bw, 0), staging && !running()))
 		discard();
@@ -2102,6 +2162,11 @@ bool wavpakIntelligenceGenerate() {
 void wavpakIntelligenceAnalyseStaged(int bank) {
 	intel::Host h = intelligenceHost();
 	intel::scriptAnalyseStaged(h, bank);
+}
+
+bool wavpakIntelligenceSort(int mode, bool allowCoherent) {
+	intel::Host h = intelligenceHost();
+	return intel::scriptSort(h, mode, allowCoherent);
 }
 
 pak::CardImage wavpakStagedImage() {

@@ -334,6 +334,10 @@ void analyse(const std::vector<float> &samples, const AxisConfig &x, const AxisC
 /** Which cells of a landscape are anchors (for analyse()) */
 std::vector<bool> anchorMask(const Landscape &l);
 
+/** The edge distance between two waves (level difference + |RMS difference| + 10 (1 - aligned correlation)), with
+their features (analyseWave) */
+double waveDistance(const float *a, const float *b, const CellFeatures &fa, const CellFeatures &fb);
+
 /** Crossfade dip between two waves (dB, <= 0): min over t of E((1-t)a + t b) / ((1-t) E(a) + t E(b)), t in 0..1 */
 double crossfadeDipDb(const float *a, const float *b);
 

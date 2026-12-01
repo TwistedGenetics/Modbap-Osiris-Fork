@@ -828,6 +828,107 @@ void addIntelligenceSteps() {
 	add([] {
 		check(!wavpakStaging() && cardImage(*cardGet()).fingerprint() == p2Before.fingerprint(),
 			"Discard left the card unchanged");
+		// P2-1a: the ROM A row again, Original then Adaptive source transitions
+		intel::scriptClearAnchors();
+		intel::scriptAnchors(p2Snapshot, 1, 0, 0, 0);
+		click("transition:Original");
+		click("Generate Landscape into Bank B");
+	}, idle, "");
+	static int p2OriginalNear = 0;
+	add([] {
+		p2OriginalNear = intel::analysis().nearAnchorAbruptCount;
+		report << "      Original: " << p2OriginalNear << " abrupt steps out of the anchor row, "
+		       << intel::analysis().abruptCount << " within the landscape\n";
+		click("transition:Adaptive");
+		click("Generate Landscape into Bank B");
+	}, idle, "p2-09-transition-adaptive");
+	add([] {
+		const xy::Analysis &an = intel::analysis();
+		check(an.abruptCount == 0 && an.nearAnchorAbruptCount < p2OriginalNear / 2, "P2-1a Adaptive transitions: " +
+			std::to_string(an.nearAnchorAbruptCount) + " abrupt steps out of the anchor row (Original " +
+			std::to_string(p2OriginalNear) + "), " + std::to_string(an.abruptCount) + " within the landscape");
+		check(intel::haveComparison() && intel::comparison().nearAnchorAbruptCount == p2OriginalNear,
+			"the Before view is the Original result");
+		pak::CardImage st = wavpakStagedImage();
+		bool exact = true;
+		for (const xy::Anchor &a : intel::profile().anchors) {
+			int f, w;
+			intel::mapping().toCard(a.x, a.y, &f, &w);
+			if (f != 2)
+				exact = exact && memcmp(&st.slots[1][f].samples[(size_t)w * 256], a.wave.data(), 256 * 4) == 0;
+		}
+		check(exact, "P2-1a: every protected source wave is still bit for bit in the staged card");
+		click("view:Before");
+	}, idle, "p2-10-transition-before");
+	addCapture("p2-transition-before", [] {
+		playVolume = -12.f;
+		playFrequency = 220.f;
+		captureExpectF0 = 220.0;
+		intel::scriptAudition(10.f, 2.f, true);
+		intel::scriptView(1);
+		playEnabled = true;
+	}, [](const AudioMeasure &m) {
+		double match = cosine(m.harm, waveHarmonics(intel::originalLandscape().wave(10, 2)));
+		check(!m.silent() && match > 0.99, "A/B audition, Before: plays the Original landscape (match " + std::to_string(match) + ")");
+	});
+	addCapture("p2-transition-after", [] { intel::scriptView(0); }, [](const AudioMeasure &m) {
+		double match = cosine(m.harm, waveHarmonics(intel::landscape().wave(10, 2)));
+		double other = cosine(waveHarmonics(intel::landscape().wave(10, 2)), waveHarmonics(intel::originalLandscape().wave(10, 2)));
+		check(!m.silent() && match > 0.99 && other < 0.999, "A/B audition, After: plays the smoothed landscape (match " +
+			std::to_string(match) + "; the two differ there: " + std::to_string(other) + ")");
+	});
+	// P2-2: sorting the staged landscape bank (regenerated without anchors: every file holding an anchor wave is
+	// protected from sorting, which the unit tests cover)
+	add([] {
+		playEnabled = false;
+		intel::scriptClearAnchors();
+		click("Generate Landscape into Bank B");
+	}, idle, "");
+	add([] {
+		check(!wavpakIntelligenceSort(1 /* brightness */, false) && intel::lastSortNotes().find("coherent") != std::string::npos,
+			"P2-2: sorting a coherent landscape is refused by default");
+		p2Staged = wavpakStagedImage();
+		intel::scriptSortDescending(true); // bright to dark: the reverse of how this landscape runs
+		check(wavpakIntelligenceSort(1, true), "P2-2: allowed explicitly, brightness order (descending) applied");
+		intel::scriptSortDescending(false);
+	}, idle, "p2-11-sorted-brightness");
+	add([] {
+		pak::CardImage st = wavpakStagedImage();
+		std::vector<uint64_t> a, b;
+		for (int f = 0; f < 32; f++) {
+			if (p2Staged.slots[1][f].filled)
+				a.push_back(qa::pcmHash(qa::canonicalPcm(p2Staged.slots[1][f].samples)));
+			if (st.slots[1][f].filled)
+				b.push_back(qa::pcmHash(qa::canonicalPcm(st.slots[1][f].samples)));
+		}
+		std::sort(a.begin(), a.end());
+		std::sort(b.begin(), b.end());
+		check(a == b, "P2-2: every table kept exactly, none lost or duplicated");
+		check(st.slots[1][2].samples == p2Staged.slots[1][2].samples, "P2-2: the locked slot B3 kept its table");
+		check(intel::lastSortNotes().find("degraded") != std::string::npos || intel::lastSortNotes().find("->") != std::string::npos,
+			"P2-2: before/after numbers reported: " + intel::lastSortNotes().substr(0, 160));
+		check(wavpakIntelligenceSort(6 /* smooth XY */, true), "P2-2: smooth-XY sorting finds a better order again");
+		click("map:Continuity");
+	}, idle, "p2-12-sorted-smooth");
+	add([] {
+		p2Staged = wavpakStagedImage();
+		click("Commit to Card");
+	}, idle, "");
+	add([] { click("Replace and Commit"); }, idle, "");
+	add([] {
+		check(cardImage(*cardGet()).fingerprint() == p2Staged.fingerprint(), "P2-2: the sorted bank committed");
+		click("Undo Commit");
+	}, idle, "");
+	add([] {
+		check(cardImage(*cardGet()).fingerprint() == p2Before.fingerprint(), "P2-2: Undo restores the original bank exactly");
+		click("Redo Commit");
+	}, idle, "");
+	add([] {
+		check(cardImage(*cardGet()).fingerprint() == p2Staged.fingerprint(), "Redo puts the sorted bank back");
+		click("Undo Commit");
+	}, idle, "");
+	add([] {
+		check(cardImage(*cardGet()).fingerprint() == p2Before.fingerprint(), "and Undo again restores the original");
 		wavpakSetMode(0);
 		click("Close");
 	}, [] { return idle() && !wavpakDialogOpen(); }, "");
