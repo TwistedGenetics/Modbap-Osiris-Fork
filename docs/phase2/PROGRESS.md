@@ -93,6 +93,18 @@ The timings are on a Linux x86-64 container, for the whole landscape of 1024 wav
   - Discard leaving the card unchanged;
   - the legacy 8 × 8 Grid XY View preview (match 1.000).
 
+**CI evidence on macOS arm64** (run on `d92aaf2`):
+- `landscape_test`: 182 checks, 0 failed.
+- `analyse.py selftest`: 4 of 4 hypotheses recovered.
+- **Cross-platform:** the 14 preset landscapes (14 × 262,144 samples of exported PCM) are **identical** on macOS arm64 and Linux x86-64: 0 samples differ (`p2-cross-platform.txt`).
+- The Linux GUI job (four MacBook sizes) passed.
+- **CI run 46686518463 on `f045cf1`: every job passed.**
+  - The macOS full GUI run (Phase 1 + Phase 2): 82 PASS, `RESULT: PASS`.
+  - The Linux runs at 1280×800, 1440×900, 1512×982 and 1728×1117: `RESULT: PASS`.
+  - The cross-platform landscape comparison: 0 PCM steps.
+  - Evidence is in `ci-results/dev/osiris-phase2`: `phase2/` holds the preset profiles, maps, edges and `osiris-diagnostic-wavpak.zip`; the `p2-*.png` screenshots are there too.
+- The first macOS full run failed two Phase 2 checks. The window was selecting an older, partly blanked source captured earlier in the same run, so the GUI steps now reload the test bank and select the source they capture. This was reproduced and fixed locally in the same full mode at 1024×653.
+
 **Diagnostic WavPak**
 - 128 files and a manifest. `analyse.py selftest` recovers all four simulated hypotheses (X = file or wave; linear, equal-power or stepped crossfades).
 
