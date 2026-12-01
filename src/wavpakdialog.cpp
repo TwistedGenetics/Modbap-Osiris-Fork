@@ -559,9 +559,24 @@ void stepSelection(int dir) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Drawing helpers
 
+/** SameLine if an item `width` wide still fits on this line (leaving `reserve` at the right), else a new line */
+void flow(float width, float spacing = -1.f, float reserve = 0.f) {
+	ImGui::SameLine(0, spacing);
+	if (ImGui::GetCursorPosX() + width > ImGui::GetWindowContentRegionMax().x - reserve)
+		ImGui::NewLine();
+}
+
+float buttonWidth(const char *label) {
+	return ImGui::CalcTextSize(label, NULL, true).x + ImGui::GetStyle().FramePadding.x * 2.f;
+}
+
 void rowLabel(const char *label, float column = 150.f) {
 	ImGui::AlignFirstTextHeightToWidgets();
 	ImGui::TextDisabled("%s", label);
+	// Narrow panels: the label's own width, so the control keeps its room
+	float w = ImGui::GetWindowContentRegionMax().x;
+	if (w < 420.f)
+		column = std::min(column, ImGui::CalcTextSize(label).x + 12.f + ImGui::GetStyle().WindowPadding.x);
 	ImGui::SameLine(column);
 }
 
@@ -746,13 +761,16 @@ void spectrumView(ImVec2 size) {
 // Panels
 
 void headerRow() {
+	const float closeW = 90.f;
+	const float reserve = closeW + ImGui::GetStyle().ItemSpacing.x;
+	float firstRowY = ImGui::GetCursorPosY();
 	ImGui::AlignFirstTextHeightToWidgets();
 	ImGui::TextColored(v4(theme.accent), "GENERATE WAVPAK");
-	ImGui::SameLine(0, 24);
 	// Pack name
 	static char packName[48];
 	if (strcmp(packName, session.profile.name.c_str()) != 0 && !ImGui::IsAnyItemActive())
 		snprintf(packName, sizeof(packName), "%s", session.profile.name.c_str());
+	flow(ImGui::CalcTextSize("Pack").x + 178.f, 20.f, reserve);
 	ImGui::AlignFirstTextHeightToWidgets();
 	ImGui::TextDisabled("Pack");
 	ImGui::SameLine();
@@ -761,14 +779,14 @@ void headerRow() {
 		session.profile.name = packName;
 	ImGui::PopItemWidth();
 	// Master seed
-	ImGui::SameLine(0, 18);
-	ImGui::AlignFirstTextHeightToWidgets();
-	ImGui::TextDisabled("Master seed");
-	ImGui::SameLine();
 	if (seedShown != session.profile.masterSeed) {
 		snprintf(seedBuf, sizeof(seedBuf), "%s", seeds::toHex(session.profile.masterSeed).c_str());
 		seedShown = session.profile.masterSeed;
 	}
+	flow(ImGui::CalcTextSize("Master seed").x + 158.f + buttonWidth("Randomise Seed"), 16.f, reserve);
+	ImGui::AlignFirstTextHeightToWidgets();
+	ImGui::TextDisabled("Master seed");
+	ImGui::SameLine();
 	ImGui::PushItemWidth(150);
 	if (ImGui::InputText("##seed", seedBuf, sizeof(seedBuf), ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_CharsUppercase)) {
 		uint64_t v;
@@ -783,11 +801,11 @@ void headerRow() {
 		session.profile.masterSeed = seeds::fromEntropy();
 		used = true;
 	}
-	ImGui::SameLine(0, 18);
+	flow(ImGui::CalcTextSize("Cross-bank diversity").x + 30.f, 16.f, reserve);
 	ImGui::Checkbox("Cross-bank diversity", &session.profile.crossBankDiversity);
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("Also compare each table with the other banks when rejecting near-duplicates");
-	ImGui::SameLine(0, 18);
+	flow(buttonWidth("Load Vol. 1 Pack"), 16.f, reserve);
 	if (uiButton("Load Vol. 1 Pack", ImVec2(0, 0), !running())) {
 		uint64_t seed = session.profile.masterSeed;
 		int ids[BANKS];
@@ -799,11 +817,13 @@ void headerRow() {
 			session.profile.banks[b].sourceId = ids[b];
 		setMessage("Loaded the Jungle & DnB Vol. 1 bank layout (your seed and sources kept)");
 	}
-	// Close on the right
-	float closeW = 90.f;
-	ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - closeW);
+	// Close at the right of the first row
+	float after = ImGui::GetCursorPosY();
+	ImGui::SameLine();
+	ImGui::SetCursorPos(ImVec2(ImGui::GetWindowContentRegionMax().x - closeW, firstRowY));
 	if (uiButton("Close", ImVec2(closeW, 0), !running()))
 		ImGui::CloseCurrentPopup();
+	ImGui::SetCursorPosY(std::max(after, ImGui::GetCursorPosY()));
 }
 
 void sourcesPanel(float height) {
@@ -921,8 +941,10 @@ void recipesSection(pak::BankProfile &b) {
 		ImGui::PushID((int)i);
 		ImGui::AlignFirstTextHeightToWidgets();
 		ImGui::Text("%s", gen::typeName(r.type));
-		ImGui::SameLine(110);
-		ImGui::PushItemWidth(std::max(120.f, ImGui::GetContentRegionAvailWidth() - 120.f));
+		float nameCol = std::min(110.f, ImGui::GetContentRegionAvailWidth() * 0.28f);
+		ImGui::SameLine(nameCol);
+		float tail = buttonWidth("Ranges") + buttonWidth("x") + 2 * ImGui::GetStyle().ItemSpacing.x;
+		ImGui::PushItemWidth(std::max(50.f, ImGui::GetContentRegionAvailWidth() - tail));
 		if (b.exactCounts)
 			intSlider("##count", "Tables", &r.count, 0, 32);
 		else
@@ -1193,15 +1215,17 @@ void bankPanel(float height) {
 	pak::BankProfile &b = session.profile.banks[bankTab];
 	ImGui::PushID(bankTab);
 	ImGui::BeginChild("bankScroll", ImVec2(0, 0), false);
+	bool narrow = ImGui::GetContentRegionAvailWidth() < 440.f;
 	ImGui::Checkbox("Generate this bank", &b.enabled);
 	ImGui::SameLine(0, 14);
 	char name[48];
 	snprintf(name, sizeof(name), "%s", b.name.c_str());
-	ImGui::PushItemWidth(std::max(120.f, ImGui::GetContentRegionAvailWidth() * 0.4f));
+	ImGui::PushItemWidth(narrow ? -1.f : std::max(120.f, ImGui::GetContentRegionAvailWidth() * 0.4f));
 	if (ImGui::InputText("##name", name, sizeof(name)))
 		b.name = name;
 	ImGui::PopItemWidth();
-	ImGui::SameLine();
+	if (!narrow)
+		ImGui::SameLine();
 	ImGui::PushItemWidth(-1);
 	intSlider("##tables", "Tables", &b.tables, 1, 32);
 	ImGui::PopItemWidth();
@@ -1217,10 +1241,11 @@ void bankPanel(float height) {
 	rowLabel("Starting profile");
 	float pad = ImGui::GetStyle().FramePadding.x * 2.f, sp = ImGui::GetStyle().ItemSpacing.x;
 	float buttons = ImGui::CalcTextSize("Apply").x + ImGui::CalcTextSize("Copy to All").x + 2 * pad + 2 * sp;
-	ImGui::PushItemWidth(std::max(110.f, ImGui::GetContentRegionAvailWidth() - buttons));
+	ImGui::PushItemWidth(narrow ? -1.f : std::max(40.f, ImGui::GetContentRegionAvailWidth() - buttons));
 	ImGui::Combo("##profile", &pick[bankTab], cn.data(), (int)cn.size(), 14);
 	ImGui::PopItemWidth();
-	ImGui::SameLine();
+	if (!narrow)
+		ImGui::SameLine();
 	if (uiButton("Apply")) {
 		int keepSource = b.sourceId, keepTables = b.tables;
 		bool keepEnabled = b.enabled;
@@ -1249,7 +1274,7 @@ void bankPanel(float height) {
 		setMessage("Bank " + std::string(1, (char)('A' + bankTab)) + "'s settings copied to the other banks (names and sources kept)");
 	}
 	rowLabel("Save as custom");
-	ImGui::PushItemWidth(std::max(110.f, ImGui::GetContentRegionAvailWidth() - ImGui::CalcTextSize("Save Profile").x - pad - sp));
+	ImGui::PushItemWidth(std::max(40.f, ImGui::GetContentRegionAvailWidth() - ImGui::CalcTextSize("Save Profile").x - pad - sp));
 	ImGui::InputText("##customName", customName, sizeof(customName));
 	ImGui::PopItemWidth();
 	ImGui::SameLine();
@@ -1476,14 +1501,14 @@ void slotDetails() {
 	bool b1 = uiButton(session.locked[selB][selS] ? "Unlock Slot" : "Lock Slot");
 	if (b1)
 		session.locked[selB][selS] = !session.locked[selB][selS];
-	ImGui::SameLine();
+	flow(buttonWidth("Regenerate Slot"));
 	bool all[BANKS] = {false, false, false, false};
 	all[selB] = true;
 	if (uiButton("Regenerate Slot", ImVec2(0, 0), !running() && !session.locked[selB][selS])) {
 		std::vector<std::pair<int, int>> one(1, std::make_pair(selB, selS));
 		startRun(all, one, true, "Regenerating " + slotName(selB, selS));
 	}
-	ImGui::SameLine();
+	flow(buttonWidth("Regenerate Bank"));
 	if (uiButton("Regenerate Bank", ImVec2(0, 0), !running())) {
 		std::vector<std::pair<int, int>> slots;
 		for (int s = 0; s < session.profile.banks[selB].tables; s++)
@@ -1494,7 +1519,7 @@ void slotDetails() {
 	if (staging && o.status == pak::SlotOutcome::FAILED) {
 		if (uiButton("Accept Best Valid Candidate", ImVec2(0, 0), o.canAcceptBest()))
 			acceptBest(selB, selS);
-		ImGui::SameLine();
+		flow(buttonWidth("Leave Slot As It Was"));
 		if (uiButton("Leave Slot As It Was"))
 			leaveSlot(selB, selS);
 	}
@@ -1521,10 +1546,17 @@ void unresolvedPanel() {
 	ImGui::TextWrapped("%s", list.c_str());
 	ImGui::TextDisabled("%d rejected only for similarity, %d with no structurally valid candidate (!)", similar, structural);
 	bool banks[BANKS] = {true, true, true, true};
-	float w3 = (ImGui::GetContentRegionAvailWidth() - 2 * ImGui::GetStyle().ItemSpacing.x) / 3.f;
+	// Three to a row where they fit, else two
+	int cols = ImGui::GetContentRegionAvailWidth() >= 3 * (buttonWidth("Cancel Generation") + 8.f) ? 3 : 2;
+	float w3 = floorf((ImGui::GetContentRegionAvailWidth() - (cols - 1) * ImGui::GetStyle().ItemSpacing.x) / cols);
+	int col = 0;
+	auto next = [&]() {
+		if (++col % cols)
+			ImGui::SameLine();
+	};
 	if (uiButton("Retry Unresolved", ImVec2(w3, 0), !running()))
 		startRun(banks, u, true, "Retrying unresolved slots");
-	ImGui::SameLine();
+	next();
 	if (uiButton("Retry Stronger", ImVec2(w3, 0), !running())) {
 		pak::PackProfile stronger = session.profile;
 		for (pak::BankProfile &b : stronger.banks) {
@@ -1533,7 +1565,7 @@ void unresolvedPanel() {
 		}
 		startRun(banks, u, true, "Retrying with 25% stronger mutation", &stronger);
 	}
-	ImGui::SameLine();
+	next();
 	if (uiButton("Accept Best Valid", ImVec2(w3, 0), similar > 0)) {
 		int n = 0;
 		for (const std::pair<int, int> &x : u)
@@ -1541,6 +1573,7 @@ void unresolvedPanel() {
 		setMessage("Accepted the best structurally valid candidate in " + std::to_string(n) + " slot(s); " +
 			std::to_string(structural) + " slot(s) had none and stay unresolved");
 	}
+	next();
 	// Changing the diversity requirement is the user's explicit choice, one step at a time, for the banks involved
 	std::set<int> involved;
 	for (const std::pair<int, int> &x : u)
@@ -1559,13 +1592,13 @@ void unresolvedPanel() {
 		}
 		setMessage("Diversity changed by you: bank " + what + ". Retry Unresolved to use it.");
 	}
-	ImGui::SameLine();
+	next();
 	if (uiButton("Leave Them Empty", ImVec2(w3, 0))) {
 		for (const std::pair<int, int> &x : u)
 			leaveSlot(x.first, x.second);
 		setMessage("Unresolved slots left as they were on the card");
 	}
-	ImGui::SameLine();
+	next();
 	if (uiButton("Cancel Generation", ImVec2(w3, 0)))
 		discard();
 }
@@ -1581,14 +1614,14 @@ void auditionPanel() {
 		hearing = h == 0 ? HEAR_GENERATED : HEAR_SOURCE;
 		previewKey = 0;
 	}
-	ImGui::SameLine();
+	flow(70.f);
 	bool playing = playEnabled;
 	if (uiButton(playing ? "Stop" : "Play", ImVec2(70, 0), true, playing))
 		playEnabled = !playEnabled;
-	ImGui::SameLine();
+	flow(buttonWidth("< Prev"));
 	if (uiButton("< Prev"))
 		stepSelection(-1);
-	ImGui::SameLine();
+	flow(buttonWidth("Next >"));
 	if (uiButton("Next >"))
 		stepSelection(1);
 	float avail = ImGui::GetContentRegionAvailWidth();
@@ -1651,20 +1684,20 @@ void actionBar() {
 	else {
 		if (uiButton("Generate All 128", ImVec2(0, 0), canRun, true))
 			startRun(all, std::vector<std::pair<int, int>>(), false, "Generating all four banks");
-		ImGui::SameLine();
 		char label[32];
 		snprintf(label, sizeof(label), "Generate Bank %c", 'A' + bankTab);
+		flow(buttonWidth(label));
 		bool one[BANKS] = {false, false, false, false};
 		one[bankTab] = true;
 		if (uiButton(label, ImVec2(0, 0), canRun))
 			startRun(one, std::vector<std::pair<int, int>>(), false, std::string("Generating bank ") + (char)('A' + bankTab));
-		ImGui::SameLine();
 		std::vector<std::pair<int, int>> sel;
 		for (int b = 0; b < BANKS; b++)
 			for (int s = 0; s < SLOTS; s++)
 				if (multi[b][s] || (b == selB && s == selS))
 					sel.push_back(std::make_pair(b, s));
 		snprintf(label, sizeof(label), "Generate %d Selected", (int)sel.size());
+		flow(buttonWidth(label));
 		if (uiButton(label, ImVec2(0, 0), canRun))
 			startRun(all, sel, false, "Generating selected slots");
 	}
@@ -1841,8 +1874,8 @@ void wavpakRenderDialog() {
 	float barH = ImGui::GetItemsLineHeightWithSpacing() * 2.f + 6.f;
 	float bodyH = ImGui::GetContentRegionAvail().y - barH - spacing;
 	float W = ImGui::GetContentRegionAvailWidth();
-	float leftW = clampf(W * 0.21f, 250.f, 330.f);
-	float rightW = clampf(W * 0.38f, 420.f, 640.f);
+	float leftW = clampf(W * 0.21f, 220.f, 330.f);
+	float rightW = clampf(W * 0.38f, 350.f, 640.f);
 	float midW = W - leftW - rightW - 2 * ImGui::GetStyle().ItemSpacing.x;
 
 	ImGui::BeginChild("left", ImVec2(leftW, bodyH), false);

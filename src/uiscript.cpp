@@ -34,8 +34,14 @@ bool uiScriptClick(const char *label, bool enabled) {
 	// A window appearing (auto-sized popups) isn't laid out on its first frames: wait for the button to be on screen,
 	// as a person would, and only report it if it never is
 	static int notVisible = 0;
-	if (!visible && ++notVisible < 30)
-		return false;
+	if (!visible) {
+		// Scrolled out of view inside a scrolling panel: scroll to it, as a person would
+		bool vertical = a.x >= clip.Min.x - 0.5f && b.x <= clip.Max.x + 0.5f;
+		if (vertical && ImGui::GetScrollMaxY() > 0.f)
+			ImGui::SetScrollFromPosY(a.y - w->Pos.y + (b.y - a.y) * 0.5f, 0.5f);
+		if (++notVisible < 30)
+			return false;
+	}
 	notVisible = 0;
 	queue.pop_front();
 	events.push_back(UiScriptEvent{label, enabled, visible, a.x, a.y, b.x, b.y});

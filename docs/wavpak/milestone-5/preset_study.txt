@@ -1,0 +1,20 @@
+1. Diversity presets (every bank set to the preset)
+pack                         preset    accepted unresolved    (valid)  cand.   near  exact      far   checks       ms
+Vol. 1 (random synthesis)    Off            128          0          0    128      0      0        0        0      160
+Vol. 1 (random synthesis)    Related        128          0          0    131      3      0        0        0      192
+Vol. 1 (random synthesis)    Balanced       126          2          2    155     29      0        0        0      172
+Vol. 1 (random synthesis)    Diverse        120          8          8    206     86      0        0        0      304
+Vol. 1 (random synthesis)    Strict         114         14         14    271    157      0        0        0      362
+one source, Moderate         Off            128          0          0    128      0      0        0        0      544
+one source, Moderate         Related        128          0          0    128      0      0        0        0      546
+one source, Moderate         Balanced       128          0          0    180     52      0        0        0      773
+one source, Moderate         Diverse         87         41         41    540    453      0        0        0     2426
+one source, Moderate         Strict          38         90         90    846    808      0        0        0     3615
+
+2. Distance from the source by mutation mode (128 tables, one source, diversity Off)
+mode                p10   median      p90      max     fail under 0.35
+Subtle            0.012    0.024    0.039    0.058        0    128/128
+Moderate          0.040    0.084    0.162    0.282        0    128/128
+Aggressive        0.188    0.353    0.527    0.708        0     64/128
+Experimental      0.306    0.470    0.632    0.784        0     23/128
+Hybrid            0.275    0.467    0.634    0.748        0     29/128

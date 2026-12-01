@@ -800,3 +800,99 @@ Some vintage differences between builds are not whole quantisation levels; they 
 - **other:** neither.
 
 It runs in the CI study on the Mac. Linux (gcc and clang) has no such samples; the Mac results are in `milestone-4/os018-macos.txt` and the progress report.
+
+### Decision and result (Milestone 5)
+
+The product owner authorised the strict-flags option for Milestone 5. Since `b981da6` the Makefile builds the DSP translation units (`generator.cpp`, `wtprocess.cpp`, `mutation.cpp`, `quality.cpp`, `wavpak.cpp`, `snapshot.cpp`, `seeds.cpp`, `pffft.c`) with `-O3` and without `-ffast-math` (`DSP_FLAGS`); the rest of the app keeps its flags. The unit tests that exercise DSP code are built the same way, and CI's app-flags check now requires byte identity.
+
+Apple Silicon, Apple clang 17, CI run 46634952783 (`milestone-5/b981da6-os018-macos.txt`):
+
+| Configuration | v1 vs build 11 source (same flags) | v1 vs O2 | v2, mutation, packs vs O2 | vintage vs O2 | v2 time per table | 128 tables, v2 | pffft forward |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O2 | identical | — | — | — | 0.77 ms | 99 ms | −134.9 dB |
+| app (fast-math, before) | Bell differs (6 tables) | 134 tables > 1 step | within ±1 | 522 samples beyond ±1 (OS-019) | 0.57 ms | 73 ms | −134.1 dB |
+| **strict -O3 (now)** | **identical** | **identical** | **identical (1,028 of 1,028)** | **identical (204 of 204)** | 0.70 ms | 90 ms | −134.9 dB |
+
+Strict `-O3` costs about 0.13 ms per table against fast-math on Apple Silicon (17 ms for a 128-table pack) and is still faster than the O2 reference. On Linux the three are within noise. OS-018 and OS-019 are both gone: no Bell difference and no vintage sample off its grid. Cross-platform, version 2 stays within ±1 step between Apple Silicon and Linux on every clean table (`milestone-5/b981da6-cross-platform-v2.txt`).
+
+**What remains different, and why it can't be closed.** The *source* compatibility above is complete: today's code, built as the app builds it, gives exactly what build 11's source gives built the same way. The *released build 11 binary* is another matter. It was compiled with fast-math by an older Apple clang on a `macos-14` runner, and its output depends on how that compiler reassociated the sums; it has no headless mode, so CI can't capture what it produced. Version 1 tables from the new app can therefore differ from tables a user made with the old binary by the same amounts fast-math moves them (up to the "app vs O2" row above: most tables within a few steps, Bell further). They are equally valid tables; they are not bit-for-bit the old ones. A user who needs an old table exactly should keep the WAV they exported. This is the only remaining caveat and is recorded as OS-020 in the progress report.
+
+---
+
+## 16. Milestone 5: the window's settings, unresolved slots, sessions
+
+The Generate WavPak window (`wavpakdialog.cpp`) adds no DSP of its own. Every control writes a field of `pak::BankProfile`, `pak::PackProfile` or `pak::Session` that the engine reads; settings that don't apply to a bank (normalisation and vintage for a bank with no synthesised tables) are hidden rather than shown without effect. Below are the additions to the engine the window needed. All are **ours**.
+
+### 16.1 Generation modes
+
+| Mode | Profile | Notes |
+| --- | --- | --- |
+| Random | `source = SYNTHESIS` | the recipes only |
+| Exact source | `source = SOURCE`, `exactSource` | every operation 0, preservation 1; duplicates kept (§12) |
+| Subtle / Moderate / Aggressive | `mutation` = preset | `evo::subtle/moderate/aggressive` (§10) |
+| Experimental | `mutation = EXPERIMENTAL` | new preset, below |
+| Hybrid | `source = HYBRID` | hybrid synthesis with the bank's recipes (§10) |
+| Custom | `customMutation`, `custom[8]` | the eight operation strengths (response 05, M3-4) |
+
+A "tables from the source" slider below a source mode moves the bank between `SOURCE` and `MIXED` (the rest from the recipes).
+
+**Experimental preset:** amplitude 0.9, phase 0.9, envelope 0.9, tilt 0.8, add/remove 0.85, formant 0.9, nonlinear 0.85, movement 1.0, preservation 0. It sits beyond Aggressive (0.7/0.6/0.8/0.6/0.6/0.7/0.6, movement 0.8) on every operation. The per-slot strength range still scales it; operations are clamped at 1.
+
+**New per-bank settings passed to `evo::Mutation`** (`pak::bankMutation`): protected harmonics (`protectedHarmonics`, 1–127), protected keyframes (`protectKeyframes`), and the gain rule (`gain`: source level, source RMS, source peak, normalised). Each is tested to change the tables when set (`wavpak_engine_test`, "settings reach the DSP"). They are written to profiles and provenance only when used, so profiles and provenance that don't use them read exactly as before.
+
+### 16.2 Diversity presets
+
+Presets set `rejectNear`, `nearScore`, `nearCorrelation` and the new `sourceMaxScore`; **exact-duplicate rejection is a separate setting no preset touches.** Custom keeps the user's values; moving any diversity slider switches the bank to Custom.
+
+| Preset | Near-duplicates | Near score below | and correlation above | Furthest from the source |
+| --- | --- | --- | --- | --- |
+| Off | not rejected (still measured) | — | — | off |
+| Related | rejected | 0.02 | 0.995 | 0.35 |
+| Balanced (default) | rejected | 0.05 | 0.98 | off |
+| Diverse | rejected | 0.10 | 0.95 | off |
+| Strict | rejected | 0.18 | 0.90 | off |
+
+Balanced is Milestone 4's provisional threshold (§13; M4-1 still applies to all of them: these are starting points for listening, not calibrated values).
+
+**Related, and similarity to the source.** "Prioritise similarity to the source" rejects a source candidate whose score against the bank's source exceeds `sourceMaxScore`. The source is placed in a 32-wave table unchanged (exact-source settings) and compared with `qa::compare`, the same score the near-duplicate test uses. The limit 0.35 is where the distribution of Aggressive tables is centred (`milestone-5/preset_study.txt`, one editor-like source, 128 tables per mode):
+
+| Mode | p10 | median | p90 | max | within 0.35 |
+| --- | --- | --- | --- | --- | --- |
+| Subtle | 0.012 | 0.024 | 0.039 | 0.058 | 128/128 |
+| Moderate | 0.040 | 0.084 | 0.162 | 0.282 | 128/128 |
+| Aggressive | 0.188 | 0.353 | 0.527 | 0.708 | 64/128 |
+| Experimental | 0.306 | 0.470 | 0.632 | 0.784 | 23/128 |
+| Hybrid | 0.275 | 0.467 | 0.634 | 0.748 | 29/128 |
+
+So Related lets Subtle and Moderate through untouched and keeps the nearer half of Aggressive, while allowing much closer tables to each other (0.02 instead of 0.05).
+
+**Effect of each preset on whole packs** (same study, every bank set to the preset):
+
+| Pack | Off | Related | Balanced | Diverse | Strict |
+| --- | --- | --- | --- | --- | --- |
+| Vol. 1, random synthesis: unresolved / candidates | 0 / 128 | 0 / 131 | 2 / 155 | 8 / 206 | 14 / 271 |
+| One source, Moderate: unresolved / candidates | 0 / 128 | 0 / 128 | 0 / 180 | 41 / 540 | 90 / 846 |
+
+Every unresolved slot in these runs had a structurally valid best candidate (rejected only for similarity). **Nothing relaxes a threshold on its own:** an unresolved slot stays unresolved until the user retries, strengthens the mutation, changes the diversity setting (one explicit step, shown in the message line), accepts the best valid candidate, regenerates, or leaves the slot.
+
+### 16.3 Rejection kinds, and what can be accepted
+
+Each rejected candidate now carries a bit set (`pak::Rejection`): `INVALID` (couldn't be made) and `QUALITY` (a quality check failed) are **structural or signal** failures; `EXACT`, `NEAR` and `SOURCE_DISTANCE` are **similarity**. `SlotOutcome` keeps the kinds per attempt and counts each class.
+
+`SlotOutcome::best`, the candidate the user may accept for an unresolved slot, is now chosen **only among structurally valid candidates** (ones rejected for similarity alone): fewest reasons, then the most distinct. If every candidate failed a structural or signal check, there is nothing to accept and the window says so in red. This changes Milestone 4's behaviour, where the least bad candidate could have failed a quality check; response 05 and the Milestone 5 authorisation require that invalid audio is never accepted. The engine test now checks both cases.
+
+### 16.4 Staging in the window
+
+The window holds one `pak::Transaction` from the live card as it was when generation started, through any number of runs (generate, retry, regenerate slot or bank, accept), to Commit or Discard. Each run is an `Engine` over the staged image, run in slices of 12 ms per frame; Cancel restores the staged image the run started from. Regenerating a slot increments its `regeneration` count (§12), so the new candidates differ but stay reproducible. "Retry Stronger" runs the unresolved slots with every bank's strength range multiplied by 1.25 for that run only.
+
+Commit asks for confirmation if it replaces tables that are on the card; locked slots are never generated. Banks without a pack name get their profile's name inside the same transaction (it goes into the file names), so Undo Commit restores the card exactly. The SD Card page's own Undo also holds the pre-commit card.
+
+### 16.5 Sessions in projects
+
+`wavpak_session.cpp` saves everything needed to reopen and regenerate: the pack profile text (§12), each bank's source id, custom bank profiles, slot locks and regeneration counts, the fill mode, the algorithm version, and every captured source with its samples written as IEEE-754 bit patterns (so a reopened source is bit-identical; its fingerprint is recomputed and must match, or the session is refused as corrupted). It goes into `.osiriscard` projects as an optional `"wavpak"` string: older versions ignore it, and projects without it load as before. Derived seeds and each table's recipe and parameters are already in every slot's provenance.
+
+What reopening guarantees (checked in `session_test`, `pcm_test` and the GUI run): **the same session over the same card regenerates every first-run table bit for bit, with identical provenance.** Tables from retries are reproducible from their regeneration counts in the same sequence of operations; a "Retry Stronger" run used a one-off strength and is recorded in its tables' provenance (the ops values) rather than in the profile.
+
+### 16.6 The automated GUI run
+
+Screenshot mode continues into `wavpakscript.cpp`, which drives the window by scripted clicks: a queued label makes that button report a click the next time it is drawn, so the button's own code runs. A click is only delivered once the button is fully on screen and enabled; otherwise the run fails ("dead button"). Every frame, buttons are also audited for overlap with other buttons in the same window, for being cut off at the side of their panel, and for labels wider than the button. The run covers opening the window from the SD Card page, the four banks, Pull from Editor (checking the editor's samples are unchanged), source audition, mutation and advanced controls, generation with progress, unresolved handling, audition, commit with confirmation, export through the SD Card page's dialog (fresh, cancel, merge, backup), file-by-file validation and re-import (`wavpak_export.cpp`), saving and reopening the project, regenerating from the reopened session, and Undo Commit. It writes `wavpak-gui-report.txt` and CI requires `RESULT: PASS` at 1440×900, 1280×800, 1512×982 and 1728×1117.

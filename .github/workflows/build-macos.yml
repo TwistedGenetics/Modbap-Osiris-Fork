@@ -273,9 +273,10 @@ jobs:
           # Screenshot mode saves a PNG of every page, then drives the Generate WavPak window end to end (scripted clicks
           # on the real buttons: generate, review, commit, export to a folder, validate, re-import, reopen the project,
           # undo) and writes a report; perl's alarm is a timeout in case it hangs. No SD card is touched.
+          # Requested 1440x900; the runner's display limits the window to 1024x653.
           OSIRIS_SCREENSHOTS="$PWD/screenshots" OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" \
             OSIRIS_EXPORT_DIR="$RUNNER_TEMP/wavpak-export" \
-            perl -e 'alarm 480; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit | tee ci-logs/screenshots-1440x900.log
+            perl -e 'alarm 480; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit | tee ci-logs/screenshots-macos.log
           ls -la screenshots
           test -f screenshots/0-editor.png
           test -f screenshots/5-sdcard.png
@@ -286,18 +287,11 @@ jobs:
           test -f screenshots/10-mutate-breed.png
           test -f screenshots/wavpak-02-window.png
           test -f screenshots/wavpak-16-after-undo.png
-          cp screenshots/wavpak-gui-report.txt ci-logs/wavpak-gui-report-1440x900.txt
+          cp screenshots/wavpak-gui-report.txt ci-logs/wavpak-gui-report-macos.txt
           grep -q "RESULT: PASS" screenshots/wavpak-gui-report.txt
-          # The other MacBook sizes: the Generate WavPak run only
-          for size in 1280x800 1512x982 1728x1117; do
-            mkdir -p "screenshots/$size"
-            OSIRIS_SCREENSHOT_WAVPAK_ONLY=1 OSIRIS_SCREENSHOT_SIZE=$size OSIRIS_SCREENSHOTS="$PWD/screenshots/$size" \
-              OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" OSIRIS_EXPORT_DIR="$RUNNER_TEMP/wavpak-export-$size" \
-              perl -e 'alarm 300; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit > "ci-logs/screenshots-$size.log"
-            cp "screenshots/$size/wavpak-gui-report.txt" "ci-logs/wavpak-gui-report-$size.txt"
-            grep -E "RESULT|Screenshot .*wavpak-02" "ci-logs/screenshots-$size.log" | tail -n 2
-          done
-          for size in 1280x800 1512x982 1728x1117; do grep -q "RESULT: PASS" "screenshots/$size/wavpak-gui-report.txt"; done
+          # The macOS runner's display is 1024x768, so this run is at the app's default window size (1024x653 inside
+          # the menu bar); the MacBook sizes run in the gui-linux job from the same source
+          file screenshots/wavpak-02-window.png
           # Example WavPak: the folder the GUI run exported (128 WAVs) and its project
           (cd "$RUNNER_TEMP/wavpak-export" && zip -qr "$GITHUB_WORKSPACE/example-wavpak.zip" Osiris WavPak.osiriscard)
           unzip -l example-wavpak.zip | tail -n 1
@@ -367,9 +361,6 @@ jobs:
         run: |
           mkdir -p ci-logs
           cp -f screenshots/*.png ci-logs/ 2>/dev/null || true
-          for size in 1280x800 1512x982 1728x1117; do
-            if [ -d "screenshots/$size" ]; then mkdir -p "ci-logs/$size"; cp -f screenshots/$size/*.png "ci-logs/$size/" 2>/dev/null || true; fi
-          done
           # The development build and the example WavPak, so reviewers can fetch them without an Actions login
           cp -f dist/*.zip ci-logs/ 2>/dev/null || true
           cp -f example-wavpak.zip ci-logs/ 2>/dev/null || true
@@ -448,8 +439,31 @@ jobs:
 
   # Apple Silicon against Linux x86-64: maximum, RMS and spectral error and samples outside +-1 16-bit step. Version 2
   # must meet the target on clean tables; version 1 is measured for comparison only.
+  # The Generate WavPak GUI run at MacBook screen sizes (the macOS runner's display is 1024x768)
+  gui-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libsdl2-dev libsndfile1-dev libsamplerate0-dev libjansson-dev libcurl4-openssl-dev \
+            libgtk2.0-dev xvfb libgl1-mesa-dri
+      - name: Generate WavPak GUI run at 1280x800, 1440x900, 1512x982, 1728x1117
+        run: tools/gui/linux_gui_run.sh gui-linux
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-linux
+          path: |
+            gui-linux/**/*.png
+            gui-linux/**/*.txt
+            gui-linux/**/*.log
+
   cross-platform:
-    needs: [build, repro-linux, os018]
+    needs: [build, repro-linux, os018, gui-linux]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -467,6 +481,11 @@ jobs:
         with:
           name: os018
           path: os018
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: gui-linux
+          path: gui-linux
       - name: Compare
         shell: bash
         run: |
@@ -487,6 +506,13 @@ jobs:
           cp -f report/*.txt results/ 2>/dev/null || true
           cp -f linux/timing-linux.txt linux/app-flags-v2-linux.txt results/ 2>/dev/null || true
           cp -f os018/os018-macos.txt results/ 2>/dev/null || true
+          # The GUI run at MacBook sizes (Linux, Xvfb): screenshots and reports per size
+          for d in gui-linux/*/; do
+            size=$(basename "$d")
+            [ -f "$d/wavpak-gui-report.txt" ] || continue
+            mkdir -p "results/macbook-$size"
+            cp -f "$d"/*.png "$d"/wavpak-gui-report.txt "results/macbook-$size/" 2>/dev/null || true
+          done
           cd results
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
