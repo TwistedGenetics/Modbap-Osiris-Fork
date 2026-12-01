@@ -1,226 +1,264 @@
 # Osiris Intelligent Random WavPak — Phase 1 engineering progress report
 
-Report date: 1 December 2026. Branch: `dev/wavpak-phase1`. Base: `main` at `87e70ad` (build 11).
+Report 2, 1 December 2026, after Milestone 1. Branch: `dev/wavpak-phase1` (not merged into `main`). Base: `main` at
+`87e70ad` (build 11). Report 1 (review and measurements, commit `f5beb08`) is in this file's history.
 
-## Status in one paragraph
+## Status
 
-Phase 1 is at the end of review and planning. **No Phase 1 feature has been implemented yet**: the four-bank
-generator, Pull from Editor, genetic source mutation and spectral diversity analysis exist only as a design. No file
-under `src/` has changed. What is complete is the source review against §3–§4, a reproducible measurement harness,
-measurements on Linux and on an Apple Silicon CI runner, a CI path that tests development branches without releasing
-them, and a list of decisions that need approval before implementation starts. The measurements confirmed a defect
-with direct consequences for §9 reproducibility: the same seed produces audibly different Neuro and Talking tables on
-Mac and on Linux (OS-014).
+Milestone 1 covers items 1–4 of the implementation sequence in independent engineering response 02: generator
+versioning with legacy regression fixtures, the 64-bit seed architecture, the phase-interpolation correction and
+cross-platform reproducibility tests. All four are implemented, with test evidence from Apple Silicon and Linux x86-64.
+
+- **Version 1 is byte-identical to build 11** on both platforms: 884 fixture tables, compared against the build 11
+  generator compiled from commit `87e70ad` on the same machine.
+- **Version 2 meets the ±1-step cross-platform target** on clean tables: Apple Silicon against Linux x86-64, 748
+  tables, 6,684,672 samples, none more than one 16-bit step apart; worst spectral difference −109.1 dB (Sync).
+  Version 1 on the same comparison: up to 40,950 steps apart (Neuro), 844,874 samples outside the target.
+- **The phase-tie defect (OS-014) is corrected in version 2** and the correction is shared by every generator path.
+
+Nothing from items 5–19 has started. The four-bank generator, Pull from Editor, genetic source mutation and diversity
+analysis are still design only. The existing single-table window and every other existing feature use version 1 and
+are unchanged.
+
+Final engineering acceptance is not claimed. The cross-platform target is met on the fixture set and the two CI
+platforms; it is an engineering target (D4), not a guarantee.
 
 ## Branch and commits
 
-| Item | Value |
+| Commit | Content |
 | --- | --- |
-| Branch | `dev/wavpak-phase1` (not merged into `main`) |
-| Base | `87e70ad` on `main`, unchanged |
-| Commits on the branch | `4f5cd56` audit harness and dev-branch CI · `3ac77da` CI runner moved to `macos-15` · the commit adding this report (see `git log`) |
-| CI results | branch `ci-results/dev/wavpak-phase1`: unit-test and integration logs, audit results, the 2048-point table dump and screenshots from the Mac runner |
-| Last CI run | 46550213357 on `3ac77da`: success, all steps; Publish release skipped as intended |
+| `4f5cd56`, `3ac77da`, `f5beb08` | Report 1: audit harness, dev-branch CI, `macos-15` runner, report |
+| `bcd3958` | Items 1–4: versions, seeds, phase rule, reproducibility tools and CI jobs |
+| `772abf3` | Comparison diagnostics (per-wave and per-harmonic detail) |
+| `5567d9a`, `ae6db72` | A double-precision random-walk path, then its revert: the next CI run showed it wasn't the cause |
+| `b4e9db8` | Version 2 keyframe analysis and oversampled synthesis in double precision |
+| this commit | Report 2 and its evidence (`docs/wavpak/milestone-1/`) |
 
-## Completed
+CI run 46556588793 on `b4e9db8`: Mac build and tests, Linux reproducibility job and cross-platform comparison all
+passed. Results branch: `ci-results/dev/wavpak-phase1`.
 
-1. **Source review** of the files listed in §3, against the findings in §4.
-2. **All 13 findings checked**, with 4 new ones found (OS-014 to OS-017). See the findings table below.
-3. **Measurement harness** in `tools/audit/`, reproducible with one command. It reads the generator; it never
-   modifies the source tree (oversampling variants are compiled from copies under `build/audit`).
-4. **Cross-platform measurement**: the same 340 tables generated on the Mac runner and on Linux, compared.
-5. **CI for review branches**: `dev/**` pushes build and run every existing test on Apple Silicon, run the audit,
-   and publish results to `ci-results/<branch>`. Releases now come only from `main` and tags.
-6. **CI runner replacement**: GitHub now refuses `macos-14` ("The configuration 'macos-14-arm64-us-default' is not
-   supported"); `macos-15` works on this branch.
-7. **Phase 1 plan**: architecture, seed derivation, bank planning, quality and diversity, Pull from Editor and source
-   mutation, DSP changes, window design, project format, test plan and delivery stages. Shared with the product owner
-   as a document; the parts the reviewer needs are summarised in this report.
+## What was implemented
 
-## In progress
+### 1. Generator versioning and legacy regression fixtures (D1)
 
-Nothing is being implemented until the decisions below are answered. The next work, once D1–D4 are decided, is
-stage 1 (engine changes, no UI): the generator version field and a test that pins version 1 to build 11's output,
-64-bit seed derivation, the morph tie fix, the grit fixes and Sync, then bandwidth profiles and normalisation modes.
+- `gen::Params::version`. 1 is the default and reproduces build 11; 2 carries the output-changing corrections. The
+  single-table Generate window, Mutate & Breed and the card tool all still use version 1.
+- `tools/repro/legacy_check.sh` extracts `src/generator.cpp`, `generator.hpp`, `wtprocess.cpp` and `wtprocess.hpp` at
+  `87e70ad` from git, compiles them and the current sources with the same compiler and flags, generates the fixture
+  set with each (`tools/repro/repro_tables.cpp`, version 1 set compiled against the old API) and requires the two
+  outputs to be byte-identical. It also requires version 2 to repeat exactly.
+- Fixture set: 17 recipes × 4 seeds (1, 427, 2024, 9999) × 13 variants (defaults; all sliders at 1 with 8 keyframes;
+  the other morph mode; 64 waves; ping-pong, stepped and random-walk motion; S950, SP-1200 and Crush; start from
+  waves; mutated; bred) = 884 tables. Version 2 adds 68 tables from 64-bit seeds.
+- Because both sides are compiled on the machine running the check, the check is valid on any platform, including
+  ones whose version 1 output differs from other platforms' (OS-014). Per-platform stored hashes are not used: they
+  would also fail on harmless compiler updates.
 
-## The four focus areas
+### 2. 64-bit seed architecture (section 9)
 
-| Area | Status | What exists | What doesn't yet |
-| --- | --- | --- | --- |
-| Four-bank generator (§5–§10) | Designed, not built | Findings OS-001 to OS-005 confirmed and measured; bank planning design (exact recipe counts by largest remainder, Latin-hypercube parameter spread fixed per slot, 64-bit derived seeds per bank, slot and attempt) | Any code: `BankConfig`, planner, staging card, presets, profiles, window |
-| Pull from Editor (§11–§13) | Designed, not built | Snapshot design (immutable copies, four capture modes, library of snapshots, saved in the project) | Any code |
-| Non-destructive genetic mutation (§14–§15) | Designed, not built | Preservation defined mathematically (below); mutation operators specified in the harmonic domain; existing `gen::mutate`/`gen::breed` (genes = recorded random draws) reviewed as the base | Any code. Note: the existing mutation acts on recipe random draws, not on a source wave; source mutation is new work |
-| Spectral diversity (§24) | Designed, not built | Feature vector and retry design; the measurement code in `tools/audit` already computes energy-normalised harmonic-level distances, which the diversity metric will build on | Any code; the threshold (D6) |
+- `src/seeds.hpp`, `src/seeds.cpp`: `derive(master, stream, version, bank, slot, attempt, recipe)` chains the
+  SplitMix64 finaliser over the inputs (`absorb(h, v) = mix(h ^ mix(v + 0x9E3779B97F4A7C15))`), integer arithmetic
+  only, so it is identical on every platform. Streams: PLAN, PARAMS, SYNTH, WALK, MUTATION. Unused inputs are −1.
+  The derivation is written out in the header; `tools/repro/seeds_reference.py` is an independent Python
+  implementation whose values the tests check.
+- `gen::Params::seed64` seeds the recipe directly when nonzero, and the random walk takes its own WALK stream from it.
+  Names show the top 16 bits (`Reese_7F3A`); the full seed is kept separately. 0 keeps the legacy 4-digit seed.
+- No clock or entropy is read during generation. `seeds::fromEntropy()` exists for a future Randomise button only.
+- Not yet built: the bank planner that uses PLAN and PARAMS (item 12).
 
-Source preservation, as designed: for each frame and harmonic k,
-`A_out = p·A_source + (1−p)·A_processed` and `φ_out = arg(p·e^{iφ_source} + (1−p)·e^{iφ_processed})`. At p = 100%
-the source samples are copied, not resynthesised, so the output is the source exactly.
+### 3. Phase interpolation correction (D3)
 
-## Findings against §4, with evidence
+One shared function, `wt::interpolateHarmonic()` in `src/wtprocess.cpp`, used by the spectral morph
+(`wt::morph`, `wt::morphKeyframes`), the generator's motion blend (ping-pong, random walk), the crossfade's spectral
+fallback and the start-from-my-waves blend. Version 1 paths keep their original expressions.
 
-| ID | Status | Evidence | Proposed resolution |
-| --- | --- | --- | --- |
-| OS-001 | Confirmed | `bankCount` slider is 1–32 (`src/gendialog.cpp`) | Up to 32 per bank, 128 per WavPak |
-| OS-002 | Confirmed | `cardFreeSlots()` walks free slots from the selection | Per-bank, per-slot plan |
-| OS-003 | Confirmed | Mixed mode calls `gen::defaults(type)` | Per-recipe ranges, stratified |
-| OS-004 | Confirmed, measured | 4-digit seeds; a repeat within 128 `nextSeed()` draws for 1023 of 2000 start seeds (51%), within 32 for 21 (1%) | 64-bit derived seeds |
-| OS-005 | Confirmed | No duplicate check in the loop | Hash of 16-bit export data plus byte compare |
-| OS-006 | Confirmed | No similarity check | Feature-vector distance, provisional threshold |
-| OS-007 | Confirmed, measured | Max/min RMS across frames after per-wave peak normalisation: Neuro 6.3 dB, Fold 5.7 dB, Wobble and Bell 4.6 dB; worst adjacent step Neuro 4.1 dB | Normalisation modes; legacy default kept |
-| OS-008 | Agreed, not measurable here | Depends on the undocumented Osiris oscillator | Bandwidth profiles, register helper, no alias-free claims |
-| OS-009 | Confirmed, measured | Grit effect (0 = none): Hoover 0.000, Glassy 0.000, Stab 0.050. Hoover never reads grit; Glassy's grit factor scales every harmonic equally and peak normalisation removes it | Fix in generator version 2 (D1, D2) |
-| OS-010, OS-011 | Confirmed | `Slot` has filled, name, source, waveCount, samples only | Provenance and lock fields, project version 2 |
-| OS-012 | Not a defect at current cost | 0.2 ms per table; 128 tables ≈ 26 ms (Linux x86-64) and ≈ 32 ms (Apple Silicon CI runner), one thread | Few tables per frame with progress and Cancel (D5) |
-| OS-013 | Confirmed | Only `card_test`, `process_test`, `morph_test` | `tests/wavpak_test.cpp` |
-| OS-014 (new) | Confirmed, measured on two platforms | Spectral morph turns each harmonic's phase the shorter way; at exactly opposite phases rounding decides. Ties in 10/10 Neuro and Talking tables (374 and 594 ties). Mac vs Linux, same seeds: Neuro up to 38 516 and Talking up to 29 497 16-bit steps apart in all 20 tables each; 2 of 20 Sub tables (8 keyframes) up to 194 steps, from a tie on harmonic 3 | Deterministic tie rule in generator version 2 (D3) |
-| OS-015 (new) | Confirmed, measured | Sync harmonic-level error against a 65536-point build: 9.0e-3 at 2048, 3.3e-3 at 8192, 1.5e-3 at 16384 | Sync from its exact Fourier series |
-| OS-016 (new) | Measured | Fundamental share of energy: Sub 97.7–99.3%, Reese 79.6–86.9%, Talking 31.7–66.6%, Neuro 23.8–68.2%, Wobble 23.1–44.4% | Optional energy-share floor |
-| OS-017 (new) | Confirmed | SD Card undo holds one snapshot | Meets "one undoable operation"; noted |
+For each harmonic, with relative levels rA = magA / maxA and rB = magB / maxB:
 
-Every other recipe differs between Mac and Linux by at most one 16-bit step in a few samples: 339 of the 340 tables
-are not bit-identical after export, so a bit-exact cross-platform guarantee is not achievable with platform maths
-libraries; this supports D4 option (b).
+- **Reliable harmonics** take the spectral blend: level (1 − t)·magA + t·magB, phase phA + d·t, where d is the shorter
+  way round, except that differences within a tie zone of π turn the positive way whichever side of π rounding put
+  them. Tie zone = 10⁻⁴ rad (the approved provisional value), widened by each harmonic's estimated phase noise
+  (10⁻⁵ / r per side), capped at π/2.
+- **Faint harmonics** (relative level below 10⁻⁴ on either side) are crossfaded as complex numbers instead. Their
+  phase is mostly rounding noise, and a crossfade involves no choice of direction.
+- Between 10⁻⁴ and 10⁻³, a smoothstep on a log scale blends the two results.
 
-## Architectural decisions (proposed, awaiting approval)
+Why it grew beyond the approved tie rule, from measurements during this milestone:
 
-- **Generator versioning (D1):** version 1 reproduces build 11 exactly and stays the single-table default; version 2
-  carries all output-changing fixes and is used by the WavPak generator.
-- **Non-UI core:** new modules `source.cpp` (snapshots), `wavpak.cpp` (planning, seeds, retries), `quality.cpp`
-  (checks and diversity) and a staging card, with the window (`wavpakdialog.cpp`) as the only UI. The command-line
-  tool drives the same code for CI and DSP-Lab.
-- **Seeds:** 64-bit master seed; derived seeds by chaining the existing SplitMix64 finaliser over stream tag, version,
-  bank, slot and attempt; recipe plan stream independent of slot and attempt; clock never read during generation.
-- **Staging and commit:** generation writes a copy of the card; Commit applies it as one undo step.
-- **Execution (D5):** a few tables per frame on the UI thread rather than a worker thread.
-- **Project format:** version 2 adds only optional fields (`locked`, `provenance`, `sources`, `wavpak`). The current
-  loader ignores unknown keys and doesn't check the version, so old builds still open new projects (dropping the new
-  data if they save).
-- **Export:** existing code unchanged; nothing added inside bank folders.
-
-## Problems and blockers
-
-| Problem | Effect | Status |
+| Step | Finding | Change |
 | --- | --- | --- |
-| Decisions D1–D9 unanswered | Stage 1 changes generator output, so it waits for D1–D4 | Blocking implementation |
-| OS-014 cross-platform divergence | Same-seed reproducibility already broken between Mac and Linux for Neuro, Talking and some Sub tables | Fix designed (D3), not applied |
-| `macos-14` runner refused by GitHub | `main` cannot build or release until its workflow moves to `macos-15` | Fixed on this branch only; `main` unchanged per instructions |
-| Ubuntu package servers unreachable from my workspace | The existing unit tests could not be run on Linux here; they were run on the Mac runner | Worked around via CI |
-| CI artifact downloads blocked by the workspace proxy | Results must come back through a git branch | Worked around (`ci-results/...`) |
-| §35 references not yet consulted | No literature has been checked; no citation is made in the plan | Outstanding |
+| Tie rule alone | Neuro still differed by up to 18,450 steps between builds | — |
+| Diagnosis | Harmonic 13 of a Neuro keyframe is at 1.8 × 10⁻⁶ of the loudest; its phase is rounding noise (1.571 vs 1.560 rad between builds), and the old rule turned it half a circle in whichever direction that noise pointed as it grew in the next keyframe | Fade the rotation out for faint harmonics |
+| First fade design | Widening the tie zone with the noise estimate could reach π for very faint harmonics, which moved the rule's one discontinuity to a phase difference of zero, where two noisy, nearly equal phases sit | Cap at π/2; crossfade faint harmonics instead of rotating them |
+| Remaining ~2-step differences | Smooth single-precision noise (FFT, phase and level arithmetic) | Version 2 spectral morph in double precision (a 256-point DFT with a fixed twiddle table) |
+| One sample at 2 steps between Mac and Linux (Neuro, random walk) | Phase differences proportional to harmonic number with matching fundamentals: the bass rule time-shifts each keyframe so its fundamental sits at −π/2, multiplying a ~10⁻⁶ rad difference in the measured fundamental phase by k | Version 2 measures keyframe harmonics with a double-precision FFT, does the oversampled synthesis of Neuro, Bell, Fold and the shared saturation with double `sin`, and rotates in double |
 
-## Questions for the product owner and independent engineering
+A first guess at that last cause (single-precision random-walk path) was implemented, measured to make no difference
+on the next CI run, and reverted.
 
-| ID | Question | Recommendation |
+Validation in `tests/wavpak_test.cpp`, as the review listed:
+
+| Case | Result |
+| --- | --- |
+| Exact opposite phases | Turn positive from either side and any start phase; at t = 0.5 every harmonic is a quarter turn on, levels unchanged (within 2 × 10⁻⁴) |
+| Near-opposite, both sides of the boundary | Inside the zone positive, outside the shorter way; the one discontinuity measured at −(π − 10⁻⁴): step +3.141693 just below, −3.141493 just above |
+| Rounding differences | A tie nudged by ±10⁻⁵ samples: version 2 output changes by 3.2 × 10⁻⁶, the legacy rule by 3.83 |
+| Low-amplitude harmonics | A harmonic at 10⁻⁶ of the loudest with two different noisy phases: same result within 10⁻⁴ rad, the audible side's phase; a weak but reliable harmonic (2 × 10⁻³) nudged by its own noise estimate either side of π: same direction |
+| Zero-amplitude harmonics | Silent on one side: the other side's phase, level ramping; silent on both: zero, no NaN |
+| Continuity | Level swept from 10⁻⁸ to 1: largest change between neighbouring steps 9.2 × 10⁻⁵ (sweep step ~1.8 × 10⁻⁴ decades); phase swept round the circle away from the zone edge: no jump; both sides faint, phase swept round: no jump |
+| Spectral morph, keyframe morph | Rule passed through; keyframes exact; wave-by-wave and per-segment results identical |
+| Crossfade fallback | Crossfade itself ignores the rule; the thinned crossfade's spectral redo uses it (generator test below) |
+| Ping-pong and random walk | Generator test: a tie nudged ±10⁻⁵ samples, version 2 within 2.5 × 10⁻⁶, version 1 differs by 1.9, on sweep spectral, sweep crossfade with fallback, ping-pong spectral and crossfade, and random walk |
+| Source-based mutation | Source mutation does not exist yet (item 11). The existing start-from-my-waves blend uses the shared function and is in the cross-platform fixture set |
+| Neuro, Talking, Sub cross-platform | Version 1 → 2, Apple Silicon vs Linux: Neuro max 40,950 → 1 step, Talking 31,327 → 1, Sub 2,595 → 1 |
+
+### 4. Cross-platform reproducibility tests (D4)
+
+- `tools/repro/compare_repro.py` measures, per table and per recipe: maximum error and RMS error in 16-bit steps,
+  spectral error (largest harmonic-level difference, dB re full scale) and the number of samples outside the target,
+  with clean and vintage tables reported separately. `--target-lsb 1` fails on any clean-table sample outside ±1 step;
+  `--details` prints per-wave and per-harmonic diagnostics for any table outside it.
+- CI: the Mac job and a new Linux x86-64 job each run the legacy check and keep their fixture output; a third job
+  compares them and fails if the target is missed. The reports are published to `ci-results/dev/wavpak-phase1` and
+  copied into `docs/wavpak/milestone-1/`.
+- Vintage tables: their quantisation turns a rounding-sized difference sitting on a level boundary into a whole level
+  (16 steps at 12 bits, 256 at 8 bits). They are reported separately, not held to the target: 160 of 204 identical,
+  200 samples in 44 tables differ by one 12-bit level. This is intentional quantisation, not a DSP defect; the vintage
+  algorithms themselves are unchanged.
+
+## Measurements
+
+### Apple Silicon (macos-15, Apple clang 17) vs Linux x86-64 (ubuntu-24.04, gcc), fixture set
+
+| | Version 1 | Version 2 |
 | --- | --- | --- |
-| D1 | Ship fixes as generator version 2 and keep version 1 bit-for-bit, or change output in place? | Version 2 |
-| D2 | What grit should mean for Hoover (saturation), Glassy (denser partials) and Stab (drive into the resonance)? | As listed, pending listening |
-| D3 | Tie rule for opposite phases: always turn the positive way, pass through zero, or leave? | Positive way, within 1e-4 rad of π |
-| D4 | Reproducibility: same build and platform only, or also across platforms within a tolerance? | Across platforms within ±1 16-bit step after D3, checked by a Linux CI job |
-| D5 | Worker thread, or a few tables per frame? | A few tables per frame |
-| D6 | Near-duplicate threshold default | One provisional default, visible, never relaxed silently |
-| D7 | Recipe weights and ranges for the 24 profiles | Drafted by Claude, approved by ear |
-| D8 | MIDI auditioning (no MIDI input exists today) | Pitch and computer-keyboard notes in Phase 1; MIDI later |
-| D9 | Preservation at 100% with diversity on | Warn and report; never alter the source |
-| Q10 | Move `main`'s workflow to `macos-15` now, separately from Phase 1? | Yes, as its own small change on `main` |
-| Q11 (reviewer) | Is the harmonic-level distance (energy-normalised, phase ignored) acceptable as the basis of the diversity metric? | — |
+| Clean tables compared | 680 | 748 (incl. 64-bit seeds) |
+| Bit-identical tables | 10 | 18 |
+| Samples outside ±1 step | 844,874 in 137 tables | 0 |
+| Worst maximum error | 40,950 steps (Neuro) | 1 step |
+| Worst RMS error | 7,613 steps (Neuro) | 0.24 steps (Sync) |
+| Worst spectral error | −18.2 dB (Neuro) | −109.1 dB (Sync) |
+| Vintage tables, samples beyond one step | 103,522 in 62 tables | 200 in 44 tables (single 12-bit level flips) |
 
-## Modified files
+Per recipe, version 2 (clean): maximum error 1 step everywhere; worst spectral error per recipe from −137.6 dB
+(Evolving) to −109.1 dB (Sync). Full tables: `milestone-1/cross-platform-v1.txt`, `cross-platform-v2.txt`.
 
-No application source file has changed. On this branch:
+### Generation time (Linux x86-64 container, one thread, 136 tables)
+
+| Version | Per table | 128 tables |
+| --- | --- | --- |
+| 1 | 0.20 ms | about 26 ms |
+| 2 | 0.56–0.67 ms (three runs) | about 72–86 ms |
+
+The double-precision paths cost about 0.4 ms per table. A plain double DFT was tried first (4.0 ms per table) and
+replaced by a radix-2 FFT with the same twiddle table: identical exported output in 727 of 748 tables, the rest within
+one step. Apple Silicon timing for version 2 is not yet measured separately; the audit's timing covers version 1.
+
+### What version 2 changes in sound, against version 1 (same seeds)
+
+Measured over seeds 1, 427, 2024 and 9999 at defaults and with every slider at 1 (8 tables per recipe), as the largest
+sample difference (tables peak at ±0.95):
+
+| Recipes | Version 1 vs 2 |
+| --- | --- |
+| Hoover, Stab, Acid, Warm, Glassy, Evolving, Pluck, Choir | Identical |
+| Sub, Wobble, Strings, Fold, Sync, Bell | At most 1.7 × 10⁻⁵ (at most one 16-bit step): double-precision analysis and synthesis |
+| Reese | 0.026 (836 steps): near-silent harmonics no longer turn |
+| Talking | 1.17 |
+| Neuro | 1.90 |
+
+Neuro and Talking change audibly because their tie-driven in-between waves were arbitrary before. No listening
+comparison has been done yet.
+
+## Tests executed
+
+| Test | Where | Result |
+| --- | --- | --- |
+| `make test`: `card_test`, `process_test`, `morph_test`, `wavpak_test` | Mac CI, run 46556588793 | 1617, 68, 2494 and 89 checks, 0 failed |
+| `wavpak_test` | Linux CI and Linux container | 89 checks, 0 failed |
+| `tools/repro/legacy_check.sh` | Mac CI, Linux CI, Linux container | Version 1 byte-identical to `87e70ad`, 884 tables; version 2 repeatable, 952 tables |
+| Cross-platform comparison | CI `cross-platform` job | Target met, version 2 clean tables |
+| Existing integration checks (SD card export, batch, generator with afinfo, screenshots) | Mac CI | Passed |
+| Simulated rounding change (gcc with and without FMA) | Linux container | Version 2 clean tables within ±1 step |
+
+Commands: `make test`; `tools/repro/legacy_check.sh`; `python3 tools/repro/compare_repro.py <a.bin> <a.txt> <b.bin>
+<b.txt> --target-lsb 1`; `python3 tools/repro/seeds_reference.py`.
+
+## Modified files (Milestone 1)
 
 | File | Change |
 | --- | --- |
-| `.github/workflows/build-macos.yml` | Runs on `dev/**`; releases only from `main` and tags; audit step; results branch for `dev/**`; failure logs scoped to `main`; runner `macos-15` |
-| `tools/audit/audit.cpp` | New: slider effect, RMS spread, fundamental share, seed collisions, timing |
-| `tools/audit/dump_tables.cpp`, `tools/audit/dump_one.cpp` | New: table dumps for comparison |
-| `tools/audit/compare.py` | New: oversampling convergence, keyframe vs in-between errors, phase-tie count |
-| `tools/audit/compare_platforms.py` | New: cross-platform comparison |
-| `tools/audit/run_audit.sh` | New: builds and runs the audit |
-| `docs/wavpak/audit-results-linux.txt`, `audit-results-macos.txt`, `cross-platform-87e70ad.txt` | New: results |
-| `docs/wavpak/PROGRESS.md` | This report |
+| `src/generator.hpp`, `src/generator.cpp` | `version`, `seed64`; version 2 paths: shared phase rule in the motion blend and source blend, double-precision keyframe analysis and oversampled synthesis, double-precision bass rotation; names from 64-bit seeds |
+| `src/wtprocess.hpp`, `src/wtprocess.cpp` | `PhaseRule`, `phaseStep`, `interpolateHarmonic`; version 2 spectral morph in double precision; legacy paths unchanged |
+| `src/seeds.hpp`, `src/seeds.cpp` | New: seed derivation |
+| `tests/wavpak_test.cpp` | New: 89 checks |
+| `tools/repro/` | New: fixture writer, legacy check, comparison, seed reference |
+| `Makefile` | `wavpak_test` target; `seeds.cpp` in the test and tool builds |
+| `.github/workflows/build-macos.yml` | Reproducibility step and artifact on the Mac job; Linux job; cross-platform job |
+| `tools/audit/run_audit.sh` | Links `seeds.cpp` |
+| `docs/wavpak/` | This report and `milestone-1/` evidence |
 
-## Tests executed and results
+## Decisions and open questions
 
-| Test | Where | Command | Result |
-| --- | --- | --- | --- |
-| Existing unit tests (`card_test`, `process_test`, `morph_test`) | Mac CI run 46550213357, macos-15 arm64 | `make test` | 1617 checks, 0 failed · 68 checks, 0 failed · 2494 checks, 0 failed |
-| SD card export integration | Same run | workflow step "Test SD card export" | "SD card export checks passed" |
-| Batch processing integration | Same run | "Test batch processing" | "Batch checks passed" |
-| Generator integration (153 tables, afinfo, determinism) | Same run | "Test the wavetable generator" | "Generator checks passed" |
-| App launch, bundle and screenshots | Same run | smoke test, bundle check, screenshot mode | All passed; 11 screenshots |
-| Generator audit | Same run, and Linux x86-64 | `tools/audit/run_audit.sh` | Results files in `docs/wavpak/` |
-| Cross-platform comparison | Linux | `tools/audit/compare_platforms.py` | 339 of 340 tables differ after export; see OS-014 |
+| ID | Question | Recommendation |
+| --- | --- | --- |
+| M1-1 | The phase rule grew beyond the approved tie rule: per-harmonic reliability, a crossfade for faint harmonics, and double precision. Approve the design, or ask for an alternative? | Approve as provisional; the constants (10⁻⁴ rad zone, 10⁻⁵ noise, 10⁻⁴–10⁻³ fade) need review |
+| M1-2 | Version 2 changes Neuro and Talking audibly relative to version 1 at the same seeds | Expected (the version 1 in-betweens were arbitrary); listen to examples before item 12 |
+| M1-3 | Vintage tables differ across platforms by whole quantisation levels in 44 of 204 tables | Accept as inherent to quantisation and keep reporting it, or ask for a mitigation study |
+| M1-4 | Should the editor's own morph features (keyframe morph, blank fill, batch) also move to the version 2 rule? They still use the legacy rule | Leave unchanged in Phase 1 unless approved: it would change existing editor behaviour |
+| Q10 | Move `main`'s workflow to `macos-15` (`main` cannot build while it requests `macos-14`) | Needs product-owner authorisation; not done |
+| R1 | Research references (section 35) for the phase rule have not been consulted yet | Do before the rule is finalised, as the review requires |
 
-The new Phase 1 tests (§31) do not exist yet, because the code they test does not exist yet.
+## Limits
 
-## DSP measurements
-
-All on the build 11 generator, `87e70ad`. Full output: `docs/wavpak/audit-results-*.txt`.
-
-| Measurement | Result |
-| --- | --- |
-| Time per table | 0.2 ms (Linux x86-64, gcc 13.3); 0.2 ms (Apple Silicon CI runner, Apple clang 17); 128 tables ≈ 26 ms and ≈ 32 ms |
-| Oversampling at 2048 vs 65536 | Converged: Fold 1.3e-4, Reese 1.3e-6, Bell 8.0e-7, Strings 3.0e-7, others 0. Not converged: Sync 9.0e-3. Neuro 0.13 and Talking 0.14 are OS-014, not aliasing: keyframe waves agree to 2.4e-7, in-between waves differ by 0.13 |
-| Controls with little or no effect | Hoover grit 0.000, Glassy grit 0.000, Stab grit 0.050, Sub movement 0.040, Warm movement 0.075, Warm grit 0.090, Fold brightness 0.097 |
-| Frame RMS spread (peak per wave) | 0.2 dB (Sub) to 6.3 dB (Neuro) |
-| Fundamental energy share | See OS-016 |
-| Seed collisions | 51% of 128-table runs, 1% of 32-table runs |
-| Mac vs Linux | 15 recipes within one 16-bit step; Neuro, Talking and 2 Sub tables grossly different |
-
-Conditions: one thread; pffft built with `-DPFFFT_SIMD_DISABLE`; seeds and settings as documented in
-`tools/audit/*.cpp`. The Mac results file's timing heading reads "this Linux container"; that label was hard-coded
-and has been corrected for later runs. The platform line at the top of each file is the correct one.
+- The cross-platform evidence covers two platforms, one compiler each, and the fixture set. Other compilers, flags
+  or CPUs may differ; the CI comparison will catch it for these two.
+- Bit-exactness across platforms is not achieved or claimed: 18 of 748 version 2 tables are bit-identical.
+- Generation time was measured in a Linux container; Apple Silicon version 2 timing is outstanding.
+- Hardware playback on an Osiris has not been tested.
 
 ## Status against all 37 sections
 
 | § | Requirement | Status |
 | --- | --- | --- |
-| 1 | Governance | Followed: no unsupported claims; confirmed, measured and unverified items marked |
-| 2 | Objective | Not started (design only) |
+| 1 | Governance | Followed |
+| 2 | Objective | In progress (foundations only) |
 | 3 | Review existing architecture | Done |
-| 4 | Investigate findings | Done: 13 checked, 4 new |
-| 5 | Generate WavPak interface | Designed, not built |
-| 6 | Independent bank configuration | Designed, not built |
-| 7 | Default Vol. 1 preset | Designed (counts as specified), not built |
-| 8 | Bank profiles | Not started (D7) |
-| 9 | Randomisation architecture and seeds | Designed, not built; collision risk measured |
-| 10 | Recipe parameter ranges | Drafted for the 9 recipes the spec didn't cover, pending approval |
-| 11 | Pull from Editor | Designed, not built |
-| 12 | Source snapshots | Designed, not built |
-| 13 | Bank-specific sources | Designed, not built |
-| 14 | Source manipulation and preservation | Preservation defined mathematically, not built |
-| 15 | Genetic wavetable evolution | Operators designed, not built |
-| 16 | Harmonic generation and bandwidth | Profiles designed, not built; Nyquist and DC handling reviewed |
-| 17 | Nonlinear processing | Measured: converged except Sync (OS-015) |
-| 18 | Analogue character | Designed (neutral-by-default stage), not built |
-| 19 | Fundamental preservation | Measured (OS-016); extension designed, not built |
-| 20 | Normalisation | Measured (OS-007, Glassy example confirmed); modes designed, not built |
-| 21 | Motion and morphing | Reviewed; tie defect found (OS-014) |
-| 22 | Vintage | Reviewed; unchanged in the plan |
-| 23 | Quality assessment | Designed, not built |
-| 24 | Diversity analysis | Designed, not built |
-| 25 | Statistics | Designed, not built |
-| 26 | Data integrity and provenance | Designed; project compatibility checked in the loader |
-| 27 | Export | Reviewed; reuse planned; naming checked against `sanitize()` |
-| 28 | Auditioning | Reviewed (preview resamples with libsamplerate; no MIDI input); designed |
-| 29 | Performance | Measured on Linux and Apple Silicon CI; threading decision D5 |
-| 30 | Visual interface | Designed, not built |
-| 31 | Validation and regression | Existing suites run on this branch; audit harness added; Phase 1 tests not written |
-| 32 | DSP-Lab integration | Fixture layout designed; no fixtures yet; DSP-Lab untouched |
-| 33 | Phase 2 engines | Deferred, as the spec requires |
-| 34 | Reusable architecture | Module split designed |
+| 4 | Investigate findings | Done; OS-004 seed side and OS-014 corrected in version 2 |
+| 5–8 | Interface, bank configuration, default preset, profiles | Not started (items 12, 15) |
+| 9 | Randomisation architecture and seeds | Seed derivation done; bank planning and stratified sampling not started |
+| 10 | Recipe parameter ranges | Drafted, not implemented |
+| 11–13 | Pull from Editor, snapshots, bank sources | Not started (items 10, 15) |
+| 14–15 | Source manipulation, genetic evolution | Not started (item 11) |
+| 16 | Harmonic generation and bandwidth | Not started (item 7) |
+| 17 | Nonlinear processing | Version 2 oversampled synthesis in double precision for Neuro, Bell, Fold, saturation; Sync correction not started (item 6) |
+| 18 | Analogue character | Not started |
+| 19 | Fundamental preservation | Version 2 bass alignment in double precision; energy floor not started (item 9) |
+| 20 | Normalisation | Not started (item 8) |
+| 21 | Motion and morphing | Phase interpolation corrected in version 2 for all motions |
+| 22 | Vintage | Unchanged; cross-platform behaviour measured |
+| 23–25 | Quality, diversity, statistics | Not started (item 13) |
+| 26 | Data integrity and provenance | Version field exists for provenance; storage not started (items 14, 16) |
+| 27 | Export | Not started (item 17) |
+| 28 | Auditioning | Not started |
+| 29 | Performance | Version 2 cost measured (Linux); within the D5 budget |
+| 30 | Visual interface | Not started |
+| 31 | Validation and regression | Legacy fixtures, cross-platform tests, `wavpak_test` (89 checks) in CI on two platforms |
+| 32 | DSP-Lab | Fixture writer and comparison tools exist; DSP-Lab layout not started (item 18) |
+| 33 | Phase 2 engines | Deferred |
+| 34 | Reusable architecture | Seeds and phase rule are UI-free modules |
 | 35 | Research references | Not yet consulted |
-| 36 | Deliverables | Partly: test commands, numerical measurements, performance measurements, commit reference, review instructions and outstanding decisions are in this report; the rest depend on implementation |
-| 37 | Acceptance | Not met; nothing implemented |
+| 36 | Deliverables | Test commands, measurements, performance, commit reference, review instructions, open decisions: this report |
+| 37 | Acceptance | Not claimed |
 
-## How to review
+## How to review Milestone 1
 
 1. `git fetch origin dev/wavpak-phase1 ci-results/dev/wavpak-phase1`
-2. `git diff 87e70ad origin/dev/wavpak-phase1 --stat`: only the workflow, `tools/audit/` and `docs/wavpak/` change.
-3. Reproduce the measurements: `git submodule update --init ext/pffft`, then `tools/audit/run_audit.sh /tmp/audit.txt`
-   (needs a C++11 compiler and python3 with numpy). Compare with `docs/wavpak/audit-results-*.txt`.
-4. Cross-platform: unzip `tables_2048_macos.bin.gz` from `ci-results/dev/wavpak-phase1`, then
-   `tools/audit/compare_platforms.py tables_2048_macos.bin build/audit/tables_2048.bin Mac Local`.
-5. Check the OS-014 diagnosis in `src/wtprocess.cpp`, `wt::morph()`: the phase difference is wrapped into [−π, π]
-   with `while` loops, so a difference of exactly ±π has no defined direction.
-6. Check the workflow change: `Publish release` runs only for `main` and tags.
+2. Legacy equivalence on your machine: `git submodule update --init ext/pffft`, then `tools/repro/legacy_check.sh`
+   (needs full history for `87e70ad`).
+3. Unit tests without the UI libraries: build `tests/wavpak_test.cpp` with `src/seeds.cpp`, `src/generator.cpp`,
+   `src/wtprocess.cpp` and `ext/pffft/pffft.c` (see the Linux CI job for the exact commands), or `make test`.
+4. Cross-platform: run `tools/repro/repro_tables v2 ...` on a second machine and compare with
+   `tools/repro/compare_repro.py --target-lsb 1`.
+5. The phase rule: `wt::interpolateHarmonic` and `wt::phaseStep` in `src/wtprocess.cpp`, documented in
+   `src/wtprocess.hpp`; its uses are the `PHASE_POSITIVE_TIE` and `precise` branches in `src/generator.cpp`.
+6. Seeds: compare `src/seeds.cpp` with `tools/repro/seeds_reference.py`.

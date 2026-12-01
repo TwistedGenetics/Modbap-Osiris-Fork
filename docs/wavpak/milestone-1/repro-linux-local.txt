@@ -1,0 +1,3 @@
+Linux x86-64, c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Version 1 output is byte-identical to build 11 (87e70ad) on Linux x86_64: 884 tables
+Version 2 output is repeatable: 952 tables

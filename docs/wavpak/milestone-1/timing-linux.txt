@@ -1,0 +1,2 @@
+version 1: 136 tables in 27 ms, 0.20 ms per table, 128 tables ~26 ms
+version 2: 136 tables in 91 ms, 0.67 ms per table, 128 tables ~86 ms

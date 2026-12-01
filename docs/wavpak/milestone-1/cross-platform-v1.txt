@@ -1,0 +1,94 @@
+macOS arm64 (version 1) vs Linux x86-64 (version 1), clean tables: 680 tables, 6127616 samples
+Errors on the exported 16-bit samples; spectral error = largest harmonic-level difference, dB re full scale
+recipe     tables identical   max LSB    RMS LSB spectral dB   samples >1     tables >1
+Sub            40         2      2595    517.830       -34.1        15300             4
+Reese          40         0      3440    523.168       -31.5        31402             4
+Neuro          40         0     40950   7613.053       -18.2       153407            32
+Wobble         40         1      8733   1729.859       -26.9        31185             4
+Hoover         40         0      1711    323.136       -33.4        31382             4
+Stab           40         2      2242    477.182       -32.4        23998             4
+Acid           40         2      6746   1396.666       -26.1        27500             6
+Warm           40         1       510    106.145       -43.6        19672             4
+Glassy         40         0      4591    915.495       -24.4        31395             4
+Evolving       40         0     11841   2336.741       -21.5        30583             4
+Talking        40         0     31327   4952.000       -20.8       228843            32
+Bell           40         0     23895   5124.312       -21.1        40911             7
+Pluck          40         1       841    125.703       -43.0        29107             8
+Sync           40         0      1952    348.125       -34.5        31219             4
+Fold           40         0     32422   6908.219       -23.4        56709             8
+Choir          40         1      5060    907.114       -27.0        31446             4
+Strings        40         0      1674    345.329       -34.4        30815             4
+total: 10 of 680 tables identical; 844874 samples outside +-1 step(s) in 137 tables
+largest differences:
+  Neuro/1/randomwalk                 max  40950 LSB  RMS 6137.530 LSB  spectral  -27.9 dB  outside 4531
+  Neuro/427/max                      max  33236 LSB  RMS 5742.256 LSB  spectral  -20.1 dB  outside 6128
+  Fold/9999/otherMorph               max  32422 LSB  RMS 6908.219 LSB  spectral  -23.4 dB  outside 6903
+  Talking/427/randomwalk             max  31327 LSB  RMS 4204.025 LSB  spectral  -24.1 dB  outside 7651
+  Neuro/427/mutated                  max  30456 LSB  RMS 7613.053 LSB  spectral  -27.7 dB  outside 5364
+  Talking/9999/max                   max  28405 LSB  RMS 3576.742 LSB  spectral  -24.0 dB  outside 6124
+  Neuro/427/waves64                  max  28269 LSB  RMS 5357.751 LSB  spectral  -26.4 dB  outside 3163
+  Neuro/427/bred                     max  27754 LSB  RMS 6727.761 LSB  spectral  -29.5 dB  outside 2876
+
+Detail: Sub/1/source
+  per-wave max float difference, in 16-bit steps:
+  0.01 436.61 862.66 1277.68 1669.92 2029.33 2238.35 2319.47 2371.56 2396.94 2249.97 1851.95 1785.61 1694.33 1202.34 798.73 0.07 0.06 0.05 0.05 0.05 0.04 0.04 0.03 0.02 0.02 0.02 0.01 0.01 0.01 0.01 0.01
+  wave 9: peak 0.950000 vs 0.950000; harmonics differing most (k: level A, level B, phase A, phase B, |difference| in steps):
+     13: 0.023086 0.023364 -0.083689 -1.531341 1008.00
+     19: 0.015796 0.015986 -0.528355 -1.906069 661.98
+     27: 0.011115 0.011249 -1.661954 -0.664008 350.70
+      1: 0.867986 0.878440 -1.570796 -1.570796 342.55
+     11: 0.027283 0.027612 -1.585119 -1.910759 291.78
+     23: 0.013049 0.013206 +0.079582 -0.457913 228.48
+
+Detail: Sub/427/source
+  per-wave max float difference, in 16-bit steps:
+  0.01 432.81 847.36 1243.25 1609.42 1936.99 2216.85 2439.60 2595.46 2487.20 2441.11 2315.83 2106.83 1344.79 912.87 480.72 0.06 0.06 0.05 0.05 0.04 0.04 0.03 0.03 0.03 0.02 0.02 0.02 0.02 0.01 0.01 0.01
+  wave 8: peak 0.950000 vs 0.950000; harmonics differing most (k: level A, level B, phase A, phase B, |difference| in steps):
+     13: 0.020427 0.020840 +0.070913 -1.583547 995.32
+     19: 0.013976 0.014259 -0.437277 -2.011807 655.45
+      1: 0.869915 0.887502 -1.570796 -1.570796 576.28
+     27: 0.009835 0.010034 -1.732818 -0.592308 351.51
+     11: 0.024141 0.024629 -1.645006 -2.017166 296.06
+     23: 0.011546 0.011779 +0.257508 -0.356772 231.18
+
+Detail: Sub/2024/source
+  per-wave max float difference, in 16-bit steps:
+  0.01 435.41 857.80 1266.75 1650.69 1999.94 2260.40 2342.81 2380.81 2405.91 2358.06 1984.10 1574.00 1791.00 1143.14 797.23 0.07 0.07 0.06 0.06 0.05 0.05 0.04 0.03 0.03 0.02 0.02 0.02 0.01 0.01 0.01 0.01
+  wave 9: peak 0.950000 vs 0.950000; harmonics differing most (k: level A, level B, phase A, phase B, |difference| in steps):
+     13: 0.022976 0.023276 -0.083690 -1.531342 1003.70
+     19: 0.015720 0.015926 -0.528355 -1.906068 659.16
+      1: 0.862976 0.874275 -1.570796 -1.570796 370.23
+     27: 0.011062 0.011207 -1.661954 -0.664007 349.20
+     11: 0.027153 0.027508 -1.585118 -1.910759 290.57
+     23: 0.012986 0.013156 +0.079581 -0.457913 227.51
+
+macOS arm64 (version 1) vs Linux x86-64 (version 1), vintage tables (quantised on purpose): 204 tables, 1671168 samples
+Errors on the exported 16-bit samples; spectral error = largest harmonic-level difference, dB re full scale
+recipe     tables identical   max LSB    RMS LSB spectral dB   samples >1     tables >1
+Sub            12        11        15      0.346      -101.8            4             1
+Reese          12         8        15      0.484       -88.2           20             4
+Neuro          12         0     24806   5237.970       -18.2        37796            12
+Wobble         12        11        15      0.339       -96.6            4             1
+Hoover         12        10        15      0.345       -96.4            8             2
+Stab           12         9        15      0.348       -97.2            8             3
+Acid           12        10        15      0.342       -96.3            6             2
+Warm           12         9        16      0.484       -96.4           16             3
+Glassy         12        11        15      0.344       -97.1            4             1
+Evolving       12         9        15      0.345       -96.1            8             3
+Talking        12         0     23210   3278.083       -21.7        65554            12
+Bell           12        12         0      0.000        -inf            0             0
+Pluck          12         9        15      0.342       -96.3            8             3
+Sync           12         4        16      0.687       -93.9           64             8
+Fold           12         9        15      0.342       -94.8            8             3
+Choir          12        12         0      0.000        -inf            0             0
+Strings        12         8        15      0.346       -96.3           14             4
+total: 142 of 204 tables identical; 103522 samples outside +-1 step(s) in 62 tables
+largest differences:
+  Neuro/1/crush                      max  24806 LSB  RMS 5237.970 LSB  spectral  -23.3 dB  outside 1536
+  Talking/427/s950                   max  23210 LSB  RMS 3012.080 LSB  spectral  -32.1 dB  outside 3888
+  Talking/427/crush                  max  22362 LSB  RMS 3107.519 LSB  spectral  -33.1 dB  outside 3984
+  Talking/427/sp1200                 max  22281 LSB  RMS 3068.820 LSB  spectral  -33.2 dB  outside 4020
+  Neuro/427/s950                     max  22252 LSB  RMS 4898.448 LSB  spectral  -20.2 dB  outside 1682
+  Neuro/427/sp1200                   max  22132 LSB  RMS 4918.788 LSB  spectral  -20.2 dB  outside 1696
+  Neuro/427/crush                    max  21877 LSB  RMS 4918.114 LSB  spectral  -20.3 dB  outside 1536
+  Neuro/1/s950                       max  21401 LSB  RMS 3961.717 LSB  spectral  -18.2 dB  outside 1572
