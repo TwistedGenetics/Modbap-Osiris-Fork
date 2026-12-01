@@ -14,6 +14,7 @@ struct Slot {
 	bool filled;
 	std::string name;   // shown in the app, and used in file names if that option is on
 	std::string source; // where it came from (file path, "Editor", ...)
+	std::string provenance; // how a generated table was made (WavPak: seed, recipe, parameters, source); empty otherwise
 	int waveCount;
 	std::vector<float> samples; // waveCount * WAVE_SAMPLES
 

@@ -58,6 +58,8 @@ def main():
     ap.add_argument("--label-b", default="B")
     ap.add_argument("--target-lsb", type=int, default=None)
     ap.add_argument("--details", type=int, default=3, help="clean tables outside the target to diagnose in detail")
+    ap.add_argument("--explain-vintage", type=int, default=0,
+                    help="OS-019: explain up to N vintage waves whose differences aren't whole quantisation levels")
     args = ap.parse_args()
     a = load(args.a_bin, args.a_manifest)
     b = load(args.b_bin, args.b_manifest)
@@ -73,6 +75,8 @@ def main():
         print()
         report(a, b, vintage, target, "%s vs %s, vintage tables (quantised on purpose)" % (args.label_a, args.label_b))
         level_check(a, b, vintage, target)
+        if args.explain_vintage:
+            explain_vintage(a, b, vintage, target, args.explain_vintage)
     if args.target_lsb is not None and outside > 0:
         print("TARGET MISSED: %d clean-table samples differ by more than %d step(s)" % (outside, target))
         sys.exit(1)
@@ -151,6 +155,50 @@ def level_check(a, b, names, target):
         target, whole, most_levels, "" if most_levels == 1 else "s", other))
     if worst:
         print("  example not a whole level: %s wave %d, difference %.0f steps, level size %.1f steps" % worst)
+
+
+def explain_vintage(a, b, names, target, limit):
+    """OS-019: for every vintage wave with a difference beyond the target that isn't a whole quantisation level, which
+    of these it is:
+      grid   - the classifier couldn't find the wave's quantisation grid (level_size gave None), so nothing was judged
+      gain   - the two waves differ by an overall gain (the per-wave peak normalisation after quantisation scaled them
+               differently, e.g. because the peak sample landed on a different level): b = s a, with the residual within
+               the target once the gain is taken out
+      other  - neither
+    """
+    counts = OrderedDict([("grid", 0), ("gain", 0), ("other", 0)])
+    shown = 0
+    for name in names:
+        qa, qb = to16(a[name]), to16(b[name])
+        for w in range(qa.shape[0]):
+            d = qa[w] - qb[w]
+            big = np.abs(d) > target
+            if not big.any():
+                continue
+            step = level_size(a[name][w])
+            if step is not None:
+                levels = np.round(np.abs(d[big]) / step)
+                if np.all((levels >= 1) & (np.abs(np.abs(d[big]) - levels * step) <= 1.5 + 0.02 * levels * step)):
+                    continue  # whole levels: not part of OS-019
+            x, y = a[name][w].astype(np.float64), b[name][w].astype(np.float64)
+            s = float(np.dot(x, y) / max(np.dot(x, x), 1e-30))
+            residual = np.abs(np.round(y * 32767.0) - np.round(s * x * 32767.0))
+            if step is None:
+                kind = "grid"
+            elif abs(s - 1.0) > 1e-6 and residual.max() <= target + 1:
+                kind = "gain"
+            else:
+                kind = "other"
+            counts[kind] += int(big.sum())
+            if shown < limit:
+                shown += 1
+                print("  OS-019 %s wave %d: %s; %d samples beyond +-%d, largest %d steps; level %s; gain b/a %.7f "
+                      "(%.1f ppm); after the gain the largest difference is %d steps; peaks %.6f / %.6f"
+                      % (name, w, kind, int(big.sum()), target, int(np.abs(d).max()),
+                         "n/a" if step is None else "%.2f steps" % step, s, (s - 1.0) * 1e6, int(residual.max()),
+                         np.abs(x).max(), np.abs(y).max()))
+    print("OS-019 vintage differences that aren't whole levels, by cause: " +
+          ", ".join("%s %d" % kv for kv in counts.items()))
 
 
 def is_vintage(name):

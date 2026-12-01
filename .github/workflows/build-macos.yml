@@ -370,6 +370,8 @@ jobs:
           ./build/wavpak_test
           g++ -std=c++11 -O2 -Isrc -Iext tests/source_test.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/source_test
           ./build/source_test
+          g++ -std=c++11 -O2 -Isrc -Iext tests/wavpak_engine_test.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/wavpak_engine_test
+          ./build/wavpak_engine_test
       - name: Generation time (Linux x86-64)
         run: |
           c++ -std=c++11 -O2 -Isrc -Iext tools/repro/timing.cpp src/generator.cpp src/seeds.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/repro/timing
@@ -385,10 +387,32 @@ jobs:
             build/repro/timing-linux.txt
             build/repro/app-flags-v2-linux.txt
 
+  # OS-018 / OS-019 (review response 05): how the DSP build configuration affects the generator on Apple Silicon
+  # (Apple clang): build 11 compatibility, version 2, mutation, packs, vintage, speed and FFT accuracy per configuration
+  os018:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Build configuration study
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q numpy
+          PYTHON="$RUNNER_TEMP/venv/bin/python" tools/repro/os018.sh build/os018
+          cp build/os018/report.txt build/os018/os018-macos.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: os018
+          path: build/os018/os018-macos.txt
+
   # Apple Silicon against Linux x86-64: maximum, RMS and spectral error and samples outside +-1 16-bit step. Version 2
   # must meet the target on clean tables; version 1 is measured for comparison only.
   cross-platform:
-    needs: [build, repro-linux]
+    needs: [build, repro-linux, os018]
+    if: always()
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -400,6 +424,11 @@ jobs:
         with:
           name: repro-linux
           path: linux
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: os018
+          path: os018
       - name: Compare
         shell: bash
         run: |
@@ -419,6 +448,7 @@ jobs:
           git clone -q --depth 1 --branch "$branch" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" results
           cp -f report/*.txt results/ 2>/dev/null || true
           cp -f linux/timing-linux.txt linux/app-flags-v2-linux.txt results/ 2>/dev/null || true
+          cp -f os018/os018-macos.txt results/ 2>/dev/null || true
           cd results
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

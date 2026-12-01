@@ -28,7 +28,7 @@ $CC ${REPRO_FLAGS:--O2} -DPFFFT_SIMD_DISABLE -c ext/pffft/pffft.c -o "$OUT/pffft
 $CXX $FLAGS -DREPRO_LEGACY_API -I"$OUT/legacy-src" -Iext tools/repro/repro_tables.cpp \
 	"$OUT/legacy-src/generator.cpp" "$OUT/legacy-src/wtprocess.cpp" "$OUT/pffft.o" -o "$OUT/repro_legacy"
 $CXX $FLAGS -Isrc -Iext tools/repro/repro_tables.cpp src/generator.cpp src/seeds.cpp src/wtprocess.cpp \
-	src/snapshot.cpp src/mutation.cpp \
+	src/snapshot.cpp src/mutation.cpp src/wavpak.cpp src/quality.cpp \
 	"$OUT/pffft.o" -o "$OUT/repro_current"
 
 "$OUT/repro_legacy" v1 "$OUT/v1_legacy.bin" "$OUT/v1_legacy.txt"

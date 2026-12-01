@@ -644,6 +644,9 @@ bool saveProject(const Card &card, const std::string &path, std::string &error) 
 			json_object_set_new(j, "number", json_integer(s + 1));
 			json_object_set_new(j, "name", json_string(slot.name.c_str()));
 			json_object_set_new(j, "source", json_string(slot.source.c_str()));
+			// Optional (WavPak tables only): older versions of the app ignore it, and projects without it load as before
+			if (!slot.provenance.empty())
+				json_object_set_new(j, "provenance", json_string(slot.provenance.c_str()));
 			json_object_set_new(j, "waves", json_integer(slot.waveCount));
 			json_object_set_new(j, "samples", json_string(encodeSamples(slot.samples).c_str()));
 			json_array_append_new(slots, j);
@@ -700,6 +703,8 @@ bool loadProject(Card &card, const std::string &path, std::string &error) {
 			const char *source = json_string_value(json_object_get(j, "source"));
 			slot.name = name ? name : "";
 			slot.source = source ? source : "";
+			const char *provenance = json_string_value(json_object_get(j, "provenance"));
+			slot.provenance = provenance ? provenance : "";
 			slot.samples = decodeSamples(samples);
 			slot.samples.resize((size_t)waves * WAVE_SAMPLES, 0.f);
 		}

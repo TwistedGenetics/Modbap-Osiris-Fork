@@ -15,6 +15,7 @@
 #ifndef REPRO_LEGACY_API
 #include "mutation.hpp"
 #include "seeds.hpp"
+#include "wavpak.hpp"
 #endif
 
 #include <math.h>
@@ -188,6 +189,35 @@ int main(int argc, char **argv) {
 				}
 				w.addTable(std::string("Mutation/") + src.name + "/" + tag[v], r.table);
 			}
+		}
+		// Milestone 4: whole packs through the bank engine (item 12), so acceptance and retry decisions are compared
+		// across platforms too. The default pack, and the same with every bank from one source (mutation and hybrid).
+		pak::PackProfile packs[2] = {pak::jungleDnbVol1(), pak::jungleDnbVol1()};
+		snap::Library lib;
+		snap::Snapshot packSource;
+		snap::fromSamples(sourceWaves(), "two", "repro", &packSource, NULL);
+		int id = lib.add(packSource);
+		for (int b = 0; b < 4; b++) {
+			packs[1].banks[b].source = b % 2 ? pak::HYBRID : pak::SOURCE;
+			packs[1].banks[b].sourceId = id;
+			packs[1].banks[b].tables = 8;
+			packs[1].banks[b].exactCounts = false;
+			for (pak::Recipe &r : packs[1].banks[b].recipes)
+				r.weight = 1.f;
+		}
+		const char *packName[2] = {"Pack", "SourcePack"};
+		for (int k = 0; k < 2; k++) {
+			pak::CardImage empty;
+			pak::Engine e(packs[k], &lib, empty, pak::Request());
+			while (e.step()) {
+			}
+			for (int b = 0; b < 4; b++)
+				for (int s = 0; s < packs[k].banks[b].tables; s++) {
+					const pak::CardSlot &slot = e.staged().slots[b][s];
+					char name[96];
+					snprintf(name, sizeof(name), "%s/%c/%02d%s", packName[k], 'A' + b, s + 1, slot.filled ? "" : "/failed");
+					w.addTable(name, slot.filled ? slot.samples : std::vector<float>((size_t)32 * N, 0.f));
+				}
 		}
 	}
 #endif
