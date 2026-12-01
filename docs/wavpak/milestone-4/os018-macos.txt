@@ -1,0 +1,95 @@
+OS-018 build configuration study on Darwin arm64, Apple clang version 17.0.0 (clang-1700.0.13.5)
+
+== O2: -O2 ==
+  Version 1 output is byte-identical to build 11 (87e70ad) on Darwin arm64, flags -O2: 884 tables
+  Version 1 against build 11 built the same way (recipes that differ; all others identical):
+    total: 680 of 680 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    total: 204 of 204 tables identical; 0 samples outside +-1 step(s) in 0 tables
+  Generation time:
+    mean             0.116        0.588
+    128 tables (mean recipe): version 1 15 ms, version 2 75 ms
+  FFT:
+    pffft  256 points: forward against a double DFT -134.9 dB, forward+inverse round trip -128.9 dB
+    pffft 2048 points: forward against a double DFT -134.9 dB, forward+inverse round trip -127.6 dB
+
+== app: -O3 -ffast-math -fno-finite-math-only ==
+  Version 1 output differs from build 11 (87e70ad) on Darwin arm64, flags -O3 -ffast-math -fno-finite-math-only (reported only)
+  Version 1 against build 11 built the same way (recipes that differ; all others identical):
+    Bell           40         0     15080   3658.711       -29.2        35329             6
+    total: 640 of 680 tables identical; 35329 samples outside +-1 step(s) in 6 tables
+    Bell           12        11        15      0.341      -101.1            4             1
+    total: 203 of 204 tables identical; 4 samples outside +-1 step(s) in 1 tables
+  Version 1 against the O2 reference (the same source; how far these flags move version 1):
+    total: 17 of 680 tables identical; 821325 samples outside +-1 step(s) in 134 tables
+    total: 133 of 204 tables identical; 111598 samples outside +-1 step(s) in 71 tables
+  Version 2 against the O2 reference (clean tables must be within +-1 step):
+    O2 vs app, clean tables: 1028 tables, 9003008 samples
+    Mutation       18         7         1      0.071      -128.9            0             0
+    Pack          128         2         1      0.083      -120.6            0             0
+    SourcePack      32        10         1      0.052      -133.5            0             0
+    total: 46 of 1028 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    O2 vs app, vintage tables (quantised on purpose): 204 tables, 1671168 samples
+    total: 141 of 204 tables identical; 522 samples outside +-1 step(s) in 63 tables
+    Vintage differences beyond +-1 step(s): 260 are whole quantisation levels (at most 1 level), 262 are not
+      OS-019 Hoover/1/sp1200 wave 4: grid; 4 samples beyond +-1, largest 15 steps; level n/a; gain b/a 0.9999991 (-0.9 ppm); after the gain the largest difference is 15 steps; peaks 0.950000 / 0.950000
+      OS-019 Hoover/2024/s950 wave 2: other; 36 samples beyond +-1, largest 14 steps; level 15.20 steps; gain b/a 1.0000042 (4.2 ppm); after the gain the largest difference is 14 steps; peaks 0.950000 / 0.950000
+      OS-019 Hoover/9999/sp1200 wave 11: grid; 4 samples beyond +-1, largest 15 steps; level n/a; gain b/a 1.0000009 (0.9 ppm); after the gain the largest difference is 15 steps; peaks 0.950000 / 0.950000
+      OS-019 Sync/1/crush wave 3: other; 232 samples beyond +-1, largest 232 steps; level 243.25 steps; gain b/a 0.9998639 (-136.1 ppm); after the gain the largest difference is 230 steps; peaks 0.950000 / 0.950000
+    OS-019 vintage differences that aren't whole levels, by cause: grid 8, gain 0, other 268
+  Generation time:
+    mean             0.104        0.557
+    128 tables (mean recipe): version 1 13 ms, version 2 71 ms
+  FFT:
+    pffft  256 points: forward against a double DFT -134.1 dB, forward+inverse round trip -130.5 dB
+    pffft 2048 points: forward against a double DFT -135.8 dB, forward+inverse round trip -126.4 dB
+
+== noassoc: -O3 -ffast-math -fno-finite-math-only -fno-associative-math ==
+  Version 1 output is byte-identical to build 11 (87e70ad) on Darwin arm64, flags -O3 -ffast-math -fno-finite-math-only -fno-associative-math: 884 tables
+  Version 1 against build 11 built the same way (recipes that differ; all others identical):
+    total: 680 of 680 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    total: 204 of 204 tables identical; 0 samples outside +-1 step(s) in 0 tables
+  Version 1 against the O2 reference (the same source; how far these flags move version 1):
+    total: 39 of 680 tables identical; 791529 samples outside +-1 step(s) in 132 tables
+    total: 162 of 204 tables identical; 105424 samples outside +-1 step(s) in 42 tables
+  Version 2 against the O2 reference (clean tables must be within +-1 step):
+    O2 vs noassoc, clean tables: 1028 tables, 9003008 samples
+    Mutation       18         7         1      0.056      -127.8            0             0
+    Pack          128         5         1      0.080      -124.7            0             0
+    SourcePack      32        11         1      0.043      -140.1            0             0
+    total: 89 of 1028 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    O2 vs noassoc, vintage tables (quantised on purpose): 204 tables, 1671168 samples
+    total: 173 of 204 tables identical; 108 samples outside +-1 step(s) in 31 tables
+    Vintage differences beyond +-1 step(s): 108 are whole quantisation levels (at most 1 level), 0 are not
+    OS-019 vintage differences that aren't whole levels, by cause: grid 0, gain 0, other 0
+  Generation time:
+    mean             0.112        0.518
+    128 tables (mean recipe): version 1 14 ms, version 2 66 ms
+  FFT:
+    pffft  256 points: forward against a double DFT -135.0 dB, forward+inverse round trip -128.9 dB
+    pffft 2048 points: forward against a double DFT -134.5 dB, forward+inverse round trip -127.6 dB
+
+== strictO3: -O3 ==
+  Version 1 output is byte-identical to build 11 (87e70ad) on Darwin arm64, flags -O3: 884 tables
+  Version 1 against build 11 built the same way (recipes that differ; all others identical):
+    total: 680 of 680 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    total: 204 of 204 tables identical; 0 samples outside +-1 step(s) in 0 tables
+  Version 1 against the O2 reference (the same source; how far these flags move version 1):
+    total: 680 of 680 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    total: 204 of 204 tables identical; 0 samples outside +-1 step(s) in 0 tables
+  Version 2 against the O2 reference (clean tables must be within +-1 step):
+    O2 vs strictO3, clean tables: 1028 tables, 9003008 samples
+    Mutation       18        18         0      0.000        -inf            0             0
+    Pack          128       128         0      0.000        -inf            0             0
+    SourcePack      32        32         0      0.000        -inf            0             0
+    total: 1028 of 1028 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    O2 vs strictO3, vintage tables (quantised on purpose): 204 tables, 1671168 samples
+    total: 204 of 204 tables identical; 0 samples outside +-1 step(s) in 0 tables
+    Vintage differences beyond +-1 step(s): 0 are whole quantisation levels (at most 0 levels), 0 are not
+    OS-019 vintage differences that aren't whole levels, by cause: grid 0, gain 0, other 0
+  Generation time:
+    mean             0.112        0.558
+    128 tables (mean recipe): version 1 14 ms, version 2 71 ms
+  FFT:
+    pffft  256 points: forward against a double DFT -134.9 dB, forward+inverse round trip -128.9 dB
+    pffft 2048 points: forward against a double DFT -134.9 dB, forward+inverse round trip -127.6 dB
+

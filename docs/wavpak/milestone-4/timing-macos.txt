@@ -1,0 +1,20 @@
+recipe     v1 ms/table  v2 ms/table
+Sub              0.203        2.141
+Reese            0.326        1.910
+Neuro            0.443        2.581
+Wobble           0.140        1.792
+Hoover           0.051        0.372
+Stab             0.034        0.286
+Acid             0.029        0.043
+Warm             0.034        0.028
+Glassy           0.021        0.027
+Evolving         0.037        0.049
+Talking          0.286        2.280
+Bell             0.146        0.368
+Pluck            0.048        0.047
+Sync             0.142        0.353
+Fold             0.189        0.312
+Choir            0.044        0.046
+Strings          0.230        0.404
+mean             0.141        0.767
+128 tables (mean recipe): version 1 18 ms, version 2 98 ms

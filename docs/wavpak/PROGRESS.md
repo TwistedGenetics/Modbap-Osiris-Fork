@@ -1,290 +1,277 @@
 # Osiris Intelligent Random WavPak — Phase 1 engineering progress report
 
-**Report 4**, 1 December 2026, after Milestone 3.
+**Report 5**, 1 December 2026, after Milestone 4.
 
 - Branch: `dev/wavpak-phase1`, not merged into `main`.
 - Base: `main` at `87e70ad` (build 11).
-- Earlier reports are in this file's history: report 1 `f5beb08`, report 2 `db72740`, report 3 (Milestone 2) `b7784f3`.
+- Earlier reports are in this file's history: report 1 `f5beb08`, report 2 `db72740`, report 3 `b7784f3`, report 4 (Milestone 3) `1328fd9`.
 
-Where the rest of the material is:
-
-- Algorithms: [ALGORITHMS.md](ALGORITHMS.md). Established findings are kept separate from our own choices; §9–11 are new.
-- Literature: [research/LITERATURE.md](research/LITERATURE.md).
-- Evidence: `milestone-3/`.
-- Audio: the branch `evidence/wavpak-milestone-3-audio` (Milestone 2's audio stays on `evidence/wavpak-milestone-2-audio`).
+| Material | Where |
+| --- | --- |
+| Algorithms (established findings kept apart from our choices; §12–15 are new) | [ALGORITHMS.md](ALGORITHMS.md) |
+| Literature | [research/LITERATURE.md](research/LITERATURE.md) |
+| Evidence | `milestone-4/` |
+| Example WavPaks | branch `evidence/wavpak-milestone-4-packs` |
 
 ## Status
 
-Milestone 3 covers items 10 and 11: editor source snapshots (Pull from Editor) and non-destructive genetic source mutation. Both are implemented as UI-free modules, each with:
+Milestone 4 delivers items 12–14 as non-UI code, with tests, measurements and example packs:
 
-- dedicated tests;
-- measurements;
-- audio examples;
-- cross-platform fixtures.
+- **Item 12:** the independent four-bank generation engine.
+- **Item 13:** quality and spectral diversity assessment.
+- **Item 14:** transactional card integration: staging, commit, undo, cancellation and rollback.
 
-Response 04's Milestone 2 items (M2-1 to M2-6) are answered below.
+Response 05's points on Milestone 3 (M3-1 to M3-5) are answered below. OS-018 has been measured and its mechanism found; OS-019 has the same cause. A fix for both is ready for your decision.
 
-- **Version 2, including the 18 new mutation tables, stays within ±1 sixteen-bit step** in three comparisons:
-  - Apple Silicon against Linux: 868 clean tables, 0 samples outside, worst −116.6 dB.
-  - `-O2` against the app's own `-O3 -ffast-math` flags on each platform: also 0 outside.
-- **Version 1 is byte-identical to build 11 under `-O2` on both platforms**, and under the app's flags on Linux.
-- **New finding — a decision for you (M3-5).** Under the app's flags on Apple clang, version 1's Bell recipe differs from build 11's generator compiled the same way. That affects 40 fixture tables; 6 of them by more than one step, up to 15,080 steps. Every other recipe is identical.
-- **Nothing new is visible in the app yet.** The four-bank window (item 12) is where snapshots, per-bank sources and mutation get their controls. The existing editor and its behaviour are unchanged.
+**Generators.**
+- Version 1 stays byte-identical to build 11 on Apple Silicon and Linux under `-O2`.
+- Version 2 stays within ±1 sixteen-bit step across platforms and build configurations. That now includes whole packs, so acceptance and retry decisions are checked too.
+
+**In the app.** The editor and the SD Card page are unchanged. The Generate WavPak window, with its Pull from Editor button, is the next milestone.
 
 Final engineering acceptance is not claimed.
 
-## Commits (since report 3, `b7784f3`)
+## Commits (since report 4, `1328fd9`)
 
 | Commit | Content |
 | --- | --- |
-| `50799b6` | Items 10–11: `snapshot`, `snapshot_editor`, `mutation`, `source_test`, editor-level test, mutation fixtures, app-flag checks in CI |
-| `ed5535b` | Gain modes, mutation by FFT (about 15× faster), −0 fingerprint fix, M2-1 and M2-2 studies, mutation study and renders |
-| `ff5d9f7` | Version 1 under the app's flags measured and reported rather than failing CI; ALGORITHMS.md §1–2, 6, 9–11 |
-| `70efe7e` | Version 1 loops for Neuro, Bell and Fold restored to build 11's exact structure (the version 2 branch moved outside the loop). Version 2 output unchanged. It did not remove the Bell difference (M3-5). |
-| this commit | This report and the CI evidence |
+| `440fd8d` | Items 12–14 (`wavpak`, `quality`, `wavpak_card`), project provenance, engine and PCM tests, pack fixtures, OS-018 study and OS-019 explainer in CI, pack study |
+| `119d09f` | Custom mutation per bank (M3-4); ALGORITHMS.md §12–15 |
+| `6059550` | Exported PCM reproduced exactly as libsndfile 1.2.2 writes it |
+| this commit | OS-019 explainer category, this report, the evidence |
 
-**CI.** Run 46573374346 on `70efe7e` passed all three jobs.
+The first two CI runs failed on the new Mac test of exported PCM. That test exists to catch exactly that. My first two models of libsndfile's conversion were wrong, so I read libsndfile's source and reproduced it exactly (details under item 13). Run 46630563475 on `6059550` passed all four jobs.
 
-The run on `50799b6` failed one check: the Makefile's `-ffast-math` removed a float comparison used to treat −0 as +0 in the fingerprint. `ed5535b` fixed it by comparing the bits instead.
+## Response 05: Milestone 3 follow-ups
 
-## Response 04: Milestone 2 follow-ups
+### M3-1: phase boundary
 
-### M2-1: alternatives at the phase-rule boundary (ALGORITHMS.md §1)
+Version 2 is kept, as approved. The quality engine reports neighbouring-wave continuity, and the fundamental phase step for bass where requested.
 
-`tools/research/phase_alternatives.cpp` (output in `milestone-3/phase-alternatives.txt`) tested four alternatives:
+Tables with opposite-phase harmonics are **not** rejected automatically. A candidate fails continuity only when its shape distance between neighbouring waves exceeds the bank's limit (default 3, provisional). That limit is meant to separate intended timbral evolution from discontinuities. Qualifying it needs the listening evaluation, so it stays configurable per bank.
 
-- complex interpolation near the ambiguous region (blends 0.05, 0.2 and 0.5 rad wide, plus full complex);
-- energy weighting;
-- trajectory tracking / unwrapping across keyframes.
+### M3-2: source level
 
-Results:
+Approved, and the headroom gain is reported. The engine passes every mutation notice into the slot's warnings, including:
 
-- The continuous rules have no jump, but the harmonic's level falls to zero at the crossing (mid-morph for equal levels).
-- Energy weighting keeps the jump for loud harmonics.
-- Tracking only moves the jump, to 1.5π.
+> Levels lowered by X dB … protected harmonics are that much lower than the source's
 
-ALGORITHMS.md §1 now proves this is unavoidable. Any morph rule that is continuous in the phase difference must take the harmonic through zero level at some difference and some point of the morph. The proof uses the morph path from t = 0 to t = 1, whose endpoint is fixed. It doesn't rely only on the turn-amount argument that response 03 asked us not to depend on.
+ALGORITHMS.md §10 states that exact fundamental level holds only without a headroom gain. The strict mode (source RMS) remains available.
 
-**Effect on mutation and evolution.** Every mutation setting, preservation and the hybrid amount were each swept 0 to 1 in 200 steps on four sources. No step was larger than 0.25.
+### M3-3: snapshots
 
-**Recommendation:** keep version 2. The options are listed under decisions; this work did not delay items 10–11.
+Processed (as heard) stays the default; raw remains available. Every snapshot carries its representation, and every table made from it records it in its provenance (`representation=as heard` or `raw`). The source preview in the coming window will show it. Snapshots stay independent of later editor changes, as tested in Milestone 3.
 
-### M2-2: reliability-weighted bass alignment (ALGORITHMS.md §2)
+### M3-4: mutation presets
 
-Measured using a switch that exists only in research builds (`-DWAVPAK_RESEARCH`), so it is not in the app or the fixtures.
+Kept as provisional. Each bank can now set every mutation operation individually (`BankProfile::customMutation`: amplitude, phase, envelope, tilt, add/remove, formant, nonlinear, movement). These settings are saved in profiles and recorded in provenance, and they are tested.
 
-- The weighting makes Neuro worse: 42 → 65 large steps on the movement sweep.
-- Removing alignment halves Neuro's jumps, but loses the sub's phase lock, which is the reason alignment exists.
+### M3-5 / OS-018: Apple Silicon and fast-math (ALGORITHMS.md §15)
 
-**No output change**, as the review requires when there are no supporting measurements.
+**Mechanism.** The cause is reassociation under `-ffast-math`. Each fast-math sub-flag on its own leaves version 1 byte-identical to build 11; full fast-math does not. Fast-math without `-fassociative-math` does. Build 11's `generator.cpp` with today's `wtprocess.cpp` is identical, so the compiler rounds `generator.cpp` differently now that the code around the version 1 paths has changed. It reproduces with clang 18 on Linux (Neuro, Talking, Wobble and Bell), but not with gcc.
 
-### M2-3: RMS normalisation
+**Measured** (`tools/repro/os018.sh`; `milestone-4/os018-macos.txt` from CI on Apple clang 17, and `os018-linux-clang18.txt`).
 
-ALGORITHMS.md §6 now distinguishes gain smoothing (implemented, approved) from output-RMS smoothing. An output-level stabilisation mode is noted as possible future work; it would have to keep intended level evolution.
+Apple Silicon:
 
-### M2-4: hard sync
+| Configuration | v1 vs build 11, same flags | v1 vs `-O2` reference | v2, mutation, packs vs `-O2` | Vintage | v2 time per table | pffft accuracy |
+| --- | --- | --- | --- | --- | --- | --- |
+| `-O2` | identical | — | — | — | 0.59 ms | −134.9 dB |
+| App flags | **Bell differs** (6 tables > 1 step, up to 15,080) | 134 tables > 1 step | within ±1 | OS-019 appears | 0.56 ms | −134.1 dB |
+| App flags without reassociation | identical | 132 tables > 1 step | within ±1 | clean | 0.52 ms | −135.0 dB |
+| `-O3`, no fast-math | identical | **identical** | **identical** | **identical** | 0.56 ms | −134.9 dB |
 
-Kept as approved. Version 1 is unchanged. Generation aliasing and playback aliasing are still reported separately.
+**Comparison with the real build 11 app.** Response 05 asked for this, but the released app is GUI-only, so its generator can't be run from CI. Its output came from an older Apple clang under fast-math, so no configuration can be shown to reproduce it.
 
-### M2-5: compiler settings
+**Recommendation for decision.** Build the DSP files (`generator`, `wtprocess`, `mutation`, `quality`, `wavpak`, `snapshot`, `pffft`) without `-ffast-math`. The shipped app would then produce exactly what CI verifies on both platforms, version 1 would be byte-identical to build 11's source, and nothing gets slower. Not done: it changes the shipped binary. **OS-018 stays open** until you decide, and full legacy compatibility is not claimed.
 
-No compiler restrictions were added. The regression programme was extended to the flags the app actually ships with (Makefile: `-O3 -ffast-math -fno-finite-math-only`); the fixtures had only used `-O2` before.
+### OS-019: vintage classifier
 
-**Version 2** stays within ±1 step of the `-O2` build on all 868 clean tables, on Mac and on Linux.
+It only appears with full fast-math, on the Mac, in the vintage path: 262 samples. It disappears with reassociation off and under strict flags. So the cause is the same as OS-018: the quantiser, DC removal and renormalisation round differently.
 
-**Version 1 under the app's flags:**
-- Linux (gcc): byte-identical to build 11.
-- Apple Silicon (Apple clang): every recipe identical except Bell.
-  - All 40 Bell tables differ: 34 within one step, 6 by more, up to 15,080 steps.
-  - Fast-math lets the compiler round the same source differently in a different context, and Bell's FM is the recipe that amplifies rounding most.
-  - Restoring build 11's exact loop structure (`70efe7e`) didn't change it.
-  - CI now reports this instead of failing on it.
+The explainer (`compare_repro.py --explain-vintage`) sorts the samples by cause:
+- **grid:** the level couldn't be found (8 samples, SP1200 waves with few levels);
+- **gain:** the waves differ by a scale only;
+- **levels+offset:** whole levels after one shared offset (added for this report; next CI run);
+- **other:** the remaining 268 samples, for example Sync/crush wave 3, where 232 samples moved by about one level, short of a whole level, after the renormalisation.
 
-**Vintage under the app's flags on the Mac:** 522 samples are beyond ±1 step. The largest is 16 steps, which is one 12-bit level. My level classifier counts 262 of them as not whole levels, though on Linux all are whole. I haven't explained that yet; vintage stays reported separately.
-
-ALGORITHMS.md §11 has the full account. See M3-5.
-
-### M2-6: defaults
-
-Kept as before: bandwidth 127, wave-peak normalisation, fundamental floor off. All of them, and the mutation's `bandwidth`, `fundamentalFloor` and `gain`, are per-table fields that the bank planner (item 12) can set per sound profile.
+The build-flag fix for OS-018 removes OS-019 entirely in the measurements. **OS-019 stays open with OS-018.**
 
 ### Q10
 
-Unchanged: it still needs your authorisation. Nothing is merged into `main`.
+Unchanged: still needs your authorisation. Nothing is merged into `main`.
 
-## Item 10: Pull from Editor (ALGORITHMS.md §9)
+## Item 12: four-bank engine (ALGORITHMS.md §12)
 
-Implemented in `src/snapshot.hpp` and `src/snapshot_editor.hpp`.
+Everything response 05 lists is implemented in `src/wavpak.hpp` and tested:
 
-**What can be captured:**
-- whole table, selected wave, selected range or marked keyframes;
-- as heard (the default: after effects, Cycle, Normalize and clip; what the editor plays and exports) or raw.
+**Banks**
+- four independently configurable banks, up to 32 tables each, a full 128-table WavPak;
+- independent bank regeneration, and individual slot regeneration (deterministic, with a regeneration count);
+- exact recipe counts, or weighted selection by systematic stratified sampling;
+- Latin hypercube parameters per recipe group;
+- independent deterministic seeds per bank, slot, attempt and recipe;
+- per-bank bandwidth, normalisation, fundamental floor and protection, vintage share, and motions;
+- saved bank and pack profiles, user-defined profiles, and 24 starting profiles.
 
-**Each snapshot carries:**
-- immutable shared data;
-- name, origin, scope, representation, source wave numbers, keyframe marks and capture time;
-- a content fingerprint;
-- validation errors and warnings, each with a message for the user.
+**Sources** (every bank independently)
+- random synthesis;
+- captured editor table, single wave, range or keyframes (the snapshot's scope);
+- source mutation;
+- hybrid synthesis;
+- mixed, with an exact number of source slots;
+- exact source.
 
-**Also implemented:**
-- Refresh from Editor, which keeps the old snapshot;
-- a library with an independent source choice for each of the four banks.
+One source can make all 128 tables; four sources can serve one bank each.
 
-**Raw against processed** is documented in `snapshot.hpp` and ALGORITHMS.md §9.
+**Default WavPak.** *TWISTED GENETICS — JUNGLE & DNB VOL. 1* uses exactly the specification's §7 counts, checked bank by bank. Its starting profiles and ranges are editable.
 
-**Non-destructive.** Snapshots only copy out of the editor, and the generator never sees the editor. The editor-level test compares the editor's whole `Bank` byte for byte before and after a capture plus a mutation.
+## Item 13: quality and diversity (ALGORITHMS.md §13)
 
-**Tests** (`source_test` and the editor-level `morph_test`):
-- integrity: fingerprint, tamper detection, shared immutable data, −0;
-- independence from later edits;
-- each scope, including a backwards selection and keyframes inside a range;
-- refresh and the library;
-- empty and invalid sources;
-- warnings.
+**Mandatory checks**
+- sample, wave and frame counts; finite samples;
+- clipping, DC below −80 dBFS, no unintended silent waves;
+- bandwidth (−60 dB tolerance);
+- fundamental floor, and fundamental phase stability where requested (Dark Bass);
+- RMS step, morph continuity;
+- source protection (mutation conflicts are refused before generation);
+- exact duplicates on exported PCM.
 
-Not yet: the UI (item 12).
+**Diversity features**
+- harmonic magnitude distribution, centroid, spread, rolloff, odd/even balance, fundamental share;
+- spectral evolution;
+- phase-aligned waveform correlation;
+- relative harmonic phase;
+- centroid and RMS trajectories.
 
-## Item 11: genetic source mutation (ALGORITHMS.md §10)
+Candidates are compared with the tables already accepted in their bank and with retained content. Cross-bank checking is optional; how it affects determinism is documented, and cross-bank similarity is always reported. Retries are deterministic and bounded, thresholds are never relaxed, failures are reported with every reason, and exact-source mode is respected.
 
-Implemented in `src/mutation.hpp`. Every item on the review's list is covered:
+**Exported PCM is reproduced exactly.** From libsndfile 1.2.2's source, the card exporter writes x × 2³¹, rounds it to 32 bits (`lrintf`) and keeps the top 16 bits. `pcm_test` matches that on every sample of a sweep, on the Mac, against the real exporter.
 
-- harmonic amplitude, relative harmonic phase, spectral envelope and tilt;
-- harmonic addition and removal;
-- controlled spectral movement;
-- formants;
-- nonlinear;
-- source preservation;
-- protected harmonics, keyframes and waves;
-- fundamental protection (on by default);
-- hybrid synthesis with a version 2 recipe;
-- source gain preservation;
-- deterministic seeds, one stream per operation.
+New finding: this is a **floor**, not a rounding. Exported files carry a −½ step bias, about −96 dBFS of DC. That is below the −80 dBFS requirement, and it already applies to every table this app has ever exported. I've left the export path unchanged.
 
-**Coherent, not per-frame.** Every random choice is a smooth curve across the table. The largest difference between neighbouring waves, against the same operations randomised wave by wave:
+**Near-duplicate calibration** (`milestone-4/pack-study.txt`, section 1). I compared each recipe's "nudged by 0.02" pairs (near by construction) with its "different seeds" pairs (distinct). The two overlap, so no single threshold separates them:
 
-| Preset | Coherent | Per-frame random |
-| --- | --- | --- |
-| subtle | 0.04 | 0.42 |
-| moderate | 0.41 | 1.67 |
-| aggressive | 1.65 | 3.97 |
+- For Sub, Reese, Strings and Fold, the seed changes very little: distinct-seed pairs score as low as nudged pairs.
+- For Neuro, Glassy, Sync and Choir, a nudge alone already changes the sound a lot.
 
-**Preservation** has a stated meaning. The output is p of the way from the mutated wave back to the source along the version 2 morph, plus p × the part the harmonic analysis can't carry.
-- 100% gives the source bit for bit.
-- 0% gives the mutated wave.
-- In between, convergence is linear (6.7 × 10⁻³ at 99.9%, 6.7 × 10⁻⁴ at 99.99%).
+The provisional default of 0.05 catches 69% of nudged pairs and flags 9% of distinct-seed pairs. The score is a diagnostic, not a perceptual measure. It is configurable per bank, and the listening evaluation should set it.
 
-**Level.** The default (*source level*) keeps each wave's harmonic energy and the fundamental exact. If a peak would pass the source's, one gain for the whole table brings it back, and the user is told. The other modes are source RMS (strict, may clip, reported), source peak and normalised.
+## Item 14: staging and transactions (ALGORITHMS.md §14)
 
-**Never silently overridden.** Settings that would force a protected wave, harmonic or the source level to change are refused, with a message saying how to resolve them (ALGORITHMS.md §10, point 6). The headroom gain is the only automatic adjustment, and it is always reported.
+**Implemented**
+- a staging copy: the live card is never written during generation;
+- empty-slots-only, replace selected banks, selected slots;
+- slot locks, disabled-bank protection, existing-slot protection;
+- cancellation, and rollback (nothing to undo, by construction);
+- a single-operation commit that refuses if the card changed meanwhile;
+- undo that refuses if the card changed after the commit;
+- statistics for the whole pack and per bank.
 
-**Tests.** `source_test` has 123 checks, covering:
-- preservation endpoints and linearity;
-- every gain mode;
-- harmonic and keyframe protection;
-- every conflict;
-- bandwidth;
-- determinism and independent operation streams;
-- the source never changing;
-- spectral and phase continuity;
-- fundamental stability;
-- each operation;
-- hybrid.
+**Card integration.** `src/wavpak_card.*` converts to and from `osiris::Card`. Slots gain an optional `provenance`, saved in `.osiriscard` projects under a key older versions ignore. Projects without it load as before (tested on the Mac with the real file layer). The SD card is never written automatically, and export keeps all its existing safeguards.
 
-Cross-platform behaviour is covered by the mutation fixtures, and existing-app regression by `make test` (all suites) on the Mac.
+## Measurements
 
-**Measurements** (`milestone-3/mutation-study.txt`). Four sources, all shipped with the repository under GPL or generated by it:
-- analogue: the MOTM-300 saw, square and triangle;
-- FM: sine FM waves;
-- Reese: a version 2 Reese table;
-- complex: ROM A, waves 1–32.
+### Full pack (128 tables, one thread, Linux container; `milestone-4/pack-study.txt`)
 
-| | Subtle | Moderate | Aggressive |
-| --- | --- | --- | --- |
-| Mean distance from the source | 0.01–0.05 | 0.2–0.7 | 0.5–1.9 |
+| Scenario | Time | Per candidate | Step p99 / max | Candidates | Accepted | Unresolved |
+| --- | --- | --- | --- | --- | --- | --- |
+| Random synthesis (default pack) | 0.29 s | 1.9 ms | 5.4 / 6.3 ms | 155 | 126 | 2 |
+| Source mutation only (one 3-wave source) | 1.8 s | 4.0 ms | 7.2 / 8.4 ms | 443 | 89 | 39 |
+| Hybrid (one source) | 1.8 s | 7.7 ms | 11.8 / 15.2 ms | 228 | 122 | 6 |
+| Four sources, mixed modes | 1.3 s | 3.6 ms | 6.9 / 10.6 ms | 371 | 106 | 22 |
+| Diversity rejection off | 0.15 s | 1.2 ms | 2.8 / 2.9 ms | 128 | 128 | 0 |
+| Demanding threshold (0.25), many retries | 0.35 s | 1.5 ms | 3.4 / 4.0 ms | 234 | 115 | 13 |
 
-- The fundamental's range across the table matches the source's within 0.05 dB.
-- No setting sweep produces a step larger than 0.25.
-- Generating one 32-wave table takes 1.5–6 ms (one thread).
+**UI budget.** No single step exceeds about 15 ms. Running the engine a few milliseconds per frame keeps a 60 fps window responsive, so no worker thread is needed. A worker design is outlined in ALGORITHMS.md §14 if it is ever needed.
 
-**Audio** (`evidence/wavpak-milestone-3-audio`, and the zip with this report):
-- each source on its own;
-- each source after subtle, moderate and aggressive mutation;
-- one hybrid (analogue into Neuro).
+**Unresolved slots** are real diversity limits, reported rather than hidden:
+- Subtle mutations of one 3-wave source really are near-duplicates.
+- In the default pack, two Dark Bass slots (one Reese, one Sub) found nothing distinct enough in 8 attempts.
 
-All are matched to −18 dBFS RMS.
+### Diversity of the default pack (section 3 of the study)
 
-**Limitations:**
-- Mutation acts on harmonics 1–127; DC and harmonic 128 are carried only in proportion to preservation.
-- The preset strengths haven't been listened to by you yet.
-- On aggressive, loud harmonics can turn about half a radian between neighbouring waves.
-- Breeding two sources together, and diversity settings, come later (items 12–13).
+Per bank, the following are reported:
+- nearest-neighbour score: median 0.19–0.69;
+- spread of spectral centroid (1.1–12 harmonics), odd/even balance, fundamental share and evolution.
 
-## CI evidence (run 46573374346, `70efe7e`)
+The Digital & Metallic bank is the most diverse (nearest median 0.69) and Old School & Analogue the least (0.19).
+
+### CI (run 46630563475, `6059550`)
 
 | Check | Result |
 | --- | --- |
-| v1 against build 11, `-O2`, Mac and Linux | Byte-identical (884 tables) |
-| v1 against build 11, app flags, Linux | Byte-identical |
-| v1 against build 11, app flags, Mac | Bell differs (M3-5); the other 16 recipes identical |
-| v2, Mac against Linux, clean | 868 tables, 0 samples outside ±1 step, worst −116.6 dB; mutation tables −126.5 dB |
-| v2, `-O2` against app flags, Mac / Linux, clean | 0 outside ±1 step on both |
-| v2 vintage, Mac against Linux | 196 samples beyond ±1 step, all whole quantisation levels |
-| Unit tests on the Mac | card 1617, process 68, morph 2507 (including Pull from Editor), wavpak 129, source 123: all pass |
-| Timing on the Mac (generator) | Version 2: 0.68 ms per table on average, 87 ms for 128 tables |
+| v1 against build 11, `-O2`, Mac and Linux | Byte-identical |
+| v2, Mac against Linux, clean tables | 1,028 tables (including 18 mutation tables, the 128-table default pack and a 32-table source pack): 0 samples outside ±1 step, worst −113.2 dB (Pack) |
+| v2 vintage | 196 samples beyond ±1, all whole levels |
+| v2, `-O2` against the app's flags | Within ±1 on Mac and Linux |
+| Unit tests on the Mac | card 1617, process 68, morph 2507, wavpak 129, source 123, engine 86, pcm 15: all pass |
+| Generator timing, Mac | v2 0.56–0.59 ms per table |
 
-The files are in `milestone-3/`.
+## Deliverables (response 05)
 
-## Files
+1. **Progress report:** this file.
+2. **Source:**
+   - `src/wavpak.*`, `src/quality.*`, `src/wavpak_card.*`;
+   - `cardio` gains slot provenance;
+   - tests;
+   - tools: `pack_study`, `os018.sh`, `fft_accuracy`, and the explainer in `compare_repro.py`.
+3. **Algorithm documentation:** ALGORITHMS.md §12–15.
+4. **Tests:** `wavpak_engine_test` (86 checks, Linux and Mac) and `pcm_test` (15, Mac), covering:
+   - four-bank generation, independent configuration, exact distributions;
+   - deterministic bank and slot seeds, source selection;
+   - all tables from one source, multiple sources;
+   - duplicate rejection, near-duplicate diagnostics, retry limits;
+   - slot protection, cancellation, rollback, undo.
 
-| File | Change |
-| --- | --- |
-| `src/snapshot.*`, `src/snapshot_editor.*` | New: snapshots, Pull from Editor |
-| `src/mutation.*` | New: genetic source mutation |
-| `src/generator.cpp` | Version 1 loops given build 11's structure (version 2 unchanged); a research-only switch under `#ifdef WAVPAK_RESEARCH` |
-| `tests/source_test.cpp`, `tests/morph_test.cpp` | New suite; editor-level Pull from Editor test |
-| `tools/repro/` | Mutation fixtures; `REPRO_FLAGS` and `REPRO_V1_REPORT_ONLY` in `legacy_check.sh` |
-| `tools/research/` | `phase_alternatives`, `alignment_study`, `mutation_study` |
-| `.github/workflows/build-macos.yml`, `Makefile` | `source_test`; app-flag checks on both platforms |
-| `docs/wavpak/` | This report, `ALGORITHMS.md`, `milestone-3/` |
+   Existing-generator regression and cross-platform reproducibility (including packs) run in CI. Output is in `milestone-4/`.
+5. **Numerical quality measurements:** pack-study and statistics files; quality thresholds in ALGORITHMS.md §13.
+6. **Diversity distributions:** pack-study sections 1 and 3.
+7. **Full-pack performance:** above.
+8. **Example WavPaks:** branch `evidence/wavpak-milestone-4-packs` (also sent as a zip). Three packs laid out as Osiris cards, with provenance and statistics.
+9. **Outstanding issues:** below.
+10. **37-section status:** below.
 
-## Decisions and open questions
+## Outstanding issues
 
-| ID | Question | Recommendation |
+| ID | Issue | Status |
 | --- | --- | --- |
-| M3-1 | Phase rule: keep version 2, adopt a narrow continuous blend (which notches harmonics near opposite phase), or have the planner reject tables with loud harmonics near the edge | Keep version 2; revisit with item 13's quality checks |
-| M3-2 | Mutation level default: source level (RMS and fundamental kept, one reported headroom gain) | Approve |
-| M3-3 | Snapshots default to the waves as heard (after effects); raw available | Approve |
-| M3-4 | Mutation preset strengths | Listen to the renders and adjust before item 12 exposes them |
-| M3-5 | Apple clang `-ffast-math` makes the app's version 1 Bell differ from build 11's generator built the same way. Options: (a) build `generator.cpp`, `wtprocess.cpp` and `mutation.cpp` in the app without `-ffast-math`, so the app produces exactly the output CI verifies on both platforms. Version 1 would then match build 11's source under strict IEEE arithmetic, but it would not match build 11's original fast-math app for Bell. (b) Accept and document the difference. | (a), with your approval: it changes the shipped binary's flags for three files |
+| OS-018 | Legacy Bell differs under the app's fast-math build on Apple clang | Cause found; the strict-flags fix is measured and awaits your decision |
+| OS-019 | Vintage differences that aren't whole levels under fast-math on Apple clang | Same cause as OS-018, same fix; its causes are being classified |
+| M4-1 | Near-duplicate threshold is provisional (0.05); measured distributions overlap | Needs listening evaluation; configurable per bank |
+| M4-2 | Default pack: 2 Dark Bass slots unresolved at the provisional threshold | Reported; the user can accept the best candidate, or the threshold and ranges can be adjusted after listening |
+| M4-3 | The exporter floors to 16 bits (−½ step, about −96 dBFS DC) | Existing behaviour, left as is, reported |
+| M4-4 | Vintage is applied to synthesis tables only, not to mutated source tables | By design for now; noted |
 | Q10 | `main` workflow to `macos-15` | Your authorisation, still outstanding |
 
-## Limits
-
-- Snapshots and mutation have no UI until item 12.
-- Cross-platform evidence covers two platforms with two flag sets each.
-- The Mac vintage classifier result under the app's flags (262 samples) is not yet explained.
-- Hardware playback on an Osiris has not been tested.
-- DSP-Lab is untouched, as instructed.
-
-## Status against the 37 sections (changes since report 3)
+## Status against the 37-section specification (changes since report 4)
 
 | § | Requirement | Status |
 | --- | --- | --- |
-| 11–13 | Pull from Editor, snapshots, bank sources | Engine done (item 10); UI with item 12 |
-| 14–15 | Source manipulation, genetic evolution | Source mutation done (item 11); breeding between sources and diversity later |
-| 21 | Motion and morphing | Mutation trajectories are coherent; phase-rule alternatives studied |
-| 26 | Data integrity and provenance | Fingerprints, validation, immutable snapshot data |
-| 29 | Performance | Mutation takes 1.5–6 ms per table |
-| 31 | Validation and regression | `source_test`, editor-level test, mutation fixtures, app-flag checks |
+| 5–6 | Generate WavPak window and bank controls | Engine and settings done; the window is next |
+| 7 | Default Jungle & DnB Vol. 1 | Done (exact counts, tested) |
+| 8 | Additional bank profiles | 24 starting profiles; user-defined profiles saved and loaded |
+| 9 | Randomisation architecture | Done: seed derivation, stratified sampling, no clock |
+| 10 | Recipe ranges | Specification ranges plus ours for the other nine; overridable |
+| 13 | Bank-specific sources | Done |
+| 23 | Quality assessment | Done (provisional thresholds documented) |
+| 24 | Diversity analysis | Done (calibration measured; thresholds provisional) |
+| 25 | Generation statistics | Done (engine); shown in the window next |
+| 26 | Data integrity and provenance | Done: staging, transactions, undo, provenance in projects |
+| 27 | WavPak export | Uses the existing exporter; PCM reproduced and verified |
+| 29 | Performance | Measured; incremental processing sufficient |
+| 31 | Validation | Engine and PCM suites; packs in the cross-platform fixtures |
+
+All other sections are as in report 4.
 
 ## Next
 
-Item 12, the independent four-bank generation engine, then items 13 (quality and spectral diversity) and 14 (transactional card integration).
+The graphical Generate WavPak window, with the prominent Pull from Editor button, as response 05 directs. Then the remaining Phase 1 items.
 
-## How to review Milestone 3
+## How to review Milestone 4
 
-1. `git fetch origin dev/wavpak-phase1 ci-results/dev/wavpak-phase1 evidence/wavpak-milestone-3-audio`
-2. Source tests without UI libraries: `make build/source_test && ./build/source_test`.
-3. Under the app's flags: `REPRO_V1_REPORT_ONLY=1 REPRO_FLAGS="-O3 -ffast-math -fno-finite-math-only" tools/repro/legacy_check.sh build/repro-app`
-4. Studies: `tools/research/*.cpp` (`alignment_study` needs `-DWAVPAK_RESEARCH`). Their outputs are in `milestone-3/`.
-5. Listen: start with `index.txt` on the `evidence/wavpak-milestone-3-audio` branch.
+1. `git fetch origin dev/wavpak-phase1 ci-results/dev/wavpak-phase1 evidence/wavpak-milestone-4-packs`
+2. Run the engine tests without UI libraries: `make build/wavpak_engine_test && ./build/wavpak_engine_test`.
+3. Run the measurements and packs: `build/research/pack_study <folder>`, built like the tests with `src/osiriscard.cpp`; run it from the repository root.
+4. Run the build configuration study: `tools/repro/os018.sh`. It takes a few minutes and needs numpy.
+5. Read the example packs: each folder's `statistics.txt` and `provenance.txt`, then the WAVs.

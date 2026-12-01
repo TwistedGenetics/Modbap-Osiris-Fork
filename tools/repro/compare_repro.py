@@ -164,9 +164,11 @@ def explain_vintage(a, b, names, target, limit):
       gain   - the two waves differ by an overall gain (the per-wave peak normalisation after quantisation scaled them
                differently, e.g. because the peak sample landed on a different level): b = s a, with the residual within
                the target once the gain is taken out
+      levels+offset - whole levels once one offset shared by the whole wave is taken out (the DC removal after
+               quantisation moves every sample when some cross a level)
       other  - neither
     """
-    counts = OrderedDict([("grid", 0), ("gain", 0), ("other", 0)])
+    counts = OrderedDict([("grid", 0), ("gain", 0), ("levels+offset", 0), ("other", 0)])
     shown = 0
     for name in names:
         qa, qb = to16(a[name]), to16(b[name])
@@ -183,10 +185,20 @@ def explain_vintage(a, b, names, target, limit):
             x, y = a[name][w].astype(np.float64), b[name][w].astype(np.float64)
             s = float(np.dot(x, y) / max(np.dot(x, x), 1e-30))
             residual = np.abs(np.round(y * 32767.0) - np.round(s * x * 32767.0))
+            # A shared offset: after quantisation the wave's mean is taken out and it is normalised again, so when samples
+            # cross a level every sample of the wave also moves by the same small amount
+            offset_ok = False
+            if step is not None:
+                c = float(np.median(d))
+                r = np.abs(d - c)
+                lv = np.round(r / step)
+                offset_ok = bool(np.all(np.abs(r - lv * step) <= 1.5 + 0.02 * lv * step))
             if step is None:
                 kind = "grid"
             elif abs(s - 1.0) > 1e-6 and residual.max() <= target + 1:
                 kind = "gain"
+            elif offset_ok:
+                kind = "levels+offset"
             else:
                 kind = "other"
             counts[kind] += int(big.sum())

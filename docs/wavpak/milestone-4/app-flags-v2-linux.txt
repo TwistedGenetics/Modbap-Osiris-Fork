@@ -1,0 +1,66 @@
+O2 vs app-flags, clean tables: 1028 tables, 9003008 samples
+Errors on the exported 16-bit samples; spectral error = largest harmonic-level difference, dB re full scale
+recipe     tables identical   max LSB    RMS LSB spectral dB   samples >1     tables >1
+Sub            50         6         1      0.047      -134.2            0             0
+Reese          50         1         1      0.059      -127.7            0             0
+Neuro          50         2         1      0.159      -111.3            0             0
+Wobble         50         0         1      0.056      -137.1            0             0
+Hoover         50         0         1      0.193      -115.0            0             0
+Stab           50         2         1      0.056      -127.2            0             0
+Acid           50         1         1      0.062      -130.5            0             0
+Warm           50         1         1      0.058      -133.3            0             0
+Glassy         50         1         1      0.049      -135.6            0             0
+Evolving       50         0         1      0.052      -136.5            0             0
+Talking        50         0         1      0.104      -122.5            0             0
+Bell           50         3         1      0.057      -133.3            0             0
+Pluck          50         1         1      0.070      -134.8            0             0
+Sync           50         0         1      0.063      -128.7            0             0
+Fold           50         1         1      0.064      -127.2            0             0
+Choir          50         1         1      0.052      -135.7            0             0
+Strings        50         0         1      0.070      -131.8            0             0
+Mutation       18         7         1      0.071      -129.8            0             0
+Pack          128         4         1      0.101      -117.2            0             0
+SourcePack      32        10         1      0.066      -131.9            0             0
+total: 41 of 1028 tables identical; 0 samples outside +-1 step(s) in 0 tables
+largest differences:
+  Wobble/seed64-9787E7BFE42F1F75     max      1 LSB  RMS    0.035 LSB  spectral -144.5 dB  outside 0
+  Wobble/seed64-60B8DB42262CD3A0     max      1 LSB  RMS    0.033 LSB  spectral -143.9 dB  outside 0
+  Wobble/seed64-510249C2D9AE3DA3     max      1 LSB  RMS    0.035 LSB  spectral -146.7 dB  outside 0
+  Wobble/seed64-271365BE3CA6C170     max      1 LSB  RMS    0.031 LSB  spectral -142.9 dB  outside 0
+  Wobble/9999/waves64                max      1 LSB  RMS    0.028 LSB  spectral -144.1 dB  outside 0
+  Wobble/9999/stepped                max      1 LSB  RMS    0.048 LSB  spectral -146.1 dB  outside 0
+  Wobble/9999/source                 max      1 LSB  RMS    0.031 LSB  spectral -142.1 dB  outside 0
+  Wobble/9999/randomwalk             max      1 LSB  RMS    0.025 LSB  spectral -148.2 dB  outside 0
+
+O2 vs app-flags, vintage tables (quantised on purpose): 204 tables, 1671168 samples
+Errors on the exported 16-bit samples; spectral error = largest harmonic-level difference, dB re full scale
+recipe     tables identical   max LSB    RMS LSB spectral dB   samples >1     tables >1
+Sub            12        11        15      0.243      -101.8            2             1
+Reese          12         9        16      0.355      -102.1            8             3
+Neuro          12         7        15      0.346       -95.1           16             5
+Wobble         12        11        15      0.484       -96.1            8             1
+Hoover         12         6        16      0.494       -94.6           24             6
+Stab           12        10        15      0.466       -96.3           10             2
+Acid           12        12         0      0.000        -inf            0             0
+Warm           12        11        15      0.244      -102.7            2             1
+Glassy         12        11        16      0.353      -101.8            4             1
+Evolving       12        11        15      0.345       -96.1            4             1
+Talking        12         8        15      0.346      -100.9           14             4
+Bell           12        11        16      0.258       -99.7            2             1
+Pluck          12        12         0      0.000        -inf            0             0
+Sync           12        10        15      0.244      -100.0            4             2
+Fold           12        12         0      0.000        -inf            0             0
+Choir          12        11        16      0.365       -96.1            4             1
+Strings        12        10        16      0.342      -100.7            6             2
+total: 173 of 204 tables identical; 108 samples outside +-1 step(s) in 31 tables
+largest differences:
+  Strings/2024/s950                  max     16 LSB  RMS    0.256 LSB  spectral -103.6 dB  outside 2
+  Reese/1/s950                       max     16 LSB  RMS    0.355 LSB  spectral -102.1 dB  outside 4
+  Hoover/2024/sp1200                 max     16 LSB  RMS    0.494 LSB  spectral  -94.6 dB  outside 8
+  Glassy/2024/s950                   max     16 LSB  RMS    0.353 LSB  spectral -101.8 dB  outside 4
+  Choir/1/sp1200                     max     16 LSB  RMS    0.365 LSB  spectral  -96.1 dB  outside 4
+  Bell/9999/s950                     max     16 LSB  RMS    0.258 LSB  spectral  -99.7 dB  outside 2
+  Wobble/2024/sp1200                 max     15 LSB  RMS    0.484 LSB  spectral  -96.1 dB  outside 8
+  Warm/9999/s950                     max     15 LSB  RMS    0.244 LSB  spectral -102.7 dB  outside 2
+Vintage differences beyond +-1 step(s): 108 are whole quantisation levels (at most 1 level), 0 are not
+Target met: every clean-table sample within +-1 step(s)

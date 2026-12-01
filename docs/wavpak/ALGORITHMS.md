@@ -632,9 +632,20 @@ The checks are in `src/quality.hpp`. Every candidate is analysed once into a set
 
 ### PCM and exact duplicates
 
-Exported 16-bit PCM is computed exactly as the card exporter computes it. libsndfile with clipping on: × 32767 in float, `lrintf` (round to nearest even), clip to −32768…32767. `pcm_test` checks every sample of a sweep, ties and out-of-range values against the real exporter on the Mac.
+Exported 16-bit PCM is computed exactly as the card exporter computes it. The card exporter calls libsndfile 1.2.2 with clipping on (`src/pcm.c`, `f2les_clip_array`), which:
 
-Exact duplicates are judged on this PCM (a hash, then confirmed sample by sample). So two tables that differ below half a step count as the same, as the specification asks.
+1. multiplies by 2³¹ in float;
+2. clips;
+3. rounds to a 32-bit integer (`lrintf`);
+4. keeps the top 16 bits (an arithmetic shift).
+
+That makes the conversion a floor at 16 bits: +1 clips to 32767, −1 becomes −32768, and a tiny negative value becomes −1.
+
+`pcm_test` checks every sample of a sweep, ties and out-of-range values against the real exporter on the Mac. My first two models of this conversion (×32767 rounded, and ×32768 rounded) both failed that test; the third was read from libsndfile's source.
+
+A side finding (M4-3): a floor gives exported files a −½ step bias, about −96 dBFS of DC. That is below the −80 dBFS requirement, and it already applies to everything this app exports, so the export path is unchanged.
+
+Exact duplicates are judged on this PCM: a hash, then confirmed sample by sample. Two tables that differ by less than one exported step therefore count as the same, as the specification asks.
 
 ### Features and similarity
 
