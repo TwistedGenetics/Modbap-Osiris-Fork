@@ -72,6 +72,7 @@ def main():
     if vintage:
         print()
         report(a, b, vintage, target, "%s vs %s, vintage tables (quantised on purpose)" % (args.label_a, args.label_b))
+        level_check(a, b, vintage, target)
     if args.target_lsb is not None and outside > 0:
         print("TARGET MISSED: %d clean-table samples differ by more than %d step(s)" % (outside, target))
         sys.exit(1)
@@ -102,6 +103,54 @@ def details(a, b, names, target, limit):
         for k in top:
             print("    %3d: %.6f %.6f %+.6f %+.6f %.2f" % (k, abs(fa[k]) / (N / 2), abs(fb[k]) / (N / 2), np.angle(fa[k]),
                                                    np.angle(fb[k]), delta[k - 1]))
+
+
+def level_size(wave):
+    """A vintage wave's quantisation level in 16-bit steps: the largest common divisor of the gaps between its distinct
+    values (a wave may never use two neighbouring levels, so its smallest gap can be several levels)"""
+    values = np.unique(wave.astype(np.float64) * 32767.0)
+    gaps = np.diff(values)
+    gaps = gaps[gaps > 1e-3]
+    if gaps.size == 0:
+        return None
+    smallest = gaps.min()
+    for m in range(1, 17):
+        step = smallest / m
+        ratios = gaps / step
+        if np.all(np.abs(ratios - np.round(ratios)) < 0.1):  # a tenth of a level; float levels wobble slightly after DC removal
+            return float(step)
+    return None
+
+
+def level_check(a, b, names, target):
+    """Vintage differences beyond the target should be whole quantisation levels (review response 03, M1-3). Each wave's
+    level size is measured from its own samples: the smallest gap between its distinct 16-bit values."""
+    whole = other = 0
+    most_levels = 0
+    worst = None
+    for name in names:
+        qa, qb = to16(a[name]), to16(b[name])
+        for w in range(qa.shape[0]):
+            d = qa[w] - qb[w]
+            big = np.abs(d) > target
+            if not big.any():
+                continue
+            step = level_size(a[name][w])
+            if step is None:
+                other += int(big.sum())
+                continue
+            for x in d[big]:
+                levels = round(abs(x) / step)
+                if levels >= 1 and abs(abs(x) - levels * step) <= 1.5 + 0.02 * levels * step:
+                    whole += 1
+                    most_levels = max(most_levels, levels)
+                else:
+                    other += 1
+                    worst = (name, w, float(x), step)
+    print("Vintage differences beyond +-%d step(s): %d are whole quantisation levels (at most %d level%s), %d are not" % (
+        target, whole, most_levels, "" if most_levels == 1 else "s", other))
+    if worst:
+        print("  example not a whole level: %s wave %d, difference %.0f steps, level size %.1f steps" % worst)
 
 
 def is_vintage(name):

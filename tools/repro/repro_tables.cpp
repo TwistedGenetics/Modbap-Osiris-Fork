@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
 			for (int slot = 0; slot < 4; slot++) {
 				gen::Params p = gen::defaults((gen::Type)type);
 				p.version = 2;
-				p.seed64 = seeds::derive(master, seeds::SYNTH, 2, slot % 4, slot, 0, type);
+				p.setSeed64(seeds::derive(master, seeds::SYNTH, 2, slot % 4, slot, 0, type));
 				if (slot == 3)
 					p.motion = gen::RANDOM_WALK;
 				char name[96];

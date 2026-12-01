@@ -96,11 +96,17 @@ struct Params {
 	/** Generator version. 1 reproduces build 11 (commit 87e70ad) exactly and stays the default for the single-table
 	window. 2 carries the output-changing corrections (so far: the deterministic phase-tie rule, finding OS-014). */
 	int version;
-	/** A full 64-bit seed (from seeds::derive), used instead of `seed` when nonzero. It seeds the recipe's random
-	numbers directly, so it should already include the recipe; 0 keeps the legacy 4-digit behaviour. */
+	/** A full 64-bit seed (from seeds::derive), used instead of `seed` when `useSeed64` is set. It seeds the recipe's
+	random numbers directly, so it should already include the recipe. Every value, 0 included, is a valid seed: the
+	flag, not the value, selects it (independent review response 03). Set both with setSeed64(). */
 	uint64_t seed64;
+	bool useSeed64;
+	void setSeed64(uint64_t s) {
+		seed64 = s;
+		useSeed64 = true;
+	}
 	Params() : type(REESE), brightness(0.5f), movement(0.5f), grit(0.3f), keyframes(4), morph(wt::SPECTRAL), seed(427), waves(32),
-		motion(SWEEP), vintage(VINTAGE_OFF), sourceMix(0.7f), generation(0), version(1), seed64(0) {}
+		motion(SWEEP), vintage(VINTAGE_OFF), sourceMix(0.7f), generation(0), version(1), seed64(0), useSeed64(false) {}
 };
 
 /** The newest generator version */

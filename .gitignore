@@ -10,3 +10,4 @@ ui.dat
 build/
 ci-logs/
 screenshots/
+tools/repro/__pycache__/

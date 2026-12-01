@@ -851,7 +851,7 @@ std::vector<float> motionPath(const Params &p, int W, int K) {
 		break;
 	case RANDOM_WALK: {
 		// Its own random numbers, so mutating the sound doesn't change the path
-		Rng walk(p.seed64 ? seeds::derive(p.seed64, seeds::WALK) : (((uint64_t)p.seed << 8) ^ (uint64_t)p.type) + 0xABCDEFull);
+		Rng walk(p.useSeed64 ? seeds::derive(p.seed64, seeds::WALK) : (((uint64_t)p.seed << 8) ^ (uint64_t)p.type) + 0xABCDEFull);
 		float x = 0.f, v = 0.f, lo = 0.f, hi = 0.f;
 		for (int w = 0; w < W; w++) {
 			pos[w] = x;
@@ -1003,7 +1003,8 @@ bool sameParams(const Params &a, const Params &b) {
 	return a.type == b.type && a.brightness == b.brightness && a.movement == b.movement && a.grit == b.grit &&
 		a.keyframes == b.keyframes && a.morph == b.morph && a.seed == b.seed && a.waves == b.waves && a.motion == b.motion &&
 		a.vintage == b.vintage && a.source == b.source && a.sourceMix == b.sourceMix && a.genes == b.genes &&
-		a.generation == b.generation && a.version == b.version && a.seed64 == b.seed64;
+		a.generation == b.generation && a.version == b.version && a.useSeed64 == b.useSeed64 &&
+		(!a.useSeed64 || a.seed64 == b.seed64);
 }
 
 const char *groupName(Group g) {
@@ -1046,7 +1047,7 @@ std::vector<float> generate(const Params &p, std::vector<uint32_t> *genesOut) {
 	if (genesOut)
 		genesOut->clear();
 	// Only the seed and type pick the random choices, so the sliders adjust the same table rather than reshuffling it
-	Rng rng(p.seed64 ? p.seed64 : ((uint64_t)p.seed << 8) ^ (uint64_t)p.type, p.genes.empty() ? NULL : &p.genes, genesOut);
+	Rng rng(p.useSeed64 ? p.seed64 : ((uint64_t)p.seed << 8) ^ (uint64_t)p.type, p.genes.empty() ? NULL : &p.genes, genesOut);
 	// Version 2 onwards: opposite-phase harmonics turn a fixed way instead of the way rounding happens to pick
 	wt::PhaseRule rule = p.version >= 2 ? wt::PHASE_POSITIVE_TIE : wt::PHASE_LEGACY;
 	std::vector<Spectrum> spectra = keyframeSpectra(p, rng);
@@ -1160,7 +1161,7 @@ Params breed(const Params &a, const Params &b, float amount, uint32_t seed) {
 
 std::string tableName(const Params &p) {
 	char buf[64];
-	if (p.seed64)
+	if (p.useSeed64)
 		snprintf(buf, sizeof(buf), "%s_%04X", typeName(p.type), (unsigned)(p.seed64 >> 48));
 	else
 		snprintf(buf, sizeof(buf), "%s_%04u", typeName(p.type), (unsigned)(p.seed % 10000));

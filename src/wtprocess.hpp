@@ -105,6 +105,11 @@ reliable harmonics. */
 void interpolateHarmonic(double magA, double phA, double maxA, double magB, double phB, double maxB, double t, double *mag,
 	double *ph);
 
+/** The two parts of that rule, for analysis tools: the tie-zone width for relative levels rA, rB, and the reliability
+weight c for a relative level r */
+double tieTolerance(double rA, double rB);
+double harmonicReliability(double r);
+
 /** One wave between `a` (t = 0) and `b` (t = 1) */
 void morph(const float *a, const float *b, float t, MorphMode mode, float *out, PhaseRule rule = PHASE_LEGACY);
 

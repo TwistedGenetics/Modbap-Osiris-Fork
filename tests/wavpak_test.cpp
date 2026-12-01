@@ -353,7 +353,7 @@ static std::vector<float> tieTable(int version, gen::Motion motion, wt::MorphMod
 
 static void testVersions() {
 	gen::Params p;
-	CHECK(p.version == 1 && p.seed64 == 0); // the existing window keeps version 1
+	CHECK(p.version == 1 && !p.useSeed64); // the existing window keeps version 1 and its 4-digit seeds
 	CHECK(gen::defaults(gen::NEURO).version == 1);
 
 	// Crossfade recipes are unchanged bit for bit; Sub and Wobble (spectral, no ties, no harmonics fading in from
@@ -397,7 +397,7 @@ static void testVersions() {
 	// 64-bit seeds: repeatable, distinct, named by their top 16 bits
 	gen::Params s = gen::defaults(gen::REESE);
 	s.version = 2;
-	s.seed64 = seeds::derive(0x0123456789ABCDEFULL, seeds::SYNTH, 2, 0, 0, 0, gen::REESE);
+	s.setSeed64(seeds::derive(0x0123456789ABCDEFULL, seeds::SYNTH, 2, 0, 0, 0, gen::REESE));
 	gen::Params s2 = s;
 	s2.seed64 ^= 1;
 	CHECK(gen::generate(s) == gen::generate(s));
@@ -409,8 +409,25 @@ static void testVersions() {
 	// The random walk takes its own stream from the 64-bit seed
 	s.motion = gen::RANDOM_WALK;
 	s2 = s;
-	s2.seed64 = seeds::derive(0x0123456789ABCDEFULL, seeds::SYNTH, 2, 0, 1, 0, gen::REESE);
+	s2.setSeed64(seeds::derive(0x0123456789ABCDEFULL, seeds::SYNTH, 2, 0, 1, 0, gen::REESE));
 	CHECK(gen::generate(s) != gen::generate(s2));
+
+	// Zero is a valid 64-bit seed (review response 03): with the flag set it is used, not the legacy 4-digit seed
+	gen::Params z = gen::defaults(gen::REESE), legacy = z;
+	z.version = legacy.version = 2;
+	z.setSeed64(0);
+	CHECK(z.useSeed64 && z.seed64 == 0);
+	CHECK(gen::generate(z) == gen::generate(z));
+	CHECK(gen::generate(z) != gen::generate(legacy));
+	CHECK(!gen::sameParams(z, legacy));
+	CHECK(gen::tableName(z) == "Reese_0000");
+	// Every random-walk path too
+	z.motion = legacy.motion = gen::RANDOM_WALK;
+	CHECK(gen::generate(z) != gen::generate(legacy));
+	// Without the flag, a stale seed64 value is ignored
+	gen::Params stale = legacy;
+	stale.seed64 = 12345;
+	CHECK(gen::generate(stale) == gen::generate(legacy) && gen::sameParams(stale, legacy));
 }
 
 int main() {

@@ -151,7 +151,7 @@ double phaseStep(double phA, double phB, double tolerance) {
 	return d;
 }
 
-static double reliability(double r) {
+double harmonicReliability(double r) {
 	if (r <= PHASE_RELIABLE_LOW)
 		return 0.0;
 	if (r >= PHASE_RELIABLE_HIGH)
@@ -160,17 +160,19 @@ static double reliability(double r) {
 	return x * x * (3.0 - 2.0 * x);
 }
 
+double tieTolerance(double rA, double rB) {
+	const double tiny = 1e-30;
+	return fmin(M_PI / 2, PHASE_TIE_TOLERANCE + PHASE_NOISE * (1.0 / fmax(rA, tiny) + 1.0 / fmax(rB, tiny)));
+}
+
 void interpolateHarmonic(double magA, double phA, double maxA, double magB, double phB, double maxB, double t, double *mag,
 	double *ph) {
 	double rA = maxA > 0.0 ? magA / maxA : 0.0, rB = maxB > 0.0 ? magB / maxB : 0.0;
-	double c = reliability(fmin(rA, rB));
+	double c = harmonicReliability(fmin(rA, rB));
 	// Spectral: levels move linearly, the phase turns by d
 	double specMag = magA + (magB - magA) * t, specPh = phA;
-	if (c > 0.0) {
-		const double tiny = 1e-30;
-		double tolerance = fmin(M_PI / 2, PHASE_TIE_TOLERANCE + PHASE_NOISE * (1.0 / fmax(rA, tiny) + 1.0 / fmax(rB, tiny)));
-		specPh = phA + phaseStep(phA, phB, tolerance) * t;
-	}
+	if (c > 0.0)
+		specPh = phA + phaseStep(phA, phB, tieTolerance(rA, rB)) * t;
 	if (c >= 1.0) {
 		*mag = specMag;
 		*ph = specPh;
