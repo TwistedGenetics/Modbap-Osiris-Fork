@@ -454,6 +454,152 @@ static void testSync() {
 	CHECK(ratio[2] < 3.f);
 }
 
+/** Energy above harmonic `limit` as a share of the wave's energy, worst wave of the table */
+static double worstEnergyAbove(const std::vector<float> &t, int limit) {
+	double worst = 0.0;
+	float A[129], ph[129];
+	for (size_t w = 0; w < t.size() / N; w++) {
+		gen::analyse(&t[w * N], A, ph);
+		double all = 0.0, above = 0.0;
+		for (int k = 1; k < 128; k++) {
+			all += (double)A[k] * A[k];
+			if (k > limit)
+				above += (double)A[k] * A[k];
+		}
+		worst = fmax(worst, all > 0.0 ? above / all : 0.0);
+	}
+	return worst;
+}
+
+static void testBandwidth() {
+	// Item 7: the taper, the register helper and the limit on generated tables
+	CHECK(gen::bandwidthGain(24, 32) == 1.0 && gen::bandwidthGain(33, 32) == 0.0 && gen::bandwidthGain(90, 64) == 0.0);
+	bool falling = true;
+	for (int k = 24; k < 33; k++)
+		falling = falling && gen::bandwidthGain(k + 1, 32) < gen::bandwidthGain(k, 32);
+	CHECK(falling && gen::bandwidthGain(32, 32) > 0.0);
+	CHECK(gen::bandwidthGain(127, 127) == 1.0);
+	CHECK(gen::harmonicsForNote(69.f, 48000.f) == 54 && gen::bandwidthForNote(69.f, 48000.f) == 32);
+	// 64 harmonics reach 344.5 Hz at 44.1 kHz (Radna, DAFx23); MIDI note 64.7 is 343.3 Hz, 64.8 is 345.3 Hz
+	CHECK(gen::harmonicsForNote(64.7f, 44100.f) == 64 && gen::harmonicsForNote(64.8f, 44100.f) == 63);
+	CHECK(gen::bandwidthForNote(24.f, 48000.f) == 127 && gen::bandwidthForNote(120.f, 48000.f) == 16);
+
+	double worst = 0.0;
+	bool unchanged = true;
+	for (int t = 0; t < gen::TYPE_COUNT; t++) {
+		gen::Params p = gen::defaults((gen::Type)t);
+		p.version = 2;
+		std::vector<float> full = gen::generate(p);
+		p.bandwidth = 127;
+		unchanged = unchanged && gen::generate(p) == full;
+		for (int limit : {16, 32, 64}) {
+			p.bandwidth = limit;
+			worst = fmax(worst, worstEnergyAbove(gen::generate(p), limit));
+		}
+	}
+	printf("bandwidth: profiles 16/32/64, every recipe, worst energy above the limit %.1f dB\n", 10.0 * log10(worst + 1e-300));
+	CHECK(worst < 1e-9);
+	CHECK(unchanged);
+}
+
+static void testNormalise() {
+	// Item 8: every mode on a table whose waves vary in level (Neuro at full movement: RMS steps of up to 1.9 dB between
+	// neighbouring waves after per-wave peak normalisation, so the smoothing limit is exercised)
+	gen::Params p = gen::defaults(gen::NEURO);
+	p.version = 2;
+	p.movement = 1.f;
+	std::vector<float> legacy = gen::generate(p);
+	p.normalise = gen::NORM_NONE;
+	std::vector<float> raw = gen::generate(p);
+	const int W = (int)raw.size() / N;
+	auto peakOf = [](const float *w) {
+		float m = 0.f;
+		for (int i = 0; i < N; i++)
+			m = fmaxf(m, fabsf(w[i]));
+		return m;
+	};
+	auto tablePeak = [&](const std::vector<float> &t) {
+		float m = 0.f;
+		for (float v : t)
+			m = fmaxf(m, fabsf(v));
+		return m;
+	};
+	CHECK(tablePeak(raw) <= gen::PEAK + 1e-6f);
+	for (gen::Normalise mode : {gen::NORM_TABLE_PEAK, gen::NORM_RMS, gen::NORM_FUNDAMENTAL}) {
+		p.normalise = mode;
+		std::vector<float> t = gen::generate(p);
+		// Each wave is the raw wave times one gain; neighbouring gains within NORM_SMOOTH_DB (table peak: all equal)
+		double worstStep = 0.0, worstShape = 0.0;
+		std::vector<double> gain(W);
+		for (int w = 0; w < W; w++) {
+			gain[w] = peakOf(&t[w * N]) / peakOf(&raw[w * N]);
+			for (int i = 0; i < N; i++)
+				worstShape = fmax(worstShape, fabs(t[w * N + i] - gain[w] * raw[w * N + i]));
+			if (w > 0)
+				worstStep = fmax(worstStep, fabs(20.0 * log10(gain[w] / gain[w - 1])));
+		}
+		printf("normalise: %-12s loudest sample %.4f, largest gain step between neighbours %.3f dB\n",
+			gen::normaliseName(mode), tablePeak(t), worstStep);
+		CHECK(fabsf(tablePeak(t) - gen::PEAK) < 1e-5f);
+		CHECK(worstShape < 1e-5);
+		CHECK(worstStep <= (mode == gen::NORM_TABLE_PEAK ? 1e-4 : gen::NORM_SMOOTH_DB + 1e-3));
+	}
+	p.normalise = gen::NORM_WAVE_PEAK;
+	CHECK(gen::generate(p) == legacy);
+
+	// The RMS mode actually levels: spread of wave RMS (dB) well under the per-wave-peak table's, on a Fold at full
+	// movement (6.8 dB spread with per-wave peaks)
+	gen::Params q = gen::defaults(gen::FOLD);
+	q.version = 2;
+	q.movement = 1.f;
+	auto spread = [&](const std::vector<float> &t) {
+		double lo = 1e9, hi = -1e9;
+		for (size_t w = 0; w < t.size() / N; w++) {
+			double sum = 0.0;
+			for (int i = 0; i < N; i++)
+				sum += (double)t[w * N + i] * t[w * N + i];
+			double db = 10.0 * log10(sum / N);
+			lo = fmin(lo, db);
+			hi = fmax(hi, db);
+		}
+		return hi - lo;
+	};
+	double peaks = spread(gen::generate(q));
+	q.normalise = gen::NORM_NONE;
+	double own = spread(gen::generate(q));
+	q.normalise = gen::NORM_RMS;
+	double after = spread(gen::generate(q));
+	printf("normalise: Fold RMS spread across the table: recipe's own levels %.2f dB, wave peak %.2f dB, smoothed RMS "
+		"%.2f dB\n", own, peaks, after);
+	// Levelling is limited by the 0.5 dB step between neighbours, so it narrows the spread rather than removing it
+	CHECK(after < own && after < peaks);
+}
+
+static void testFundamentalFloor() {
+	// Item 9: every wave's fundamental carries at least the floor's share of its energy; off changes nothing
+	double worst = 1.0;
+	bool unchanged = true;
+	float continuity = 0.f;
+	for (gen::Type t : {gen::SUB, gen::REESE, gen::NEURO, gen::WOBBLE, gen::TALKING}) {
+		gen::Params p = gen::defaults(t);
+		p.version = 2;
+		std::vector<float> off = gen::generate(p);
+		p.fundamentalFloor = 0.f;
+		unchanged = unchanged && gen::generate(p) == off;
+		p.fundamentalFloor = 1e-4f;
+		continuity = fmaxf(continuity, maxDiff(gen::generate(p), off));
+		p.fundamentalFloor = 0.35f;
+		std::vector<float> on = gen::generate(p);
+		for (size_t w = 0; w < on.size() / N; w++)
+			worst = fmin(worst, gen::fundamentalShare(&on[w * N]));
+	}
+	printf("fundamental floor 0.35: lowest share over the bass recipes %.4f; floor 1e-4 against off, largest sample "
+		"difference %.2e\n", worst, continuity);
+	CHECK(worst > 0.35 - 1e-3);
+	CHECK(unchanged);
+	CHECK(continuity < 0.05f);
+}
+
 static void testVersions() {
 	gen::Params p;
 	CHECK(p.version == 1 && !p.useSeed64); // the existing window keeps version 1 and its 4-digit seeds
@@ -541,6 +687,9 @@ int main() {
 	testVersions();
 	testGrit();
 	testSync();
+	testBandwidth();
+	testNormalise();
+	testFundamentalFloor();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

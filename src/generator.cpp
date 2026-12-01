@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <cmath>
 #include <utility>
 
 #include "pffft/pffft.h"
@@ -460,6 +461,115 @@ void syncPrecise(std::vector<Spectrum> &keys, int slave, float r0, const std::ve
 			s.amp[k] *= lowpass(k, cutoff);
 			s.ph[k] = (float)remainder((double)s.ph[k] + k * M_PI, 2.0 * M_PI);
 		}
+	}
+}
+
+float peakOf(const float *w);
+
+/** Item 9: raises each wave's fundamental until it carries at least `floor` of the wave's energy (harmonics 1..H). Only
+the fundamental changes, by adding a sine in phase with it, so the rest of the wave is untouched. Where the
+fundamental is too faint for its phase to mean anything (wt::harmonicReliability), the added sine leans towards the
+bass phase instead, smoothly, so a fundamental fading in and out doesn't make the result jump. */
+void applyFundamentalFloor(std::vector<float> &table, int W, float floor) {
+	double f = floor > 0.9f ? 0.9 : (double)floor;
+	for (int w = 0; w < W; w++) {
+		float *wave = &table[(size_t)w * N];
+		Spectrum s;
+		fromSamplesPrecise(wave, N, s);
+		double rest = 0.0, loudest = 0.0;
+		for (int k = 2; k <= H; k++) {
+			rest += (double)s.amp[k] * s.amp[k];
+			loudest = fmax(loudest, s.amp[k]);
+		}
+		double a1 = s.amp[1];
+		loudest = fmax(loudest, a1);
+		double need = sqrt(f * rest / (1.0 - f));
+		if (need <= a1 || loudest <= 0.0)
+			continue;
+		double c = wt::harmonicReliability(a1 / loudest);
+		double re = c * cos((double)s.ph[1]) + (1.0 - c) * cos((double)BASS_PHASE);
+		double im = c * sin((double)s.ph[1]) + (1.0 - c) * sin((double)BASS_PHASE);
+		double len = sqrt(re * re + im * im);
+		if (len < 1e-12) {
+			re = cos((double)BASS_PHASE);
+			im = sin((double)BASS_PHASE);
+			len = 1.0;
+		}
+		// New fundamental: `need` along that direction; add the difference from the old one
+		double nr = need * re / len - a1 * cos((double)s.ph[1]), ni = need * im / len - a1 * sin((double)s.ph[1]);
+		double amp = sqrt(nr * nr + ni * ni), ph = atan2(ni, nr);
+		for (int n = 0; n < N; n++)
+			wave[n] += (float)(amp * cos(2.0 * M_PI * n / N + ph));
+	}
+}
+
+/** Item 8: the version 2 level modes other than NORM_WAVE_PEAK */
+void normaliseTable(std::vector<float> &table, int W, Normalise mode) {
+	std::vector<double> peak(W), gainDb(W, 0.0);
+	double tablePeak = 0.0;
+	for (int w = 0; w < W; w++) {
+		peak[w] = peakOf(&table[(size_t)w * N]);
+		tablePeak = fmax(tablePeak, peak[w]);
+	}
+	if (mode == NORM_RMS || mode == NORM_FUNDAMENTAL) {
+		// Level each wave measures: RMS, or the fundamental's amplitude (floored at a tenth of the wave's loudest
+		// harmonic, so a wave with almost no fundamental isn't boosted without limit)
+		std::vector<double> level(W);
+		for (int w = 0; w < W; w++) {
+			const float *wave = &table[(size_t)w * N];
+			if (mode == NORM_RMS) {
+				double sum = 0.0;
+				for (int i = 0; i < N; i++)
+					sum += (double)wave[i] * wave[i];
+				level[w] = sqrt(sum / N);
+			}
+			else {
+				Spectrum s;
+				fromSamplesPrecise(wave, N, s);
+				double loudest = 0.0;
+				for (int k = 1; k <= H; k++)
+					loudest = fmax(loudest, s.amp[k]);
+				level[w] = fmax(s.amp[1], 0.1 * loudest);
+			}
+		}
+		// Gains that would make every level equal; a silent wave takes its neighbour's
+		bool any = false;
+		for (int w = 0; w < W; w++) {
+			if (level[w] > 1e-9) {
+				gainDb[w] = -20.0 * log10(level[w]);
+				any = true;
+			}
+			else
+				gainDb[w] = w > 0 ? gainDb[w - 1] : NAN;
+		}
+		if (!any)
+			return;
+		for (int w = W - 1; w >= 0; w--) // a silent start takes the first real gain
+			if (std::isnan(gainDb[w]))
+				gainDb[w] = gainDb[w + 1];
+		// At most NORM_SMOOTH_DB between neighbours. After the forward pass each wave is within range of the one before;
+		// the backward pass then fixes each wave against the one after, which it has already settled, so every pair
+		// ends within range.
+		const double step = NORM_SMOOTH_DB;
+		for (int w = 1; w < W; w++)
+			gainDb[w] = fmin(fmax(gainDb[w], gainDb[w - 1] - step), gainDb[w - 1] + step);
+		for (int w = W - 2; w >= 0; w--)
+			gainDb[w] = fmin(fmax(gainDb[w], gainDb[w + 1] - step), gainDb[w + 1] + step);
+	}
+	// One more gain for the table: the loudest sample at PEAK (NORM_NONE: only if it would pass PEAK)
+	double loudest = 0.0;
+	for (int w = 0; w < W; w++)
+		loudest = fmax(loudest, peak[w] * pow(10.0, gainDb[w] / 20.0));
+	if (loudest <= 1e-9)
+		return;
+	double overall = PEAK / loudest;
+	if (mode == NORM_NONE && overall > 1.0)
+		overall = 1.0;
+	for (int w = 0; w < W; w++) {
+		double g = overall * pow(10.0, gainDb[w] / 20.0);
+		float *wave = &table[(size_t)w * N];
+		for (int i = 0; i < N; i++)
+			wave[i] = (float)(wave[i] * g);
 	}
 }
 
@@ -1221,12 +1331,61 @@ const char *vintageName(Vintage v) {
 	return (v >= 0 && v < VINTAGE_COUNT) ? names[v] : "";
 }
 
+double bandwidthGain(int k, int limit) {
+	if (limit >= MAX_HARMONIC)
+		return 1.0;
+	if (limit < 1)
+		limit = 1;
+	// Taper from 3/4 of the limit to just past it, so harmonic `limit` itself is still (faintly) there
+	double start = 0.75 * limit, end = limit + 1.0;
+	if (k <= start)
+		return 1.0;
+	if (k >= end)
+		return 0.0;
+	return 0.5 * (1.0 + cos(M_PI * (k - start) / (end - start)));
+}
+
+int harmonicsForNote(float midiNote, float sampleRate) {
+	double f0 = 440.0 * pow(2.0, (midiNote - 69.0) / 12.0);
+	double h = floor(0.5 * sampleRate / f0);
+	return h < 1.0 ? 1 : (h > MAX_HARMONIC ? MAX_HARMONIC : (int)h);
+}
+
+int bandwidthForNote(float midiNote, float sampleRate) {
+	int h = harmonicsForNote(midiNote, sampleRate), best = BANDWIDTH_PROFILES[0];
+	for (int profile : BANDWIDTH_PROFILES)
+		if (profile <= h)
+			best = profile;
+	return best;
+}
+
+const char *normaliseName(Normalise n) {
+	switch (n) {
+	case NORM_WAVE_PEAK: return "Wave peak";
+	case NORM_TABLE_PEAK: return "Table peak";
+	case NORM_RMS: return "Smoothed RMS";
+	case NORM_FUNDAMENTAL: return "Fundamental";
+	case NORM_NONE: return "None";
+	default: return "";
+	}
+}
+
+double fundamentalShare(const float *wave) {
+	Spectrum s;
+	fromSamplesPrecise(wave, N, s);
+	double total = 0.0;
+	for (int k = 1; k <= H; k++)
+		total += (double)s.amp[k] * s.amp[k];
+	return total > 0.0 ? (double)s.amp[1] * s.amp[1] / total : 0.0;
+}
+
 bool sameParams(const Params &a, const Params &b) {
 	return a.type == b.type && a.brightness == b.brightness && a.movement == b.movement && a.grit == b.grit &&
 		a.keyframes == b.keyframes && a.morph == b.morph && a.seed == b.seed && a.waves == b.waves && a.motion == b.motion &&
 		a.vintage == b.vintage && a.source == b.source && a.sourceMix == b.sourceMix && a.genes == b.genes &&
 		a.generation == b.generation && a.version == b.version && a.useSeed64 == b.useSeed64 &&
-		(!a.useSeed64 || a.seed64 == b.seed64);
+		(!a.useSeed64 || a.seed64 == b.seed64) && a.bandwidth == b.bandwidth && a.normalise == b.normalise &&
+		a.fundamentalFloor == b.fundamentalFloor;
 }
 
 const char *groupName(Group g) {
@@ -1274,6 +1433,13 @@ std::vector<float> generate(const Params &p, std::vector<uint32_t> *genesOut) {
 	wt::PhaseRule rule = p.version >= 2 ? wt::PHASE_POSITIVE_TIE : wt::PHASE_LEGACY;
 	std::vector<Spectrum> spectra = keyframeSpectra(p, rng);
 	int K = keyframeCount(p, W);
+	// Version 2: bandwidth profile (item 7). On the keyframes, so every wave between them is limited too (both morphs
+	// and every motion only mix harmonics the keyframes have).
+	if (p.version >= 2 && p.bandwidth < H) {
+		for (Spectrum &s : spectra)
+			for (int k = 1; k <= H; k++)
+				s.amp[k] = (float)(s.amp[k] * bandwidthGain(k, p.bandwidth));
+	}
 
 	std::vector<float> table((size_t)W * N, 0.f);
 	if (p.motion == SWEEP) {
@@ -1312,15 +1478,22 @@ std::vector<float> generate(const Params &p, std::vector<uint32_t> *genesOut) {
 		}
 	}
 
+	if (p.version >= 2 && p.fundamentalFloor > 0.f)
+		applyFundamentalFloor(table, W, p.fundamentalFloor);
+
 	// Old-sampler character, then the same peak on every wave
 	for (int w = 0; w < W; w++) {
 		float *wave = &table[(size_t)w * N];
 		applyVintage(wave, p.vintage);
+		if (p.version >= 2 && p.normalise != NORM_WAVE_PEAK)
+			continue;
 		float peak = peakOf(wave);
 		float scale = peak > 1e-9f ? PEAK / peak : 0.f;
 		for (int i = 0; i < N; i++)
 			wave[i] *= scale;
 	}
+	if (p.version >= 2 && p.normalise != NORM_WAVE_PEAK)
+		normaliseTable(table, W, p.normalise);
 	return table;
 }
 

@@ -1,0 +1,34 @@
+== 1. Bandwidth profiles ==
+   16 harmonics: alias-free up to  1378.1 Hz at 44.1 kHz (MIDI 88.8),  1500.0 Hz at 48 kHz (MIDI 90.2)
+   32 harmonics: alias-free up to   689.1 Hz at 44.1 kHz (MIDI 76.8),   750.0 Hz at 48 kHz (MIDI 78.2)
+   64 harmonics: alias-free up to   344.5 Hz at 44.1 kHz (MIDI 64.8),   375.0 Hz at 48 kHz (MIDI 66.2)
+  127 harmonics: alias-free up to   173.6 Hz at 44.1 kHz (MIDI 52.9),   189.0 Hz at 48 kHz (MIDI 54.4)
+  generated tables (every recipe, profiles 16/32/64): energy above the limit at most -135.8 dB of the wave's
+
+== 2. Normalisation: RMS spread across the table / largest step between neighbours, dB (movement 1) ==
+recipe            Wave peak        Table peak      Smoothed RMS       Fundamental              None
+Sub             0.91 / 0.03       0.05 / 0.00       0.00 / 0.00       0.05 / 0.00       0.05 / 0.00
+Reese           0.84 / 0.26       1.26 / 0.06       0.00 / 0.00       0.49 / 0.03       1.26 / 0.06
+Neuro           5.03 / 1.94      16.07 / 4.75      15.07 / 5.25      15.07 / 5.25      16.07 / 4.75
+Wobble          3.59 / 0.71       5.73 / 0.94       3.24 / 1.35       3.66 / 1.35       5.73 / 0.94
+Hoover          5.44 / 0.46       2.46 / 0.39       0.00 / 0.00       2.71 / 0.42       2.46 / 0.39
+Stab            0.71 / 0.13       1.48 / 0.12       0.00 / 0.00       0.19 / 0.03       1.48 / 0.12
+Acid            0.98 / 0.67       0.27 / 0.09       0.00 / 0.00       0.25 / 0.08       0.27 / 0.09
+Warm            0.03 / 0.00       0.08 / 0.01       0.00 / 0.00       0.08 / 0.01       0.08 / 0.01
+Glassy          2.05 / 0.42       8.45 / 1.40       6.45 / 1.90       7.31 / 1.90       8.45 / 1.40
+Evolving        4.10 / 0.74      11.82 / 0.67       1.14 / 0.17       2.30 / 0.35      11.82 / 0.67
+Talking         2.65 / 1.35       5.63 / 0.86       2.78 / 1.00       2.23 / 1.00       5.63 / 0.86
+Bell            3.63 / 0.96       3.70 / 1.00       2.78 / 0.73       7.04 / 0.73       3.70 / 1.00
+Pluck           1.72 / 0.08       4.79 / 0.22       0.00 / 0.00       2.56 / 0.15       4.79 / 0.22
+Sync            3.58 / 1.20       3.46 / 1.32       2.51 / 1.51       6.69 / 1.69       3.46 / 1.32
+Fold            6.78 / 1.58       6.58 / 1.70       5.83 / 2.16      15.50 / 2.13       6.58 / 1.70
+Choir           1.72 / 0.48       5.62 / 0.95       3.37 / 0.47       7.93 / 1.29       5.62 / 0.95
+Strings         0.27 / 0.10       0.15 / 0.03       0.00 / 0.00       0.13 / 0.03       0.15 / 0.03
+
+== 3. Fundamental share of wave energy, bass recipes (10 seeds, defaults) ==
+recipe    floor off: min / median floor 0.25: min / median
+Sub               0.982 /  0.988         0.982 /  0.988
+Reese             0.796 /  0.819         0.796 /  0.819
+Neuro             0.196 /  0.422         0.250 /  0.422
+Wobble            0.220 /  0.366         0.250 /  0.366
+Talking           0.314 /  0.499         0.314 /  0.499

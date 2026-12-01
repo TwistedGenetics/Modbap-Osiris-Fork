@@ -75,6 +75,35 @@ const char *vintageName(Vintage v); // "S950"
 static const int MAX_HARMONIC = 127;
 static const float PEAK = 0.95f;  // every wave is normalised to this peak
 
+/** How a version 2 table's levels are set (Milestone 2, item 8). Version 1 always uses WAVE_PEAK. */
+enum Normalise {
+	NORM_WAVE_PEAK,   // every wave to PEAK (version 1's behaviour, the default)
+	NORM_TABLE_PEAK,  // one gain for the whole table: the loudest sample reaches PEAK, quieter waves stay quieter
+	NORM_RMS,         // waves brought to the same RMS, the gain changing by at most NORM_SMOOTH_DB from one wave to the
+	                  // next; then one gain for the table so no sample passes PEAK
+	NORM_FUNDAMENTAL, // as NORM_RMS, but levelling the fundamental (harmonic 1) instead, so a bass's sub stays put while
+	                  // its upper harmonics come and go
+	NORM_NONE,        // the recipe's own levels; scaled down only if a sample would pass PEAK (clip guard)
+	NORM_COUNT
+};
+const char *normaliseName(Normalise n); // "Wave peak"
+static const float NORM_SMOOTH_DB = 0.5f;
+
+/** Harmonic bandwidth profiles (Milestone 2, item 7): the highest harmonic a version 2 table keeps. A table with H
+harmonics plays without aliasing up to a fundamental of (sample rate / 2) / H; bandwidthForNote() picks one for a
+register. Below 127 the top quarter of the kept range is tapered with a raised cosine rather than cut off. */
+static const int BANDWIDTH_PROFILES[4] = {16, 32, 64, 127};
+
+/** Highest harmonic that stays below half the sample rate at this MIDI note (A4 = 69 = 440 Hz), 1..127 */
+int harmonicsForNote(float midiNote, float sampleRate = 48000.f);
+
+/** The largest of BANDWIDTH_PROFILES that doesn't alias at this note (16 if even that would) */
+int bandwidthForNote(float midiNote, float sampleRate = 48000.f);
+
+/** Gain applied to harmonic k under a bandwidth limit: 1 up to 3/4 of `limit`, a raised-cosine taper to 0 at
+`limit` + 1, 0 above. A limit of 127 or more keeps everything. */
+double bandwidthGain(int k, int limit);
+
 struct Params {
 	Type type;
 	float brightness; // 0..1
@@ -101,12 +130,17 @@ struct Params {
 	flag, not the value, selects it (independent review response 03). Set both with setSeed64(). */
 	uint64_t seed64;
 	bool useSeed64;
+	/** Version 2 only (ignored by version 1, so the editor's tables are unchanged): */
+	int bandwidth;          // highest harmonic kept, 1..127 (127: everything). See BANDWIDTH_PROFILES. Item 7.
+	Normalise normalise;    // how levels are set. Item 8.
+	float fundamentalFloor; // 0..0.9: the fundamental's least share of each wave's energy; 0 is off. Item 9.
 	void setSeed64(uint64_t s) {
 		seed64 = s;
 		useSeed64 = true;
 	}
 	Params() : type(REESE), brightness(0.5f), movement(0.5f), grit(0.3f), keyframes(4), morph(wt::SPECTRAL), seed(427), waves(32),
-		motion(SWEEP), vintage(VINTAGE_OFF), sourceMix(0.7f), generation(0), version(1), seed64(0), useSeed64(false) {}
+		motion(SWEEP), vintage(VINTAGE_OFF), sourceMix(0.7f), generation(0), version(1), seed64(0), useSeed64(false), bandwidth(MAX_HARMONIC), normalise(NORM_WAVE_PEAK),
+		fundamentalFloor(0.f) {}
 };
 
 /** The newest generator version */
@@ -136,6 +170,9 @@ std::string tableName(const Params &params);
 
 /** A new random seed (0..9999) from a counter, the clock or anything else */
 uint32_t nextSeed(uint32_t previous);
+
+/** Energy of harmonic 1 as a share of harmonics 1..127, one wave */
+double fundamentalShare(const float *wave);
 
 /** Harmonic amplitude and phase (cosine phase, radians) of one wave, k = 0..128 */
 void analyse(const float *wave, float *amp, float *phase);
