@@ -6,6 +6,8 @@
 #include "cardpage.hpp"
 #include "wtprocess.hpp"
 #include "theme.hpp"
+#include "uiscript.hpp"
+#include "wavpakdialog.hpp"
 
 #include "imgui.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
@@ -70,6 +72,16 @@ Slot *cardSlot(int bank, int slot) {
 	if (bank < 0 || bank >= BANKS || slot < 0 || slot >= SLOTS)
 		return NULL;
 	return &card.slots[bank][slot];
+}
+
+osiris::Card *cardGet() {
+	return &card;
+}
+
+static void syncPackBuffers();
+
+void cardChanged() {
+	syncPackBuffers();
 }
 
 void cardSetStatus(const std::string &s) {
@@ -259,6 +271,13 @@ static void openProject() {
 		card = loaded;
 		syncPackBuffers();
 		setStatus("Opened project " + fileBaseName(path));
+		if (!card.wavpak.empty()) {
+			std::string note;
+			if (wavpakLoadSession(card.wavpak, &note))
+				setStatus("Opened project " + fileBaseName(path) + " with its WavPak session" + (note.empty() ? "" : " (" + note + ")"));
+			else
+				setStatus("Opened project " + fileBaseName(path) + ", but its WavPak session couldn't be read: " + note);
+		}
 	}
 	else {
 		setStatus(error);
@@ -277,6 +296,7 @@ static void saveProjectAs() {
 	if (p.size() < 11 || p.compare(p.size() - 11, 11, ".osiriscard") != 0)
 		p += ".osiriscard";
 	std::string error;
+	card.wavpak = wavpakSessionText();
 	if (saveProject(card, p, error))
 		setStatus("Saved project " + fileBaseName(p));
 	else
@@ -297,6 +317,31 @@ static void fixAll(FixMode mode) {
 		}
 	}
 	setStatus(std::string(mode == FIX_PAD ? "Padded " : "Resampled ") + std::to_string(n) + (n == 1 ? " slot" : " slots") + " to 32 waves");
+}
+
+void cardScriptExportTo(const std::string &dest, int existing) {
+	exportDest = dest;
+	existingChoice = existing;
+}
+
+const ExportResult &cardLastExport() {
+	return lastResult;
+}
+
+bool cardSaveProjectTo(const std::string &path, std::string *error) {
+	card.wavpak = wavpakSessionText();
+	return saveProject(card, path, *error);
+}
+
+bool cardOpenProjectFrom(const std::string &path, std::string *error) {
+	Card loaded;
+	if (!loadProject(loaded, path, *error))
+		return false;
+	card = loaded;
+	syncPackBuffers();
+	if (!card.wavpak.empty() && !wavpakLoadSession(card.wavpak, error))
+		return false;
+	return true;
 }
 
 static void startExport() {
@@ -590,7 +635,7 @@ static void exportDialog(const std::vector<Issue> &issues) {
 	bool canExport = hasDest && card.filledCount() > 0;
 	if (!canExport)
 		ImGui::TextDisabled(card.filledCount() == 0 ? "The card is empty." : "Choose where to export.");
-	if (canExport && accentButton("  Export  ")) {
+	if (canExport && uiButton("  Export  ", ImVec2(0, 0), true, true)) {
 		ExportOptions options;
 		options.existing = existingChoice == 1 ? ExportOptions::MERGE : ExportOptions::BACKUP;
 		options.fix = fixChoice == 1 ? FIX_PAD : FIX_RESAMPLE;
@@ -602,7 +647,7 @@ static void exportDialog(const std::vector<Issue> &issues) {
 		openSummary = true;
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("Cancel"))
+	if (uiButton("Cancel##export"))
 		ImGui::CloseCurrentPopup();
 	ImGui::EndPopup();
 }
@@ -633,7 +678,7 @@ static void summaryDialog() {
 		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(warnColor()), "%s", e.c_str());
 	ImGui::Dummy(ImVec2(0, 4));
 	ImGui::TextDisabled("Eject the card in Finder before taking it out.");
-	if (ImGui::Button("OK", ImVec2(120, 0)))
+	if (uiButton("OK##summary", ImVec2(120, 0)))
 		ImGui::CloseCurrentPopup();
 	ImGui::EndPopup();
 }
@@ -809,6 +854,17 @@ void cardPage() {
 	ImGui::SameLine();
 	if (ImGui::Button("Clear Card"))
 		ImGui::OpenPopup("Clear Card?");
+	{
+		// The WavPak generator: prominent, on the right of the first row
+		const char *label = "Generate WavPak...";
+		float w = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.f + 24.f;
+		float x = ImGui::GetWindowContentRegionMax().x - w;
+		ImGui::SameLine(std::max(x, ImGui::GetCursorPosX() + 18.f));
+		if (uiButton(label, ImVec2(w, 0), true, true))
+			wavpakOpenDialog();
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("Generate a whole WavPak: four banks of 32 tables, from random synthesis or your own waves");
+	}
 	if (openCycleConfirm) {
 		ImGui::OpenPopup("Cycle All Slots?");
 		openCycleConfirm = false;
@@ -882,7 +938,7 @@ void cardPage() {
 		ImGui::AlignFirstTextHeightToWidgets();
 		ImGui::TextDisabled("%s", line.c_str());
 		ImGui::SameLine(exportX);
-		if (accentButton(exportLabel))
+		if (uiButton(exportLabel, ImVec2(0, 0), true, true))
 			startExport();
 	}
 

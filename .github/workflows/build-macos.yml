@@ -267,11 +267,15 @@ jobs:
           done
           echo "Generator checks passed"
 
-      - name: Screenshots
+      - name: Screenshots and the Generate WavPak GUI run
         run: |
-          mkdir -p screenshots
-          # Screenshot mode saves a PNG of every page and quits; perl's alarm is a timeout in case it hangs
-          OSIRIS_SCREENSHOTS="$PWD/screenshots" OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" perl -e 'alarm 120; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit
+          mkdir -p screenshots ci-logs
+          # Screenshot mode saves a PNG of every page, then drives the Generate WavPak window end to end (scripted clicks
+          # on the real buttons: generate, review, commit, export to a folder, validate, re-import, reopen the project,
+          # undo) and writes a report; perl's alarm is a timeout in case it hangs. No SD card is touched.
+          OSIRIS_SCREENSHOTS="$PWD/screenshots" OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" \
+            OSIRIS_EXPORT_DIR="$RUNNER_TEMP/wavpak-export" \
+            perl -e 'alarm 480; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit | tee ci-logs/screenshots-1440x900.log
           ls -la screenshots
           test -f screenshots/0-editor.png
           test -f screenshots/5-sdcard.png
@@ -280,6 +284,28 @@ jobs:
           test -f screenshots/8-keyframe-morph.png
           test -f screenshots/9-generator.png
           test -f screenshots/10-mutate-breed.png
+          test -f screenshots/wavpak-02-window.png
+          test -f screenshots/wavpak-16-after-undo.png
+          cp screenshots/wavpak-gui-report.txt ci-logs/wavpak-gui-report-1440x900.txt
+          grep -q "RESULT: PASS" screenshots/wavpak-gui-report.txt
+          # The other MacBook sizes: the Generate WavPak run only
+          for size in 1280x800 1512x982 1728x1117; do
+            mkdir -p "screenshots/$size"
+            OSIRIS_SCREENSHOT_WAVPAK_ONLY=1 OSIRIS_SCREENSHOT_SIZE=$size OSIRIS_SCREENSHOTS="$PWD/screenshots/$size" \
+              OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" OSIRIS_EXPORT_DIR="$RUNNER_TEMP/wavpak-export-$size" \
+              perl -e 'alarm 300; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit > "ci-logs/screenshots-$size.log"
+            cp "screenshots/$size/wavpak-gui-report.txt" "ci-logs/wavpak-gui-report-$size.txt"
+            grep -E "RESULT|Screenshot .*wavpak-02" "ci-logs/screenshots-$size.log" | tail -n 2
+          done
+          for size in 1280x800 1512x982 1728x1117; do grep -q "RESULT: PASS" "screenshots/$size/wavpak-gui-report.txt"; done
+          # Example WavPak: the folder the GUI run exported (128 WAVs) and its project
+          (cd "$RUNNER_TEMP/wavpak-export" && zip -qr "$GITHUB_WORKSPACE/example-wavpak.zip" Osiris WavPak.osiriscard)
+          unzip -l example-wavpak.zip | tail -n 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: example-wavpak
+          path: example-wavpak.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -289,7 +315,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
-          path: screenshots/*.png
+          path: |
+            screenshots/**/*.png
+            screenshots/**/*.txt
 
       - name: Publish screenshots branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -339,6 +367,12 @@ jobs:
         run: |
           mkdir -p ci-logs
           cp -f screenshots/*.png ci-logs/ 2>/dev/null || true
+          for size in 1280x800 1512x982 1728x1117; do
+            if [ -d "screenshots/$size" ]; then mkdir -p "ci-logs/$size"; cp -f screenshots/$size/*.png "ci-logs/$size/" 2>/dev/null || true; fi
+          done
+          # The development build and the example WavPak, so reviewers can fetch them without an Actions login
+          cp -f dist/*.zip ci-logs/ 2>/dev/null || true
+          cp -f example-wavpak.zip ci-logs/ 2>/dev/null || true
           cd ci-logs
           echo "${{ job.status }} ${GITHUB_SHA}" > STATUS
           git init -q -b results
@@ -374,6 +408,8 @@ jobs:
           ./build/source_test
           g++ -std=c++11 -O2 -Isrc -Iext tests/wavpak_engine_test.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/wavpak_engine_test
           ./build/wavpak_engine_test
+          g++ -std=c++11 -O2 -Isrc -Iext tests/session_test.cpp src/wavpak_session.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/session_test
+          ./build/session_test
       - name: Generation time (Linux x86-64)
         run: |
           c++ -std=c++11 -O2 -Isrc -Iext tools/repro/timing.cpp src/generator.cpp src/seeds.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/repro/timing

@@ -13,3 +13,14 @@ void cardSetStatus(const std::string &status);
 std::vector<osiris::Position> cardFreeSlots(int count);
 /** Sets a bank's pack name if it doesn't have one yet */
 void cardSetPackIfEmpty(int bank, const std::string &pack);
+/** The card being laid out, for the Generate WavPak window (which changes it only on Commit or Undo) */
+osiris::Card *cardGet();
+/** Call after changing the card from outside the page */
+void cardChanged();
+
+// For the automated GUI run (screenshot mode): the export dialog's destination and existing-folder choice (0 backup,
+// 1 merge), the last export's result, and the project save/open paths the file dialogs would give
+void cardScriptExportTo(const std::string &dest, int existing);
+const osiris::ExportResult &cardLastExport();
+bool cardSaveProjectTo(const std::string &path, std::string *error);
+bool cardOpenProjectFrom(const std::string &path, std::string *error);

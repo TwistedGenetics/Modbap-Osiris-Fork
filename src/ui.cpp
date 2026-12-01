@@ -11,6 +11,8 @@
 #include <SDL.h>
 #include <SDL_opengl.h>
 
+#include "wavpakdialog.hpp"
+#include "uiscript.hpp"
 #include "imgui.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui_internal.h"
@@ -1253,6 +1255,7 @@ void renderMain()
 		}
 		morphRenderDialog();
 		genRenderDialog();
+		wavpakRenderDialog();
 	}
 	ImGui::End();
 
@@ -1707,6 +1710,7 @@ void uiDestroy()
 
 void uiRender()
 {
+	uiAuditNewFrame();
 	renderMain();
 }
 
@@ -1716,15 +1720,10 @@ void uiSetPage(int page)
 		currentPage = (Page)page;
 }
 
-bool uiScreenshotStep(SDL_Window *window, const char *dir)
-{
-	static const char *pageNames[NUM_PAGES + 5] = {"editor", "effects", "grid", "waterfall", "import", "sdcard", "batch", "blank-waves", "keyframe-morph", "generator", "mutate-breed"};
-	static int frame = 0;
-	static int page = 0;
-	// Give each page a few frames to settle (fonts, layout, audio thread)
-	if (++frame < 30)
-		return false;
+bool wavpakScriptStep(const char *dir, std::string *shot);
 
+static void saveScreenshot(SDL_Window *window, const char *path)
+{
 	int w, h;
 	SDL_GL_GetDrawableSize(window, &w, &h);
 	std::vector<unsigned char> pixels(w * h * 4);
@@ -1738,15 +1737,44 @@ bool uiScreenshotStep(SDL_Window *window, const char *dir)
 		for (int x = 0; x < w; x++)
 			flipped[(y * w + x) * 4 + 3] = 255;
 	}
-	char path[1024];
-	snprintf(path, sizeof(path), "%s/%d-%s.png", dir, page, pageNames[page]);
 	unsigned err = lodepng_encode32_file(path, flipped.data(), w, h);
 	printf("Screenshot %s (%dx%d)%s\n", path, w, h, err ? " FAILED" : "");
+}
+
+bool uiScreenshotStep(SDL_Window *window, const char *dir)
+{
+	static const char *pageNames[NUM_PAGES + 5] = {"editor", "effects", "grid", "waterfall", "import", "sdcard", "batch", "blank-waves", "keyframe-morph", "generator", "mutate-breed"};
+	static int frame = 0;
+	// OSIRIS_SCREENSHOT_WAVPAK_ONLY=1: only the Generate WavPak run (used for the extra window sizes)
+	static int page = getenv("OSIRIS_SCREENSHOT_WAVPAK_ONLY") ? NUM_PAGES + 5 : 0;
+	if (page >= NUM_PAGES + 5)
+	{
+		// The Generate WavPak run (wavpakscript.cpp) drives the window frame by frame
+		std::string shot;
+		bool done = wavpakScriptStep(dir, &shot);
+		if (!shot.empty())
+		{
+			char path[1024];
+			snprintf(path, sizeof(path), "%s/%s.png", dir, shot.c_str());
+			saveScreenshot(window, path);
+		}
+		return done;
+	}
+	// Give each page a few frames to settle (fonts, layout, audio thread)
+	if (++frame < 30)
+		return false;
+
+	char path[1024];
+	snprintf(path, sizeof(path), "%s/%d-%s.png", dir, page, pageNames[page]);
+	saveScreenshot(window, path);
 
 	frame = 0;
 	page++;
 	if (page >= NUM_PAGES + 5)
-		return true;
+	{
+		genCloseDialog();
+		return false; // on to the Generate WavPak run
+	}
 	if (page < NUM_PAGES)
 	{
 		currentPage = (Page)page;

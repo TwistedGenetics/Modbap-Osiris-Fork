@@ -512,6 +512,18 @@ static std::string provenanceText(const PackProfile &p, const SlotPlan &plan, in
 		snprintf(f, sizeof(f), " ops=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f movement=%.3f", m.amplitude, m.phase, m.envelope,
 			m.tilt, m.addRemove, m.formant, m.nonlinear, m.movement);
 		o << f << " generation=1";
+		// Milestone 5 settings, only when used (so provenance without them reads as before)
+		if (!m.protectedHarmonics.empty()) {
+			o << " protect=";
+			for (size_t i = 0; i < m.protectedHarmonics.size(); i++)
+				o << (i ? "," : "") << m.protectedHarmonics[i];
+		}
+		if (m.protectKeyframes)
+			o << " keyframes=protected";
+		if (m.gain != evo::Mutation::SOURCE_LEVEL) {
+			static const char *gains[4] = {"source-level", "source-rms", "source-peak", "normalised"};
+			o << " gain=" << gains[m.gain];
+		}
 		if (source)
 			o << " source=\"" << source->name << "\" parent=" << seeds::toHex(source->fingerprint) << " scope="
 			  << snap::scopeName(source->scope) << " representation="
