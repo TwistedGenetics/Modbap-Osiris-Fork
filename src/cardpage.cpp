@@ -1023,7 +1023,12 @@ void cardPage() {
 		const char *label = "Generate WavPak...";
 		float w = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.f + 24.f;
 		float x = ImGui::GetWindowContentRegionMax().x - w;
-		ImGui::SameLine(std::max(x, ImGui::GetCursorPosX() + 18.f));
+		// Right-aligned after the last button if there's room; on a narrow window, on its own line at the right
+		float prevRight = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + 18.f;
+		if (prevRight <= x)
+			ImGui::SameLine(x);
+		else
+			ImGui::SetCursorPosX(x);
 		if (uiButton(label, ImVec2(w, 0), true, true))
 			wavpakOpenDialog();
 		if (ImGui::IsItemHovered())
