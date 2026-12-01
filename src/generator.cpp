@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <utility>
+
 #include "pffft/pffft.h"
 #include "seeds.hpp"
 
@@ -101,6 +103,101 @@ void fromSamples(const float *y, int len, Spectrum &s) {
 	}
 }
 
+// Version 2: double-precision versions of the two transforms above. A recipe measures each keyframe's harmonics from
+// an oversampled waveform; in single precision the measured phases differ by about 1e-6 rad between builds (FFT
+// rounding, fused multiply-adds), and the bass rule's time shift multiplies that by the harmonic number. Plain DFTs over
+// harmonics 1..H with fixed twiddle tables: the same twiddles on every platform.
+struct Twiddles {
+	int len;
+	std::vector<double> c, s;
+	explicit Twiddles(int len) : len(len), c(len), s(len) {
+		for (int i = 0; i < len; i++) {
+			c[i] = cos(2.0 * M_PI * i / len);
+			s[i] = sin(2.0 * M_PI * i / len);
+		}
+	}
+};
+
+const Twiddles &twiddles(int len) {
+	// Thread-safe initialisation (C++11); the generator only uses these two lengths
+	static const Twiddles over(OVER), wave(N);
+	if (len == OVER)
+		return over;
+	if (len == N)
+		return wave;
+	static thread_local std::vector<Twiddles> other;
+	for (const Twiddles &t : other)
+		if (t.len == len)
+			return t;
+	other.push_back(Twiddles(len));
+	return other.back();
+}
+
+/** In-place radix-2 complex FFT in double precision, with the fixed twiddle table (`len` a power of two). Forward uses
+e^(-i...), inverse e^(+i...) without scaling. */
+void fftPrecise(std::vector<double> &re, std::vector<double> &im, bool inverse) {
+	int len = (int)re.size();
+	const Twiddles &tw = twiddles(len);
+	for (int i = 1, j = 0; i < len; i++) {
+		int bit = len >> 1;
+		for (; j & bit; bit >>= 1)
+			j ^= bit;
+		j ^= bit;
+		if (i < j) {
+			std::swap(re[i], re[j]);
+			std::swap(im[i], im[j]);
+		}
+	}
+	for (int m = 2; m <= len; m <<= 1) {
+		int step = len / m;
+		for (int start = 0; start < len; start += m) {
+			for (int j = 0; j < m / 2; j++) {
+				double wr = tw.c[j * step], wi = inverse ? tw.s[j * step] : -tw.s[j * step];
+				int a = start + j, b = a + m / 2;
+				double tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+				re[b] = re[a] - tr;
+				im[b] = im[a] - ti;
+				re[a] += tr;
+				im[a] += ti;
+			}
+		}
+	}
+}
+
+/** fromSamples() in double precision */
+void fromSamplesPrecise(const float *y, int len, Spectrum &s) {
+	std::vector<double> re(y, y + len), im(len, 0.0);
+	fftPrecise(re, im, false);
+	s = Spectrum();
+	for (int k = 1; k <= H; k++) {
+		s.amp[k] = (float)(2.0 * hypot(re[k], im[k]) / len);
+		s.ph[k] = (float)atan2(im[k], re[k]);
+	}
+}
+
+/** toSamples() in double precision */
+void toSamplesPrecise(const Spectrum &s, float *out, int len) {
+	std::vector<double> re(len, 0.0), im(len, 0.0);
+	for (int k = 1; k <= H; k++) {
+		double cr = 0.5 * s.amp[k] * cos((double)s.ph[k]), ci = 0.5 * s.amp[k] * sin((double)s.ph[k]);
+		re[k] = cr;
+		im[k] = ci;
+		re[len - k] = cr;
+		im[len - k] = -ci;
+	}
+	fftPrecise(re, im, true);
+	for (int n = 0; n < len; n++)
+		out[n] = (float)re[n];
+}
+
+/** The analysis a recipe uses: double precision from version 2 */
+void analyse(const float *y, int len, Spectrum &s, bool precise) {
+	if (precise)
+		fromSamplesPrecise(y, len, s);
+	else
+		fromSamples(y, len, s);
+}
+
 /** Smooth lowpass over harmonic numbers */
 float lowpass(int k, float cutoff, float order = 4.f) {
 	return 1.f / (1.f + powf(k / fmaxf(cutoff, 1.f), order));
@@ -138,18 +235,26 @@ float spectrumRms(const Spectrum &s) {
 }
 
 /** Saturates a keyframe (oversampled, from its harmonics) and band-limits it again */
-void saturate(Spectrum &s, float amount, float cutoff) {
+void saturate(Spectrum &s, float amount, float cutoff, bool precise = false) {
 	float w[N];
 	toWave(s, w);
 	float peak = 1e-9f;
 	for (int n = 0; n < N; n++)
 		peak = fmaxf(peak, fabsf(w[n]));
 	std::vector<float> y(OVER);
-	toSamples(s, y.data(), OVER);
-	for (int n = 0; n < OVER; n++)
-		y[n] = fold(y[n] / peak * (1.f + 1.5f * amount)) * peak;
+	if (precise) {
+		// Version 2: double precision throughout
+		toSamplesPrecise(s, y.data(), OVER);
+		for (int n = 0; n < OVER; n++)
+			y[n] = (float)(sin((double)y[n] / peak * (1.0 + 1.5 * amount) * M_PI * 0.5) * peak);
+	}
+	else {
+		toSamples(s, y.data(), OVER);
+		for (int n = 0; n < OVER; n++)
+			y[n] = fold(y[n] / peak * (1.f + 1.5f * amount)) * peak;
+	}
 	Spectrum t;
-	fromSamples(y.data(), OVER, t);
+	analyse(y.data(), OVER, t, precise);
 	for (int k = 1; k <= H; k++)
 		t.amp[k] *= lowpass(k, cutoff);
 	s = t;
@@ -214,6 +319,9 @@ const float VOWELS[5][2] = {
 
 /** Builds the keyframe spectra for one table */
 std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
+	// Version 2: harmonics measured, and the oversampled synthesis done, in double precision (cross-platform
+	// reproducibility, independent review D4)
+	const bool precise = p.version >= 2;
 	int K = p.keyframes < 2 ? 2 : (p.keyframes > 8 ? 8 : p.keyframes);
 	float b = p.brightness, m = p.movement, g = p.grit;
 	std::vector<Spectrum> keys(K);
@@ -257,7 +365,7 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			}
 			// Grit: a touch of saturation, done in the time domain then band-limited again
 			if (g > 0.01f)
-				saturate(s, g, cutoff * 1.3f);
+				saturate(s, g, cutoff * 1.3f, precise);
 		}
 		break;
 	}
@@ -272,10 +380,16 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			std::vector<float> y(OVER);
 			float I = fabsf(index[i]) * (0.6f + 1.8f * g);
 			for (int n = 0; n < OVER; n++) {
-				float th = 2.f * PI * n / OVER;
-				y[n] = fold(sinf(th + I * sinf(ratio * th)) * drive);
+				if (precise) {
+					double th = 2.0 * M_PI * n / OVER;
+					y[n] = (float)sin(sin(th + (double)I * sin(ratio * th)) * drive * M_PI * 0.5);
+				}
+				else {
+					float th = 2.f * PI * n / OVER;
+					y[n] = fold(sinf(th + I * sinf(ratio * th)) * drive);
+				}
 			}
-			fromSamples(y.data(), OVER, keys[i]);
+			analyse(y.data(), OVER, keys[i], precise);
 			float fc = fmaxf(3.f, fabsf(formant[i]));
 			for (int k = 1; k <= H; k++)
 				keys[i].amp[k] *= (0.35f + 1.6f * gauss(k, fc, 2.f + fc * 0.25f)) * lowpass(k, cutoff);
@@ -429,7 +543,7 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				s.ph[k] = -PI / 2;
 			}
 			if (g > 0.01f)
-				saturate(s, g, 30.f + 97.f * b);
+				saturate(s, g, 30.f + 97.f * b, precise);
 		}
 		break;
 	}
@@ -446,10 +560,16 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			float I2 = I * 0.5f * g; // grit: a second, octave-up modulator for a harsher strike
 			std::vector<float> y(OVER);
 			for (int n = 0; n < OVER; n++) {
-				float th = 2.f * PI * n / OVER;
-				y[n] = sinf(c * th + I * sinf(mo * th) + I2 * sinf(2.f * mo * th));
+				if (precise) {
+					double th = 2.0 * M_PI * n / OVER;
+					y[n] = (float)sin(c * th + (double)I * sin(mo * th) + (double)I2 * sin(2.0 * mo * th));
+				}
+				else {
+					float th = 2.f * PI * n / OVER;
+					y[n] = sinf(c * th + I * sinf(mo * th) + I2 * sinf(2.f * mo * th));
+				}
 			}
-			fromSamples(y.data(), OVER, keys[i]);
+			analyse(y.data(), OVER, keys[i], precise);
 			for (int k = 1; k <= H; k++)
 				keys[i].amp[k] *= lowpass(k, 30.f + 97.f * b);
 		}
@@ -488,7 +608,7 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				float v = slave == 0 ? 1.f - 2.f * ph : (slave == 1 ? (ph < 0.5f ? 1.f : -1.f) : 1.f - 4.f * fabsf(ph - 0.5f));
 				y[n] = g > 0.01f ? fold(v * (1.f + 2.f * g)) : v;
 			}
-			fromSamples(y.data(), OVER, keys[i]);
+			analyse(y.data(), OVER, keys[i], precise);
 			// Half a cycle later, so the reset edge sits in the middle of the wave rather than on the loop point
 			for (int k = 1; k <= H; k++) {
 				keys[i].amp[k] *= lowpass(k, cutoff);
@@ -508,12 +628,20 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			float drive = 1.f + (1.f + 7.f * m) * powf(u, 1.2f) + 0.4f * fabsf(jitter[i]);
 			std::vector<float> y(OVER);
 			for (int n = 0; n < OVER; n++) {
-				float th = 2.f * PI * n / OVER;
-				float in = triangle ? triFold(4.f * n / OVER - 1.f) : sinf(th);
-				float x = in * drive + bias;
-				y[n] = (1.f - g) * sinf(x * PI * 0.5f) + g * triFold(x);
+				if (precise) {
+					double th = 2.0 * M_PI * n / OVER;
+					double in = triangle ? triFold(4.f * n / OVER - 1.f) : sin(th);
+					double x = in * drive + bias;
+					y[n] = (float)((1.0 - g) * sin(x * M_PI * 0.5) + g * triFold((float)x));
+				}
+				else {
+					float th = 2.f * PI * n / OVER;
+					float in = triangle ? triFold(4.f * n / OVER - 1.f) : sinf(th);
+					float x = in * drive + bias;
+					y[n] = (1.f - g) * sinf(x * PI * 0.5f) + g * triFold(x);
+				}
 			}
-			fromSamples(y.data(), OVER, keys[i]);
+			analyse(y.data(), OVER, keys[i], precise);
 			for (int k = 1; k <= H; k++)
 				keys[i].amp[k] *= lowpass(k, cutoff);
 		}
@@ -566,7 +694,7 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				s.ph[k] = remainderf(atan2f(im, re) + k * PI, 2.f * PI); // saw edges mid-wave, not on the loop point
 			}
 			if (g > 0.01f)
-				saturate(s, g * 0.6f, cutoff * 1.5f);
+				saturate(s, g * 0.6f, cutoff * 1.5f, precise);
 		}
 		break;
 	}
@@ -601,7 +729,7 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 		std::vector<Spectrum> src;
 		for (size_t j = 0; j + N <= p.source.size(); j += N) {
 			Spectrum s;
-			fromSamples(&p.source[j], N, s);
+			analyse(&p.source[j], N, s, precise);
 			float r = spectrumRms(s);
 			if (r > 1e-4f) {
 				for (int k = 1; k <= H; k++)
@@ -652,8 +780,15 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			if (s.amp[1] < 1e-6f)
 				s.amp[1] = 1e-3f;
 			float shift = BASS_PHASE - s.ph[1];
-			for (int k = 1; k <= H; k++)
-				s.ph[k] = remainderf(s.ph[k] + k * shift, 2.f * PI);
+			if (precise) {
+				// Version 2: k * shift reaches about 800 rad at k = 127, where a float step is 6e-5 rad
+				for (int k = 1; k <= H; k++)
+					s.ph[k] = (float)remainder((double)s.ph[k] + k * (double)shift, 2.0 * M_PI);
+			}
+			else {
+				for (int k = 1; k <= H; k++)
+					s.ph[k] = remainderf(s.ph[k] + k * shift, 2.f * PI);
+			}
 			s.ph[1] = BASS_PHASE;
 			float maxOther = 0.f;
 			for (int k = 2; k <= H; k++)
