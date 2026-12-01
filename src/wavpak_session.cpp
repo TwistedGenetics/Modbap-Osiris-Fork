@@ -21,6 +21,9 @@
 //   bankSource <bank A-D> <source id, 0 for none>   (profiles are portable, so the source is chosen here)
 //   locks <bank A-D> <32 characters, 0 or 1>
 //   regen <bank A-D> <32 counts>
+//   record-profile                 then a bank profile text, through its "end" line (TableRecord::profile counts these)
+//   record <bank A-D> <slot 1-32> <profile> <master seed hex> <attempt> <strength scale bits hex> <source fingerprint hex>
+//   archived <same as source>      followed by name/origin/indices/keyframes/samples, like a source
 //   end-session
 // Floats are written as their bit patterns so a reopened source is exactly the captured one.
 
@@ -28,6 +31,85 @@ namespace pak {
 
 int algorithmVersion() {
 	return 2;
+}
+
+int Session::recordProfile(const BankProfile &b) {
+	BankProfile x = b;
+	x.sourceId = 0;
+	std::string text = saveBankProfile(x);
+	for (size_t i = 0; i < recordProfiles.size(); i++)
+		if (saveBankProfile(recordProfiles[i]) == text)
+			return (int)i;
+	recordProfiles.push_back(x);
+	return (int)recordProfiles.size() - 1;
+}
+
+const snap::Snapshot *Session::findSource(uint64_t fingerprint) const {
+	for (int id : library.ids())
+		if (library.get(id)->fingerprint == fingerprint)
+			return library.get(id);
+	for (const snap::Snapshot &a : archive)
+		if (a.fingerprint == fingerprint)
+			return &a;
+	return nullptr;
+}
+
+TableRecord Session::recordFor(const PackProfile &profile, int bank, const SlotOutcome &o, int attempt) {
+	TableRecord r;
+	r.used = true;
+	r.profile = recordProfile(profile.banks[bank]);
+	r.masterSeed = profile.masterSeed;
+	r.attempt = attempt;
+	r.strengthScale = o.plan.strengthScale;
+	if (o.plan.kind == SlotPlan::MUTATE) {
+		const snap::Snapshot *src = library.get(profile.banks[bank].sourceId);
+		r.source = src ? src->fingerprint : 0;
+	}
+	return r;
+}
+
+void Session::recordRun(const Engine &engine, TableRecord into[BANKS][SLOTS]) {
+	for (int b = 0; b < BANKS; b++)
+		for (int i = 0; i < SLOTS; i++) {
+			const SlotOutcome &o = engine.outcome(b, i);
+			if (o.status == SlotOutcome::ACCEPTED && o.acceptedAttempt >= 0)
+				into[b][i] = recordFor(engine.profile(), b, o, o.acceptedAttempt);
+		}
+}
+
+void Session::archiveIfUsed(const snap::Snapshot &s, bool needed) {
+	bool used = needed;
+	for (int b = 0; b < BANKS; b++)
+		for (int i = 0; i < SLOTS; i++)
+			used = used || (records[b][i].used && records[b][i].source == s.fingerprint);
+	if (!used)
+		return;
+	for (const snap::Snapshot &a : archive)
+		if (a.fingerprint == s.fingerprint)
+			return;
+	archive.push_back(s);
+}
+
+bool Session::reproduceSlot(int b, int s, Candidate *out, std::string *error) const {
+	const TableRecord &r = records[b][s];
+	if (!r.used || r.profile < 0 || r.profile >= (int)recordProfiles.size()) {
+		if (error)
+			*error = "no record for this slot";
+		return false;
+	}
+	const snap::Snapshot *src = nullptr;
+	if (r.source) {
+		src = findSource(r.source);
+		if (!src) {
+			if (error)
+				*error = "the source " + seeds::toHex(r.source) + " is missing";
+			return false;
+		}
+	}
+	*out = reproduce(recordProfiles[r.profile], r.masterSeed, b, s, r.attempt, r.strengthScale, src);
+	if (!out->ok && error)
+		*error = out->error;
+	return out->ok;
 }
 
 Request Session::request(const bool banks[BANKS]) const {
@@ -56,9 +138,8 @@ std::string saveSession(const Session &s) {
 	  << saveProfile(s.profile);
 	for (const auto &c : s.customProfiles)
 		o << "custom " << oneLine(c.first) << "\n" << saveBankProfile(c.second);
-	for (int id : s.library.ids()) {
-		const snap::Snapshot *x = s.library.get(id);
-		o << "source " << id << " " << (int)x->scope << " " << (int)x->representation << " " << x->tableLength << " "
+	auto writeSnapshot = [&](const char *keyword, int id, const snap::Snapshot *x) {
+		o << keyword << " " << id << " " << (int)x->scope << " " << (int)x->representation << " " << x->tableLength << " "
 		  << (long long)x->capturedAt << " " << seeds::toHex(x->fingerprint) << " " << x->count() << "\n";
 		o << "name " << oneLine(x->name) << "\norigin " << oneLine(x->origin) << "\nindices";
 		for (int i : x->indices)
@@ -79,7 +160,25 @@ std::string saveSession(const Session &s) {
 			}
 			o << "\n";
 		}
-	}
+	};
+	for (int id : s.library.ids())
+		writeSnapshot("source", id, s.library.get(id));
+	for (size_t i = 0; i < s.archive.size(); i++)
+		writeSnapshot("archived", (int)i + 1, &s.archive[i]);
+	for (const BankProfile &p : s.recordProfiles)
+		o << "record-profile\n" << saveBankProfile(p);
+	for (int b = 0; b < BANKS; b++)
+		for (int i = 0; i < SLOTS; i++) {
+			const TableRecord &r = s.records[b][i];
+			if (!r.used)
+				continue;
+			uint32_t bits;
+			memcpy(&bits, &r.strengthScale, 4);
+			char hex[9];
+			snprintf(hex, sizeof(hex), "%08X", bits);
+			o << "record " << (char)('A' + b) << " " << i + 1 << " " << r.profile << " " << seeds::toHex(r.masterSeed) << " "
+			  << r.attempt << " " << hex << " " << seeds::toHex(r.source) << "\n";
+		}
 	for (int b = 0; b < BANKS; b++) {
 		o << "bankSource " << (char)('A' + b) << " " << s.profile.banks[b].sourceId << "\n";
 		o << "locks " << (char)('A' + b) << " ";
@@ -98,6 +197,7 @@ namespace {
 
 struct PendingSource {
 	int id = 0, waves = 0;
+	bool archived = false;
 	uint64_t fingerprint = 0;
 	snap::Snapshot snapshot;
 	std::vector<float> samples;
@@ -115,6 +215,11 @@ bool finishSource(PendingSource &p, Session *out, std::string *error) {
 	if (p.snapshot.fingerprint != p.fingerprint) {
 		*error = "source " + std::to_string(p.id) + " (\"" + p.snapshot.name + "\") doesn't match its fingerprint";
 		return false;
+	}
+	if (p.archived) {
+		out->archive.push_back(p.snapshot);
+		p = PendingSource();
+		return true;
 	}
 	if (!out->library.restore(p.id, p.snapshot)) {
 		*error = "source " + std::to_string(p.id) + " appears twice";
@@ -208,7 +313,8 @@ bool loadSession(const std::string &text, Session *out, std::string *errorOut) {
 				return fail("custom profile \"" + name + "\": " + e);
 			s.customProfiles.push_back(std::make_pair(name, b));
 		}
-		else if (key == "source") {
+		else if (key == "source" || key == "archived") {
+			pending.archived = key == "archived";
 			int scope, rep;
 			long long at;
 			std::string fp;
@@ -253,6 +359,30 @@ bool loadSession(const std::string &text, Session *out, std::string *errorOut) {
 				}
 			}
 		}
+		else if (key == "record-profile") {
+			std::string block, e;
+			BankProfile b;
+			if (!readBlock(&block))
+				return fail("record profile has no end");
+			if (!loadBankProfile(block, &b, &e))
+				return fail("record profile: " + e);
+			s.recordProfiles.push_back(b);
+		}
+		else if (key == "record") {
+			std::string bank, seed, scale, fp;
+			int slot = 0;
+			TableRecord r;
+			in >> bank >> slot >> r.profile >> seed >> r.attempt >> scale >> fp;
+			int b = bankLetter(bank);
+			uint64_t scaleBits = 0;
+			if (in.fail() || b < 0 || slot < 1 || slot > SLOTS || r.profile < 0 || !seeds::fromHex(seed, &r.masterSeed) ||
+				!seeds::fromHex(fp, &r.source) || !seeds::fromHex(scale, &scaleBits))
+				return fail("bad record");
+			uint32_t bits = (uint32_t)scaleBits;
+			memcpy(&r.strengthScale, &bits, 4);
+			r.used = true;
+			s.records[b][slot - 1] = r;
+		}
 		else if (key == "bankSource") {
 			std::string bank;
 			int id = -1;
@@ -295,6 +425,15 @@ bool loadSession(const std::string &text, Session *out, std::string *errorOut) {
 		return fail("the session has no end (truncated?)");
 	if (!haveProfile)
 		return fail("no profile");
+	for (int b = 0; b < BANKS; b++)
+		for (int i = 0; i < SLOTS; i++) {
+			const TableRecord &r = s.records[b][i];
+			if (r.used && (r.profile >= (int)s.recordProfiles.size() || (r.source && !s.findSource(r.source)))) {
+				*error = "the record for " + std::string(1, (char)('A' + b)) + std::to_string(i + 1) +
+					" refers to settings or a source the session doesn't have";
+				return false;
+			}
+		}
 	// Banks point at sources the session has
 	for (int b = 0; b < BANKS; b++) {
 		int id = s.profile.banks[b].sourceId;

@@ -131,6 +131,98 @@ int main() {
 	unknown.replace(unknown.find("fill "), 5, "fil1 ");
 	CHECK(!pak::loadSession(unknown, &back, &error) && error.find("fil1") != std::string::npos);
 
+	// Response 07, M5-2: every accepted table reproduces exactly from the saved project, retries included: first run,
+	// regenerated slots, Retry Stronger (a per-slot strength scale), and best candidates accepted by the user, even
+	// after the bank's settings change and its source is refreshed
+	{
+		pak::Session r;
+		r.profile = pak::jungleDnbVol1();
+		r.profile.masterSeed = 0xFEEDFACE12345678ULL;
+		int src = r.library.add(source("Editor table", 4, 0.7, true));
+		for (pak::BankProfile &b : r.profile.banks)
+			b.tables = 8, b.recipes.resize(1), b.recipes[0].count = 8;
+		r.profile.banks[2].source = pak::SOURCE;
+		r.profile.banks[2].sourceId = src;
+		r.profile.banks[2].diversity.nearScore = 100.0; // everything near: unresolved slots to accept
+		r.profile.banks[2].diversity.nearCorrelation = -2.0;
+		r.profile.banks[2].maxAttempts = 2;
+		bool all4[4] = {true, true, true, true};
+		pak::CardImage card;
+		// First run
+		pak::Engine e1(r.profile, &r.library, card, r.request(all4));
+		run(e1);
+		card = e1.staged();
+		r.recordRun(e1, r.records);
+		// Retry Stronger on the unresolved slots of bank C, then accept the best valid candidates
+		pak::Request q = r.request(all4);
+		q.fill = pak::Request::SELECTED_SLOTS;
+		int retried = 0;
+		for (int i = 0; i < 8; i++)
+			if (e1.outcome(2, i).status == pak::SlotOutcome::FAILED) {
+				q.slots[2][i] = true;
+				q.regeneration[2][i] = ++r.regeneration[2][i];
+				q.strengthScale[2][i] = 1.25f;
+				retried++;
+			}
+		pak::Engine e2(r.profile, &r.library, card, q);
+		run(e2);
+		card = e2.staged();
+		r.recordRun(e2, r.records);
+		int accepted = 0;
+		for (int i = 0; i < 8; i++)
+			if (e2.outcome(2, i).status == pak::SlotOutcome::FAILED && e2.outcome(2, i).canAcceptBest()) {
+				pak::SlotOutcome o = e2.outcome(2, i);
+				card.slots[2][i].samples = o.best.table;
+				card.slots[2][i].filled = true;
+				r.records[2][i] = r.recordFor(r.profile, 2, o, o.bestAttempt);
+				accepted++;
+			}
+		// Regenerate one synthesis slot with changed settings
+		r.profile.banks[0].recipes[0].brightness = {0.123456789f, 0.987654321f};
+		pak::Request g = r.request(all4);
+		g.fill = pak::Request::SELECTED_SLOTS;
+		g.slots[0][3] = true;
+		g.regeneration[0][3] = ++r.regeneration[0][3];
+		pak::Engine e3(r.profile, &r.library, card, g);
+		run(e3);
+		card = e3.staged();
+		r.recordRun(e3, r.records);
+		// Then the source is refreshed (new waves) and the settings change again: the records must not care
+		const snap::Snapshot old = *r.library.get(src);
+		r.archiveIfUsed(old);
+		r.library.replace(src, source("Editor table", 4, 1.9, true));
+		r.profile.banks[2].mutation = pak::AGGRESSIVE;
+		r.profile.masterSeed ^= 1;
+		// Save, reopen, reproduce every recorded table
+		pak::Session back2;
+		std::string err;
+		CHECK(pak::loadSession(pak::saveSession(r), &back2, &err));
+		if (!err.empty())
+			printf("  %s\n", err.c_str());
+		CHECK(pak::saveSession(back2) == pak::saveSession(r));
+		int records = 0, same = 0, strong = 0;
+		for (int b = 0; b < 4; b++)
+			for (int i = 0; i < 8; i++) {
+				if (!back2.records[b][i].used)
+					continue;
+				records++;
+				strong += back2.records[b][i].strengthScale == 1.25f;
+				pak::Candidate c;
+				if (back2.reproduceSlot(b, i, &c, &err) && c.table == card.slots[b][i].samples)
+					same++;
+				else
+					printf("  %c%d not reproduced: %s\n", 'A' + b, i + 1, err.c_str());
+			}
+		printf("session: retries: %d slots retried stronger, %d best candidates accepted; %d of %d recorded tables "
+			"reproduced exactly after reopening\n", retried, accepted, same, records);
+		CHECK(retried > 0 && accepted > 0 && strong > 0 && back2.archive.size() == 1);
+		int filled = 0;
+		for (int b = 0; b < 4; b++)
+			for (int i = 0; i < 8; i++)
+				filled += card.slots[b][i].filled;
+		CHECK(records == filled && records >= 30 && same == records);
+	}
+
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

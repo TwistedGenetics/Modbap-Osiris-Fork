@@ -512,6 +512,10 @@ static std::string provenanceText(const PackProfile &p, const SlotPlan &plan, in
 		snprintf(f, sizeof(f), " ops=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f movement=%.3f", m.amplitude, m.phase, m.envelope,
 			m.tilt, m.addRemove, m.formant, m.nonlinear, m.movement);
 		o << f << " generation=1";
+		if (plan.strengthScale != 1.f) {
+			snprintf(f, sizeof(f), " strength_scale=%.9g", plan.strengthScale);
+			o << f;
+		}
 		// Milestone 5 settings, only when used (so provenance without them reads as before)
 		if (!m.protectedHarmonics.empty()) {
 			o << " protect=";
@@ -578,7 +582,7 @@ Candidate makeCandidate(const PackProfile &p, const SlotPlan &planIn, int attemp
 		return c;
 	}
 	evo::Mutation m = bankMutation(b);
-	float s = lerp(b.strength, plan.strength);
+	float s = lerp(b.strength, plan.strength) * plan.strengthScale;
 	float *ops[7] = {&m.amplitude, &m.phase, &m.envelope, &m.tilt, &m.addRemove, &m.formant, &m.nonlinear};
 	for (float *o : ops)
 		*o = std::min(1.f, *o * s);
@@ -610,6 +614,26 @@ Candidate makeCandidate(const PackProfile &p, const SlotPlan &planIn, int attemp
 	c.name = (source->name.empty() ? std::string("Source") : source->name) + "_" + hex4(seed);
 	c.provenance = provenanceText(p, plan, attempt, seed, c, source);
 	return c;
+}
+
+Candidate reproduce(const BankProfile &bank, uint64_t masterSeed, int bankIndex, int slot, int attempt,
+	float strengthScale, const snap::Snapshot *source) {
+	PackProfile p;
+	p.masterSeed = masterSeed;
+	p.banks[bankIndex] = bank;
+	snap::Library lib;
+	if (source)
+		p.banks[bankIndex].sourceId = lib.add(*source);
+	std::vector<SlotPlan> plans = planBank(p, bankIndex);
+	if (slot < 0 || slot >= (int)plans.size()) {
+		Candidate c;
+		c.ok = false;
+		c.error = "the bank's profile has no slot " + std::to_string(slot + 1);
+		return c;
+	}
+	SlotPlan plan = plans[slot];
+	plan.strengthScale = strengthScale;
+	return makeCandidate(p, plan, attempt, &lib);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -667,6 +691,8 @@ Engine::Engine(const PackProfile &profile, const snap::Library *library, const C
 				eligible = request.slots[b][s];
 			if (eligible) {
 				jobs_.push_back(Job{b, s, plans[s]});
+				jobs_.back().plan.strengthScale = request.strengthScale[b][s];
+				outcomes_[b][s].plan = jobs_.back().plan;
 				outcomes_[b][s].status = SlotOutcome::PENDING;
 				stats_.bank[b].requested++;
 				stats_.requested++;
@@ -813,7 +839,8 @@ bool Engine::step() {
 	const BankProfile &b = profile_.banks[job.bank];
 	BankStats &bs = stats_.bank[job.bank];
 	SlotOutcome &out = outcomes_[job.bank][job.slot];
-	Candidate c = makeCandidate(profile_, job.plan, attempt_ + 1000 * request_.regeneration[job.bank][job.slot], library_);
+	int attemptNumber = attempt_ + 1000 * request_.regeneration[job.bank][job.slot];
+	Candidate c = makeCandidate(profile_, job.plan, attemptNumber, library_);
 	bs.candidates++;
 	stats_.candidates++;
 	out.attempts++;
@@ -833,6 +860,7 @@ bool Engine::step() {
 		slot.waveCount = WAVES;
 		slot.samples = c.table;
 		out.status = SlotOutcome::ACCEPTED;
+		out.acceptedAttempt = attemptNumber;
 		out.warnings = warnings;
 		for (const std::string &n : c.notices)
 			out.warnings.push_back(qa::Finding{qa::Finding::WARN, "mutation", n});
@@ -863,6 +891,7 @@ bool Engine::step() {
 		if (c.ok && !structural && (out.best.table.empty() || badness < out.bestScore)) {
 			out.best = c;
 			out.bestScore = badness;
+			out.bestAttempt = attemptNumber;
 		}
 		// Exact-source candidates are the same every attempt: no point retrying
 		bool lastAttempt = attempt_ + 1 >= b.maxAttempts || c.exactSource || !c.ok;
@@ -946,6 +975,7 @@ bool Engine::acceptBest(int bank, int slot) {
 	s.waveCount = WAVES;
 	s.samples = out.best.table;
 	out.status = SlotOutcome::ACCEPTED;
+	out.acceptedAttempt = out.bestAttempt;
 	qa::Features f = qa::analyse(s.samples);
 	accepted_[bank].push_back(f);
 	diagnose(bank, f);
@@ -1032,31 +1062,46 @@ bool Transaction::undo(CardImage &live, std::string *error) {
 // Recipe lines: recipe <Type> <count> <weight> <bLo> <bHi> <mLo> <mHi> <gLo> <gHi> <kMin> <kMax>
 // Unknown keys are an error (a typo shouldn't silently drop a setting). Names run to the end of the line.
 
+/** A number as short as "%g" when that reads back exactly, otherwise with all the digits it needs (Milestone 5:
+profiles in sessions must give back bit-identical settings, or a table couldn't be made again). Values that "%g"
+already wrote exactly are written as before. */
+static std::string num(double v, bool isFloat) {
+	char t[40];
+	snprintf(t, sizeof(t), "%g", v);
+	double back = strtod(t, nullptr);
+	if (isFloat ? (float)back == (float)v : back == v)
+		return t;
+	snprintf(t, sizeof(t), isFloat ? "%.9g" : "%.17g", v);
+	return t;
+}
+static std::string F(float v) {
+	return num(v, true);
+}
+static std::string D(double v) {
+	return num(v, false);
+}
+
 static void writeBank(std::ostringstream &o, const BankProfile &b) {
-	char f[200];
 	o << "enabled " << b.enabled << "\ntables " << b.tables << "\nexactCounts " << b.exactCounts << "\nshuffle "
 	  << b.shuffle << "\n";
-	for (const Recipe &r : b.recipes) {
-		snprintf(f, sizeof(f), "recipe %s %d %g %g %g %g %g %g %g %d %d\n", gen::typeName(r.type), r.count, r.weight,
-			r.brightness.lo, r.brightness.hi, r.movement.lo, r.movement.hi, r.grit.lo, r.grit.hi, r.keyMin, r.keyMax);
-		o << f;
-	}
+	for (const Recipe &r : b.recipes)
+		o << "recipe " << gen::typeName(r.type) << " " << r.count << " " << F(r.weight) << " " << F(r.brightness.lo) << " "
+		  << F(r.brightness.hi) << " " << F(r.movement.lo) << " " << F(r.movement.hi) << " " << F(r.grit.lo) << " "
+		  << F(r.grit.hi) << " " << r.keyMin << " " << r.keyMax << "\n";
 	o << "source " << (int)b.source << "\nsourceCount " << b.sourceCount << "\nexactSource " << b.exactSource
 	  << "\nmutation " << (int)b.mutation << "\n";
 	if (b.customMutation) {
 		o << "customMutation";
-		for (float v : b.custom) {
-			snprintf(f, sizeof(f), " %g", v);
-			o << f;
-		}
+		for (float v : b.custom)
+			o << " " << F(v);
 		o << "\n";
 	}
-	snprintf(f, sizeof(f), "strength %g %g\npreservation %g %g\nhybrid %g %g\nmutationMovement %g\n", b.strength.lo,
-		b.strength.hi, b.preservation.lo, b.preservation.hi, b.hybrid.lo, b.hybrid.hi, b.movementOfMutation);
-	o << f;
-	snprintf(f, sizeof(f), "bandwidth %d\nnormalise %d\nfloor %g\nprotectFundamental %d\nvintage %d %g\n", b.bandwidth,
-		(int)b.normalise, b.fundamentalFloor, (int)b.protectFundamental, (int)b.vintage, b.vintageShare);
-	o << f;
+	o << "strength " << F(b.strength.lo) << " " << F(b.strength.hi) << "\npreservation " << F(b.preservation.lo) << " "
+	  << F(b.preservation.hi) << "\nhybrid " << F(b.hybrid.lo) << " " << F(b.hybrid.hi) << "\nmutationMovement "
+	  << F(b.movementOfMutation) << "\n";
+	o << "bandwidth " << b.bandwidth << "\nnormalise " << (int)b.normalise << "\nfloor " << F(b.fundamentalFloor)
+	  << "\nprotectFundamental " << (int)b.protectFundamental << "\nvintage " << (int)b.vintage << " " << F(b.vintageShare)
+	  << "\n";
 	// Milestone 5 settings: written only when they differ from the default, so profiles that don't use them stay
 	// exactly as Milestone 4 wrote them
 	if (!b.protectedHarmonics.empty()) {
@@ -1071,19 +1116,16 @@ static void writeBank(std::ostringstream &o, const BankProfile &b) {
 		o << "gain " << (int)b.gain << "\n";
 	if (b.diversityPreset != DIVERSITY_BALANCED)
 		o << "diversityPreset " << (int)b.diversityPreset << "\n";
-	if (b.diversity.sourceMaxScore > 0.0) {
-		snprintf(f, sizeof(f), "sourceDistance %g\n", b.diversity.sourceMaxScore);
-		o << f;
-	}
+	if (b.diversity.sourceMaxScore > 0.0)
+		o << "sourceDistance " << D(b.diversity.sourceMaxScore) << "\n";
 	o << "motions";
 	for (gen::Motion m : b.motions)
 		o << " " << (int)m;
 	o << "\nattempts " << b.maxAttempts << "\n";
-	snprintf(f, sizeof(f), "diversity %d %d %g %g\nquality %d %g %g %g %g\n", (int)b.diversity.rejectExact,
-		(int)b.diversity.rejectNear, b.diversity.nearScore, b.diversity.nearCorrelation,
-		(int)b.quality.fundPhaseStability, b.quality.fundPhaseStepMax, b.quality.rmsStepMaxDb, b.quality.continuityMax,
-		b.quality.dcMaxDbfs);
-	o << f;
+	o << "diversity " << (int)b.diversity.rejectExact << " " << (int)b.diversity.rejectNear << " "
+	  << D(b.diversity.nearScore) << " " << D(b.diversity.nearCorrelation) << "\nquality "
+	  << (int)b.quality.fundPhaseStability << " " << D(b.quality.fundPhaseStepMax) << " " << D(b.quality.rmsStepMaxDb)
+	  << " " << D(b.quality.continuityMax) << " " << D(b.quality.dcMaxDbfs) << "\n";
 }
 
 std::string saveProfile(const PackProfile &p) {

@@ -148,6 +148,7 @@ struct SlotPlan {
 	gen::Motion motion = gen::SWEEP;
 	bool motionSet = false;
 	gen::Vintage vintage = gen::VINTAGE_OFF;
+	float strengthScale = 1.f; // Request::strengthScale for this slot (source slots)
 };
 
 /** The mutation settings a bank's source slots start from (preset or custom operations, protection, gain,
@@ -204,6 +205,14 @@ struct Request {
 	/** How many times each slot has been regenerated before: the slot's attempts are numbered from 1000 x this, so
 	"regenerate" gives a new table while staying deterministic (the count is kept in the slot's provenance) */
 	int regeneration[BANKS][SLOTS] = {};
+	/** Per-slot multiplier on the bank's mutation strength for this request ("Retry Stronger"); 1 = as the profile
+	says. Recorded in the table's provenance and in the session, so the table can be made again exactly. */
+	float strengthScale[BANKS][SLOTS];
+	Request() {
+		for (int b = 0; b < BANKS; b++)
+			for (int s = 0; s < SLOTS; s++)
+				strengthScale[b][s] = 1.f;
+	}
 };
 
 struct BankStats {
@@ -250,6 +259,11 @@ struct SlotOutcome {
 	invalid audio is never offered. */
 	Candidate best;
 	double bestScore = 1e9;
+	/** The attempt number makeCandidate() was given for the accepted table (ACCEPTED) and for `best` (FAILED), with
+	the regeneration offset included, and the slot's plan: with the bank profile and master seed, everything needed
+	to make that exact table again (reproduce()). */
+	int acceptedAttempt = -1, bestAttempt = -1;
+	SlotPlan plan;
 	/** Kinds of failure seen (Rejection bits, ORed) */
 	int kinds() const {
 		int k = 0;
@@ -334,6 +348,12 @@ private:
 	void summarise();
 	void finalise();
 };
+
+/** Makes one table again from what its record holds: the bank's profile and the master seed it was made with, its
+slot plan (planBank(), with the strength scale), the attempt number, and its source (when it has one). The result is
+bit-identical to the table the engine accepted: acceptance never changes a candidate, it only chooses among them. */
+Candidate reproduce(const BankProfile &bank, uint64_t masterSeed, int bankIndex, int slot, int attempt,
+	float strengthScale, const snap::Snapshot *source);
 
 /** One generation as a single, undoable change to a card (item 14).
 

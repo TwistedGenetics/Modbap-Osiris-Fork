@@ -186,6 +186,11 @@ void build() {
 	add([] {
 		report << "      unresolved after one retry: " << wavpakUnresolvedCount() << "\n";
 		if (wavpakUnresolvedCount())
+			click("Retry Stronger");
+	}, [] { return idle() && !wavpakRunning(); }, "");
+	add([] {
+		report << "      unresolved after Retry Stronger: " << wavpakUnresolvedCount() << "\n";
+		if (wavpakUnresolvedCount())
 			click("Accept Best Valid");
 	}, idle, "");
 	add([] {
@@ -306,6 +311,32 @@ void build() {
 		report << "      regenerated from the reopened session: " << same << " of " << compared
 		       << " first-run tables identical (samples and provenance)\n";
 		check(compared > 0 && same == compared, "regenerating from the reopened project reproduces every first-run table");
+		// Response 07, M5-2: every table the window made, retries, Retry Stronger and accepted best candidates included,
+		// reproduces exactly from its record in the reopened project
+		int records = 0, exact = 0, strong = 0, overrides = 0, retries = 0;
+		for (int b = 0; b < 4; b++)
+			for (int i = 0; i < 32; i++) {
+				if (!s.records[b][i].used)
+					continue;
+				records++;
+				const osiris::Slot &x = cardGet()->slots[b][i];
+				strong += s.records[b][i].strengthScale != 1.f;
+				overrides += x.provenance.find("user-override") != std::string::npos;
+				retries += s.records[b][i].attempt >= 1000;
+				pak::Candidate c;
+				std::string why;
+				if (s.reproduceSlot(b, i, &c, &why) && c.table == x.samples)
+					exact++;
+				else
+					report << "        " << (char)('A' + b) << i + 1 << " not reproduced " << why << "\n";
+			}
+		report << "      reproduced from records: " << exact << " of " << records << " tables (" << retries
+		       << " from retries, " << strong << " Retry Stronger, " << overrides << " accepted best candidates)\n";
+		int generated = 0;
+		for (int b = 0; b < 4; b++)
+			for (int i = 0; i < 32; i++)
+				generated += cardGet()->slots[b][i].provenance.find("wavpak=1") != std::string::npos;
+		check(records == generated && exact == records, "every generated table on the card reproduces exactly from the reopened project");
 	}, always, "");
 	// Undo the commit from the window
 	add([] { click("Generate WavPak..."); }, [] { return idle() && wavpakDialogOpen(); }, "");

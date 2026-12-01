@@ -61,6 +61,10 @@ bool haveStats = false;
 std::unique_ptr<pak::Transaction> committed; // the last commit, for Undo
 std::string message;
 bool messageWarn = false;
+// Records of the staged tables (response 07, M5-2): how to make each again; they become the session's on Commit
+pak::TableRecord pending[BANKS][SLOTS];
+pak::TableRecord bestRecord[BANKS][SLOTS]; // for Accept Best Valid
+pak::TableRecord recordsBeforeCommit[BANKS][SLOTS];
 
 // Selection in the pack grid
 int selB = 0, selS = 0;
@@ -248,6 +252,15 @@ void pullFromEditor() {
 	setMessage("Pulled " + sourceLabel(selSource) + " from the editor. The editor was not changed.");
 }
 
+bool pendingUses(uint64_t fingerprint) {
+	for (int b = 0; b < BANKS; b++)
+		for (int s = 0; s < SLOTS; s++)
+			if ((pending[b][s].used && pending[b][s].source == fingerprint) ||
+				(bestRecord[b][s].used && bestRecord[b][s].source == fingerprint))
+				return true;
+	return false;
+}
+
 void refreshSource(int id) {
 	const snap::Snapshot *old = session.library.get(id);
 	if (!old)
@@ -258,6 +271,7 @@ void refreshSource(int id) {
 		setMessage(captureIssues.empty() ? "Couldn't refresh the source" : captureIssues[0].message, true);
 		return;
 	}
+	session.archiveIfUsed(*old, pendingUses(old->fingerprint));
 	session.library.replace(id, s);
 	previewKey = 0;
 	setMessage("Refreshed " + s.name + " from the editor (banks using it will use the new waves next time)");
@@ -274,6 +288,8 @@ void clearSource(int id) {
 				moved++;
 			}
 		}
+	if (session.library.get(id))
+		session.archiveIfUsed(*session.library.get(id), pendingUses(session.library.get(id)->fingerprint));
 	session.library.remove(id);
 	std::vector<int> ids = session.library.ids();
 	selSource = ids.empty() ? 0 : ids.back();
@@ -314,15 +330,17 @@ void beginStaging() {
 	transaction.reset(new pak::Transaction(live));
 	staged = live;
 	for (int b = 0; b < BANKS; b++)
-		for (int s = 0; s < SLOTS; s++)
+		for (int s = 0; s < SLOTS; s++) {
 			outcomes[b][s] = pak::SlotOutcome();
+			pending[b][s] = bestRecord[b][s] = pak::TableRecord();
+		}
 	staging = true;
 	haveStats = false;
 }
 
 /** Starts a run. `slots` (if any) are the only slots generated; `bump` gives them new candidates. */
 void startRun(const bool banks[BANKS], const std::vector<std::pair<int, int>> &slots, bool bump, const std::string &label,
-	const pak::PackProfile *override = nullptr) {
+	float strengthScale = 1.f) {
 	if (running())
 		return;
 	beginStaging();
@@ -333,11 +351,13 @@ void startRun(const bool banks[BANKS], const std::vector<std::pair<int, int>> &s
 	pak::Request r = session.request(banks);
 	if (!slots.empty()) {
 		r.fill = pak::Request::SELECTED_SLOTS;
-		for (const std::pair<int, int> &x : slots)
+		for (const std::pair<int, int> &x : slots) {
 			r.slots[x.first][x.second] = true;
+			r.strengthScale[x.first][x.second] = strengthScale;
+		}
 	}
 	runBase = staged;
-	engine.reset(new pak::Engine(override ? *override : session.profile, &session.library, staged, r));
+	engine.reset(new pak::Engine(session.profile, &session.library, staged, r));
 	if (!engine->problems().empty()) {
 		std::string m = engine->problems()[0];
 		if (engine->problems().size() > 1)
@@ -360,10 +380,15 @@ void finishRun() {
 		return;
 	}
 	staged = engine->staged();
+	session.recordRun(*engine, pending);
 	for (int b = 0; b < BANKS; b++)
-		for (int s = 0; s < SLOTS; s++)
-			if (engine->outcome(b, s).status != pak::SlotOutcome::UNTOUCHED)
-				outcomes[b][s] = engine->outcome(b, s);
+		for (int s = 0; s < SLOTS; s++) {
+			const pak::SlotOutcome &o = engine->outcome(b, s);
+			if (o.status != pak::SlotOutcome::UNTOUCHED)
+				outcomes[b][s] = o;
+			if (o.status == pak::SlotOutcome::FAILED && o.canAcceptBest())
+				bestRecord[b][s] = session.recordFor(engine->profile(), b, o, o.bestAttempt);
+		}
 	lastStats = engine->stats();
 	haveStats = true;
 	int failed = 0;
@@ -396,6 +421,7 @@ bool acceptBest(int b, int s) {
 	slot.name = o.best.name;
 	slot.source = "WavPak";
 	slot.provenance = o.best.provenance + " accepted=user-override";
+	pending[b][s] = bestRecord[b][s];
 	slot.waveCount = pak::WAVES;
 	slot.samples = o.best.table;
 	o.status = pak::SlotOutcome::ACCEPTED;
@@ -440,6 +466,12 @@ void commit() {
 	}
 	applyCardImage(live, *card);
 	cardChanged();
+	// The records of the committed tables become the session's (the old ones are kept for Undo)
+	memcpy(recordsBeforeCommit, session.records, sizeof(session.records));
+	for (int b = 0; b < BANKS; b++)
+		for (int s = 0; s < SLOTS; s++)
+			if (pending[b][s].used && staged.slots[b][s].filled)
+				session.records[b][s] = pending[b][s];
 	committed = std::move(transaction);
 	staging = false;
 	int n = 0;
@@ -469,6 +501,7 @@ void undoCommit() {
 	}
 	applyCardImage(live, *card);
 	cardChanged();
+	memcpy(session.records, recordsBeforeCommit, sizeof(session.records));
 	setMessage("Undone: the card is back as it was before the commit.");
 }
 
@@ -1557,14 +1590,10 @@ void unresolvedPanel() {
 	if (uiButton("Retry Unresolved", ImVec2(w3, 0), !running()))
 		startRun(banks, u, true, "Retrying unresolved slots");
 	next();
-	if (uiButton("Retry Stronger", ImVec2(w3, 0), !running())) {
-		pak::PackProfile stronger = session.profile;
-		for (pak::BankProfile &b : stronger.banks) {
-			b.strength.lo = std::min(2.f, b.strength.lo * 1.25f);
-			b.strength.hi = std::min(2.f, b.strength.hi * 1.25f);
-		}
-		startRun(banks, u, true, "Retrying with 25% stronger mutation", &stronger);
-	}
+	if (uiButton("Retry Stronger", ImVec2(w3, 0), !running()))
+		startRun(banks, u, true, "Retrying with 25% stronger mutation (source slots; synthesis slots get new candidates)", 1.25f);
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("New candidates; source slots also get 25%% more mutation strength (kept in each table's record)");
 	next();
 	if (uiButton("Accept Best Valid", ImVec2(w3, 0), similar > 0)) {
 		int n = 0;
