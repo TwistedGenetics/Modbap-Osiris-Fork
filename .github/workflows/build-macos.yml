@@ -62,6 +62,20 @@ jobs:
           c++ -std=c++11 -O2 -Isrc -Iext tools/repro/timing.cpp src/generator.cpp src/seeds.cpp src/wtprocess.cpp build/repro/pffft.o -o build/repro/timing
           ./build/repro/timing | tee ci-logs/timing-macos.txt
 
+      - name: DSP-Lab fixture package (Milestone 6)
+        shell: bash
+        run: |
+          make build/make_fixtures
+          ./build/make_fixtures fixtures-macos --platform macos-arm64 | tee ci-logs/fixtures-macos.txt
+          "$RUNNER_TEMP/venv-repro/bin/python" tools/fixtures/validate_fixtures.py fixtures-macos --json ci-logs/fixtures-validate-macos.json \
+            | tee -a ci-logs/fixtures-macos.txt
+          tar czf fixtures-macos.tar.gz fixtures-macos
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixtures-macos
+          path: fixtures-macos.tar.gz
+
       - uses: actions/upload-artifact@v4
         with:
           name: repro-macos
@@ -418,6 +432,15 @@ jobs:
           ./build/session_test
           g++ -std=c++11 -O2 -Isrc -Iext tests/library_test.cpp src/wavpak_library.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/library_test
           ./build/library_test
+      - name: DSP-Lab fixture package (Linux x86-64)
+        run: |
+          make build/make_fixtures
+          ./build/make_fixtures fixtures-linux --platform linux-x86_64
+          tar czf fixtures-linux.tar.gz fixtures-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixtures-linux
+          path: fixtures-linux.tar.gz
       - name: Generation time (Linux x86-64)
         run: |
           c++ -std=c++11 -O2 -Isrc -Iext tools/repro/timing.cpp src/generator.cpp src/seeds.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/repro/timing
@@ -503,6 +526,16 @@ jobs:
         with:
           name: gui-linux
           path: gui-linux
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: fixtures-macos
+          path: fx
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: fixtures-linux
+          path: fx
       - name: Compare
         shell: bash
         run: |
@@ -515,6 +548,19 @@ jobs:
           set -o pipefail
           "$PY" tools/repro/compare_repro.py mac/v2.bin mac/v2.txt linux/v2.bin linux/v2.txt --target-lsb 1 \
             --label-a "macOS arm64 (version 2)" --label-b "Linux x86-64 (version 2)" | tee report/cross-platform-v2.txt
+          # Milestone 6: each fixture package validated independently, then compared across platforms; a corrupted copy
+          # must fail (the validator's own negative control)
+          (cd fx && tar xzf fixtures-macos.tar.gz && tar xzf fixtures-linux.tar.gz)
+          "$PY" tools/fixtures/validate_fixtures.py fx/fixtures-linux --json report/fixtures-validate-linux.json | tee report/fixtures-validation.txt
+          "$PY" tools/fixtures/validate_fixtures.py fx/fixtures-macos --compare fx/fixtures-linux --json report/fixtures-cross-platform.json \
+            | tee -a report/fixtures-validation.txt
+          cp -r fx/fixtures-linux fx/corrupt
+          f=$(ls fx/corrupt/wav/recipe/*.wav | head -n 1)
+          printf '\x01' | dd of="$f" bs=1 seek=1000 conv=notrunc 2>/dev/null
+          if "$PY" tools/fixtures/validate_fixtures.py fx/corrupt > report/fixtures-corrupt.txt; then
+            echo "the validator passed a corrupted package" | tee -a report/fixtures-validation.txt; exit 1
+          fi
+          echo "corrupted copy rejected: $(grep -c FAIL report/fixtures-corrupt.txt) failures" | tee -a report/fixtures-validation.txt
       - name: Publish the comparison with the development results
         if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/')
         run: |

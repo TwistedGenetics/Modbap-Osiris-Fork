@@ -428,7 +428,7 @@ static void finish(Fixture &f) {
 	f.f32Path = "f32/" + base + ".f32";
 	writeAll(outDir + "/" + f.f32Path, raw);
 	f.f32Sha = sha::hex(raw);
-	f.m = measure(f.pcm, (int)f.table.size() / N, f.bandwidth);
+	f.m = measure(pcm, (int)pcm.size() / N, f.bandwidth); // what the file holds
 	std::vector<std::string> found = detect(f);
 	std::sort(found.begin(), found.end());
 	std::vector<std::string> want = f.defects;
@@ -937,7 +937,7 @@ int main(int argc, char **argv) {
 		t[5000] = NAN;
 		t[5001] = INFINITY;
 		finish(negative("non-finite", "Two non-finite samples in the float table (NaN, +Inf); the WAV has 0 and full scale",
-			t, {"non_finite", "clipping"}, "recipe/Reese-v2-seed427"));
+			t, {"non_finite", "clipping", "dc_offset"}, "recipe/Reese-v2-seed427"));
 	}
 	{
 		std::vector<float> t = base("recipe/Reese-v2-seed427");

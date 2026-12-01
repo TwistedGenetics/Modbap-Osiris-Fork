@@ -157,6 +157,17 @@ build/library_test: $(LIBRARY_TEST_SOURCES) src/wavpak_library.hpp src/wavpak.hp
 	@mkdir -p build
 	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(LIBRARY_TEST_SOURCES) build/pffft_test.o
 
+# DSP-Lab validation fixture package (Milestone 6, item 18; no UI, audio or file libraries)
+FIXTURE_SOURCES = tools/fixtures/make_fixtures.cpp src/wavpak_session.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp \
+	src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
+
+build/make_fixtures: $(FIXTURE_SOURCES) src/wavpak.hpp src/generator.hpp src/mutation.hpp src/quality.hpp build/pffft_test.o
+	@mkdir -p build
+	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(FIXTURE_SOURCES) build/pffft_test.o
+
+fixtures: build/make_fixtures
+	./build/make_fixtures $(or $(FIXTURES),build/fixtures) --platform "$(shell uname -s)-$(shell uname -m)"
+
 # WavPak and the card file layer: exporter PCM, card adapter, project provenance (needs libsndfile and jansson)
 PCM_TEST_SOURCES = tests/pcm_test.cpp src/cardio.cpp src/osiriscard.cpp src/wavpak_card.cpp src/wavpak_export.cpp \
 	src/wavpak_session.cpp src/wavpak.cpp src/quality.cpp \
