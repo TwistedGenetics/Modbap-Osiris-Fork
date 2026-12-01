@@ -190,6 +190,16 @@ build/landscape_test: $(LANDSCAPE_TEST_SOURCES) src/landscape.hpp src/wavpak.hpp
 	@mkdir -p build
 	$(CXX) $(P2_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(LANDSCAPE_TEST_SOURCES) build/pffft_test.o
 
+# Phase 2: diagnostic WavPak for physical Osiris measurements (docs/phase2/HARDWARE_MEASUREMENT.md)
+DIAG_SOURCES = tools/hardware/make_diagnostic_wavpak.cpp src/landscape.cpp src/osiriscard.cpp src/wavpak.cpp \
+	src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
+build/make_diagnostic_wavpak: $(DIAG_SOURCES) src/landscape.hpp build/pffft_test.o
+	@mkdir -p build
+	$(CXX) $(P2_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(DIAG_SOURCES) build/pffft_test.o
+
+diagnostic-wavpak: build/make_diagnostic_wavpak
+	./build/make_diagnostic_wavpak $(or $(DIAG),build/diagnostic-wavpak)
+
 build/process_test: tests/process_test.cpp src/wtprocess.cpp src/wtprocess.hpp src/wave.cpp src/math.cpp build/pffft_test.o
 	@mkdir -p build
 	$(CXX) $(FLAGS) $(CXXFLAGS) -Isrc -o $@ tests/process_test.cpp src/wtprocess.cpp src/wave.cpp src/math.cpp build/pffft_test.o $(LDFLAGS)
