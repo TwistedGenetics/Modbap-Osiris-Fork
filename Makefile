@@ -90,6 +90,11 @@ DSP_SOURCES = src/generator.cpp src/wtprocess.cpp src/mutation.cpp src/quality.c
 	src/seeds.cpp ext/pffft/pffft.c
 DSP_FLAGS := $(filter-out -ffast-math -fno-finite-math-only,$(FLAGS))
 $(DSP_SOURCES:%=build/%.o): FLAGS = $(DSP_FLAGS)
+# Phase 2 (OSIRIS INTELLIGENCE): strict too, and without fused multiply-add contraction, which clang enables by default
+# on arm64 and gcc doesn't use on x86-64: a contracted a * b + c rounds once instead of twice, so Mac and Linux would
+# otherwise differ in the last bit (PROPOSAL.md section 6). Phase 1's files keep their flags, so their output is unchanged.
+P2_FLAGS = $(DSP_FLAGS) -ffp-contract=off
+build/src/landscape.cpp.o: FLAGS = $(P2_FLAGS)
 
 
 OsirisEdit: $(OBJECTS)
@@ -101,7 +106,7 @@ clean:
 
 # Unit tests: SD card naming/sorting (no libraries needed), and wavetable processing (links the editor's wave code)
 .PHONY: test
-test: build/card_test build/process_test build/morph_test build/wavpak_test build/source_test build/wavpak_engine_test build/session_test build/library_test build/pcm_test
+test: build/card_test build/process_test build/morph_test build/wavpak_test build/source_test build/wavpak_engine_test build/session_test build/library_test build/pcm_test build/landscape_test
 	./build/card_test
 	./build/process_test
 	./build/morph_test
@@ -111,6 +116,7 @@ test: build/card_test build/process_test build/morph_test build/wavpak_test buil
 	./build/session_test
 	./build/library_test
 	./build/pcm_test
+	./build/landscape_test
 
 MORPH_TEST_SOURCES = tests/morph_test.cpp src/wtprocess.cpp src/generator.cpp src/seeds.cpp src/keyframes.cpp src/wave.cpp src/math.cpp src/bank.cpp src/history.cpp \
 	src/snapshot.cpp src/snapshot_editor.cpp src/mutation.cpp
@@ -176,6 +182,13 @@ PCM_TEST_SOURCES = tests/pcm_test.cpp src/cardio.cpp src/osiriscard.cpp src/wavp
 build/pcm_test: $(PCM_TEST_SOURCES) src/cardio.hpp src/wavpak.hpp src/wavpak_card.hpp src/quality.hpp build/pffft_test.o
 	@mkdir -p build
 	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(PCM_TEST_SOURCES) build/pffft_test.o $(LDFLAGS)
+
+# Phase 2: the 32 x 32 landscape (OSIRIS INTELLIGENCE)
+LANDSCAPE_TEST_SOURCES = tests/landscape_test.cpp src/landscape.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp \
+	src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
+build/landscape_test: $(LANDSCAPE_TEST_SOURCES) src/landscape.hpp src/wavpak.hpp build/pffft_test.o
+	@mkdir -p build
+	$(CXX) $(P2_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(LANDSCAPE_TEST_SOURCES) build/pffft_test.o
 
 build/process_test: tests/process_test.cpp src/wtprocess.cpp src/wtprocess.hpp src/wave.cpp src/math.cpp build/pffft_test.o
 	@mkdir -p build

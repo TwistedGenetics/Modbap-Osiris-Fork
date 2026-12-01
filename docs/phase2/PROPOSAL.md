@@ -1,7 +1,11 @@
 # Osiris Phase 2: Hardware-Aware Wavetable Intelligence
 ## Research, architecture review and implementation proposal
 
-Branch: `dev/wavpak-phase1`. This is documentation only: **no Phase 2 code exists or will be written** until Phase 1 has independent engineering and product-owner approval. Nothing here is merged to `main`. DSP-Lab is not touched.
+Written on `dev/wavpak-phase1` (commit `b42894c`); implementation continues on `dev/osiris-phase2`, which is based on that commit.
+
+**Status (2026-12-01): provisionally approved, implementation authorised.** The independent engineering reviewer provisionally accepts Phase 1 as a development foundation and has approved this proposal as the basis for implementation. The product owner has confirmed SD Card audio works and authorised Phase 2 development. The earlier restriction ("no Phase 2 code until Phase 1 receives final approval") is **superseded**. Final Phase 1 *production-release* acceptance is a separate matter and is not required for isolated Phase 2 development. Still in force: nothing is merged to `main`; no production release without separate approval; DSP-Lab is not touched without separate authorisation; no exact-emulation claims before hardware verification. `dev/wavpak-phase1` stays as the stable baseline.
+
+**Milestone order as authorised.** The reviewer's P2-1 covers more than §9's P2-1 below: the coherent 32 × 32 architecture (§9's P2-1 analysis, P2-3 XY generation and P2-5 anchors and Pull from Editor), configurable physical axis mapping, and the diagnostic WavPaks (§9's P2-0). Progress is reported in `docs/phase2/PROGRESS.md`.
 
 It answers §17 of the Phase 2 specification, items 1–10, in order.
 
@@ -57,7 +61,7 @@ It answers §17 of the Phase 2 specification, items 1–10, in order.
 | FM x…8 | [HW] | "Scans through a ratio of 1 up to a ratio of 8 smoothly, with mixed stages in between" (controlvoltage.net) | The crossfade law between ratios |
 | Mode morphing | [HW] | Timbre modes morph into each other | The morph law |
 | Fidelity | [HW] | Bi-Fidelity, Amiga-inspired: "sample jitter, phase drift and resolution reduction" (gear4music); it affects the main oscillator and the sub | Bit depth and rate at each setting |
-| LoFi | [HW] | Not a timbre mode. It is the Fidelity processing ("LoFi processing", product page) | — |
+| LoFi | [HW] | **Not a hardware timbre mode.** "LoFi" is the character of the Fidelity processing ("LoFi processing", product page). The spec's Target Timbre Mode list item is therefore treated as a *Fidelity (LoFi)* target, not a timbre mode | — |
 | Sub | [HW] | Square, sine or triangle one octave below, or −1 and −2 octave copies of the current wave (gearnews review, manual). Own V/Oct input, mix knob and mono out; normalled to the mix out when unpatched (product page) | Whether the copy follows X/Y interpolation; phase relation to the main wave |
 | CV ranges | [HW] | V/Oct 0–5 V; Wave X, Wave Y, Sub Wave, Fidelity, Timbre Mode, Timbre Amount and Decay ±5 V; Trig > 1 V | Knob + CV summing, the position law, quantisation steps → **M1** |
 | Sync button | [HW] | Syncs (resets) the X/Y wave start on a trigger (manual; "resets the wave on the trigger", launch thread) | — |
@@ -352,7 +356,7 @@ Metallic and digital recipes (Bell, Sync, Vintage) bypass the tilt and smoothing
 | Bend | Smooth waves with distinct features | The compression is undocumented [HW?] |
 | Unison | Strong fundamental, moderate density | Detuned copies beat; dense spectra smear [OURS] |
 | Noise | Smooth, low-K waves | Phase noise is more audible on simple waves [OURS] |
-| LoFi (Fidelity) | Higher-level, less fine detail | Resolution reduction [HW]; what survives is [HW?] |
+| Fidelity (LoFi), not a timbre mode | Higher-level, less fine detail | Resolution reduction [HW]; what survives is [HW?] |
 | Sub Friendly | Fundamental share ≥ 50%, φ₁ aligned at 0 | The sub copies are −1/−2 octaves [HW]; whether they align in phase is [HW?] |
 | Experimental | None | — |
 
