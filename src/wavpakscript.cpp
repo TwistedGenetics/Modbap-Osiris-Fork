@@ -52,6 +52,20 @@ std::ostringstream report;
 int failures = 0;
 pak::CardImage beforeCommit, afterCommit;
 std::string listingBefore;
+uint64_t editorBefore = 0;
+
+uint64_t editorFingerprint() {
+	uint64_t h = 1469598103934665603ULL;
+	for (int w = 0; w < BANK_LEN; w++)
+		for (int i = 0; i < WAVE_LEN; i++) {
+			uint32_t bits;
+			memcpy(&bits, &currentBank.waves[w].samples[i], 4);
+			h = (h ^ bits) * 1099511628211ULL;
+			memcpy(&bits, &currentBank.waves[w].postSamples[i], 4);
+			h = (h ^ bits) * 1099511628211ULL;
+		}
+	return h;
+}
 
 void check(bool ok, const std::string &what) {
 	report << (ok ? "PASS  " : "FAIL  ") << what << "\n";
@@ -123,12 +137,16 @@ void build() {
 	add([] { click("Generate WavPak..."); }, [] { return idle() && wavpakDialogOpen(); }, "wavpak-02-window");
 	add([] { wavpakSetBankTab(1); }, always, "wavpak-03-four-bank-config");
 	add([] {
+		editorBefore = editorFingerprint();
 		wavpakSetBankTab(0);
 		click("scope:Table");
 		click("rep:As heard");
 		click("PULL FROM EDITOR");
 	}, idle, "wavpak-04-pull-from-editor");
-	add([] { click("Audition Source"); }, idle, "wavpak-05-source-preview");
+	add([] {
+		check(editorFingerprint() == editorBefore, "Pull from Editor left the editor's waves unchanged");
+		click("Audition Source");
+	}, idle, "wavpak-05-source-preview");
 	add([] {
 		// Bank C: variations of the source (Moderate); bank D: hybrid; one source for both
 		wavpakSetBankTab(2);
@@ -294,6 +312,7 @@ void build() {
 	add([] { click("Undo Commit"); }, idle, "wavpak-16-after-undo");
 	add([] {
 		check(cardImage(*cardGet()).fingerprint() == beforeCommit.fingerprint(), "Undo Commit put the card back as it was before generating");
+		check(editorFingerprint() == editorBefore, "the editor's waves are unchanged after the whole run");
 		click("Close");
 	}, [] { return idle() && !wavpakDialogOpen(); }, "");
 }

@@ -425,19 +425,20 @@ void commit() {
 	pak::CardImage live = cardImage(*card);
 	std::string error;
 	cardSnapshot("Generate WavPak");
+	// Banks without a pack name get their profile's name (it goes into every file name on the card); part of the
+	// same transaction, so Undo takes it back too
+	for (int b = 0; b < BANKS; b++) {
+		bool generated = false;
+		for (int s = 0; s < SLOTS; s++)
+			generated = generated || outcomes[b][s].status == pak::SlotOutcome::ACCEPTED;
+		if (generated && staged.pack[b].empty())
+			staged.pack[b] = session.profile.banks[b].name;
+	}
 	if (!transaction->commit(live, staged, &error)) {
 		setMessage("Not committed: " + error, true);
 		return;
 	}
 	applyCardImage(live, *card);
-	// Banks without a pack name get their profile's name (the name goes into every file name on the card)
-	for (int b = 0; b < BANKS; b++) {
-		bool generated = false;
-		for (int s = 0; s < SLOTS; s++)
-			generated = generated || outcomes[b][s].status == pak::SlotOutcome::ACCEPTED;
-		if (generated)
-			cardSetPackIfEmpty(b, session.profile.banks[b].name);
-	}
 	cardChanged();
 	committed = std::move(transaction);
 	staging = false;
@@ -1079,16 +1080,21 @@ void mutationSection(pak::BankProfile &b, Mode mode) {
 void advancedSection(pak::BankProfile &b, Mode mode, int bank) {
 	if (!section("Advanced DSP", 3, false))
 		return;
+	// Normalisation and vintage are synthesis settings: shown only when the bank synthesises tables (source tables
+	// get their level from Gain), so no control here is without effect
+	bool synth = b.source == pak::SYNTHESIS || (b.source == pak::MIXED && b.sourceCount < b.tables);
 	ImGui::PushItemWidth(-1);
 	intSlider("##bandwidth", "Bandwidth (highest harmonic)", &b.bandwidth, 1, 127);
 	ImGui::PopItemWidth();
-	rowLabel("Normalise");
-	const char *norms[gen::NORM_COUNT];
-	for (int i = 0; i < gen::NORM_COUNT; i++)
-		norms[i] = gen::normaliseName((gen::Normalise)i);
-	int norm = b.normalise;
-	if (seg("normalise", norms, gen::NORM_COUNT, &norm, true))
-		b.normalise = (gen::Normalise)norm;
+	if (synth) {
+		rowLabel("Normalise");
+		const char *norms[gen::NORM_COUNT];
+		for (int i = 0; i < gen::NORM_COUNT; i++)
+			norms[i] = gen::normaliseName((gen::Normalise)i);
+		int norm = b.normalise;
+		if (seg("normalise", norms, gen::NORM_COUNT, &norm, true))
+			b.normalise = (gen::Normalise)norm;
+	}
 	ImGui::PushItemWidth(-1);
 	slider("##floor", "Fundamental floor (share of energy)", &b.fundamentalFloor, 0.f, 0.9f, "%.2f");
 	ImGui::PopItemWidth();
@@ -1138,18 +1144,22 @@ void advancedSection(pak::BankProfile &b, Mode mode, int bank) {
 			ImGui::PopItemWidth();
 		}
 	}
-	rowLabel("Vintage");
-	const char *vintages[gen::VINTAGE_COUNT];
-	for (int v = 0; v < gen::VINTAGE_COUNT; v++)
-		vintages[v] = v == gen::SP1200 ? "SP-1200" : gen::vintageName((gen::Vintage)v);
-	int vin = b.vintage;
-	if (seg("vintage", vintages, gen::VINTAGE_COUNT, &vin, true))
-		b.vintage = (gen::Vintage)vin;
-	if (b.vintage != gen::VINTAGE_OFF) {
-		ImGui::PushItemWidth(-1);
-		slider("##vshare", "Share of the bank with vintage", &b.vintageShare, 0.f, 1.f, "%.2f");
-		ImGui::PopItemWidth();
+	if (synth) {
+		rowLabel("Vintage");
+		const char *vintages[gen::VINTAGE_COUNT];
+		for (int v = 0; v < gen::VINTAGE_COUNT; v++)
+			vintages[v] = v == gen::SP1200 ? "SP-1200" : gen::vintageName((gen::Vintage)v);
+		int vin = b.vintage;
+		if (seg("vintage", vintages, gen::VINTAGE_COUNT, &vin, true))
+			b.vintage = (gen::Vintage)vin;
+		if (b.vintage != gen::VINTAGE_OFF) {
+			ImGui::PushItemWidth(-1);
+			slider("##vshare", "Share of the synthesised tables with vintage", &b.vintageShare, 0.f, 1.f, "%.2f");
+			ImGui::PopItemWidth();
+		}
 	}
+	else
+		ImGui::TextDisabled("Normalisation and vintage apply to synthesised tables; source tables use Gain.");
 	ImGui::PushItemWidth(-1);
 	intSlider("##attempts", "Candidates per slot before it's reported", &b.maxAttempts, 1, 40);
 	float dc = (float)b.quality.dcMaxDbfs, cont = (float)b.quality.continuityMax, step = (float)b.quality.rmsStepMaxDb;
