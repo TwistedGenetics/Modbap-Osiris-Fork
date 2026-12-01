@@ -435,7 +435,7 @@ static std::string provenanceText(const PackProfile &p, const SlotPlan &plan, in
 	else {
 		const evo::Mutation &m = c.mutation;
 		snprintf(f, sizeof(f), " preservation=%.4f hybrid=%.4f", m.preservation, m.hybrid);
-		o << " kind=" << (plan.hybrid ? "hybrid" : "mutation") << " preset=" << presetName(b.mutation) << f;
+		o << " kind=" << (plan.hybrid ? "hybrid" : "mutation") << " preset=" << (b.customMutation ? "custom" : presetName(b.mutation)) << f;
 		if (plan.hybrid)
 			o << " recipe=" << gen::typeName(m.hybridType);
 		snprintf(f, sizeof(f), " ops=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f movement=%.3f", m.amplitude, m.phase, m.envelope,
@@ -495,6 +495,16 @@ Candidate makeCandidate(const PackProfile &p, const SlotPlan &planIn, int attemp
 		return c;
 	}
 	evo::Mutation m = preset(b.mutation);
+	if (b.customMutation) {
+		m.amplitude = b.custom[0];
+		m.phase = b.custom[1];
+		m.envelope = b.custom[2];
+		m.tilt = b.custom[3];
+		m.addRemove = b.custom[4];
+		m.formant = b.custom[5];
+		m.nonlinear = b.custom[6];
+		m.movement = b.custom[7];
+	}
 	float s = lerp(b.strength, plan.strength);
 	float *ops[7] = {&m.amplitude, &m.phase, &m.envelope, &m.tilt, &m.addRemove, &m.formant, &m.nonlinear};
 	for (float *o : ops)
@@ -920,6 +930,14 @@ static void writeBank(std::ostringstream &o, const BankProfile &b) {
 	}
 	o << "source " << (int)b.source << "\nsourceCount " << b.sourceCount << "\nexactSource " << b.exactSource
 	  << "\nmutation " << (int)b.mutation << "\n";
+	if (b.customMutation) {
+		o << "customMutation";
+		for (float v : b.custom) {
+			snprintf(f, sizeof(f), " %g", v);
+			o << f;
+		}
+		o << "\n";
+	}
 	snprintf(f, sizeof(f), "strength %g %g\npreservation %g %g\nhybrid %g %g\nmutationMovement %g\n", b.strength.lo,
 		b.strength.hi, b.preservation.lo, b.preservation.hi, b.hybrid.lo, b.hybrid.hi, b.movementOfMutation);
 	o << f;
@@ -985,6 +1003,13 @@ static bool readBankLine(BankProfile &b, const std::string &key, std::istringstr
 	else if (key == "sourceCount") in >> b.sourceCount;
 	else if (key == "exactSource") { in >> i; b.exactSource = i; }
 	else if (key == "mutation") { in >> i; b.mutation = (MutationPreset)std::max(0, std::min(i, 2)); }
+	else if (key == "customMutation") {
+		for (float &v : b.custom) {
+			in >> x;
+			v = (float)x;
+		}
+		b.customMutation = true;
+	}
 	else if (key == "strength") { in >> x >> y; b.strength = {(float)x, (float)y}; }
 	else if (key == "preservation") { in >> x >> y; b.preservation = {(float)x, (float)y}; }
 	else if (key == "hybrid") { in >> x >> y; b.hybrid = {(float)x, (float)y}; }

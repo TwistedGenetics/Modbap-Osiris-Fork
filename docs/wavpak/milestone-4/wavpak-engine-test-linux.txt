@@ -1,0 +1,7 @@
+profiles: 24 of 24 starting profiles valid
+determinism: small pack 32 tables, 35 candidates, 32 accepted, 0 failed
+sources: one source, 32 of 32 tables from it (33 candidates, 0 failed)
+sources: four sources: A 8 mutation, B 8 hybrid, C 3 mutation + 5 synthesis, D 2 exact
+duplicates: A1 again, attempts 3, first rejection: attempt 1: exact duplicate of another table
+quality: Hoover against Choir: spectral 1.361, aligned correlation 0.154, score 0.867
+85 checks, 0 failed

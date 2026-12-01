@@ -305,6 +305,19 @@ static void testSources() {
 	evo::mutate(*d, keep, &base, &probs);
 	CHECK(e2.staged().slots[3][0].samples == base.table && e2.staged().slots[3][1].samples == base.table);
 	CHECK(e2.stats().bank[3].exactDuplicates == 1 && e2.stats().bank[3].failed == 0);
+	// Individual mutation settings (M3-4): a custom bank with only the fold on differs from the preset bank, and says so
+	pak::PackProfile cm = m;
+	cm.banks[0].customMutation = true;
+	for (float &v : cm.banks[0].custom)
+		v = 0.f;
+	cm.banks[0].custom[6] = 0.8f;
+	pak::Request onlyA;
+	onlyA.banks[1] = onlyA.banks[2] = onlyA.banks[3] = false;
+	pak::Engine ce(cm, &lib, empty, onlyA);
+	run(ce);
+	CHECK(ce.staged().slots[0][0].samples != e2.staged().slots[0][0].samples &&
+		ce.staged().slots[0][0].provenance.find("preset=custom") != std::string::npos &&
+		ce.staged().slots[0][0].provenance.find("ops=0.000,0.000,0.000,0.000,0.000,0.000,") != std::string::npos);
 	// The sources themselves never change
 	CHECK(snap::validate(*lib.get(ids[1])).empty() || !snap::hasErrors(snap::validate(*lib.get(ids[1]))));
 }
@@ -337,12 +350,12 @@ static void testDuplicatesAndRetries() {
 	// (samples placed on 16-bit steps first, so a shift of a tenth of a step can't cross a rounding boundary)
 	std::vector<float> t = card.slots[0][0].samples, u;
 	for (float &x : t)
-		x = qa::toPcm(x) / 32767.f;
+		x = qa::toPcm(x) / 32768.f;
 	u = t;
 	for (float &x : u)
-		x += 0.1f / 32767.f;
+		x += 0.1f / 32768.f;
 	CHECK(qa::compare(qa::analyse(t), qa::analyse(u)).exact);
-	u[100] += 3.0f / 32767.f;
+	u[100] += 3.0f / 32768.f;
 	CHECK(!qa::compare(qa::analyse(t), qa::analyse(u)).exact);
 
 	// Bounded retries: a requirement nothing meets fails every slot after exactly maxAttempts candidates, leaves the
@@ -480,8 +493,9 @@ static void testQualityChecks() {
 	narrow.vintage = true;
 	CHECK(!fails(good, narrow, "bandwidth")); // vintage: reported as a warning instead
 	// PCM: full scale both ways, and the hash follows the samples
-	CHECK(qa::toPcm(1.f) == 32767 && qa::toPcm(-1.f) == -32767 && qa::toPcm(2.f) == 32767 && qa::toPcm(-2.f) == -32768 &&
-		qa::toPcm(0.6f / 32767.f) == 1 && qa::toPcm(0.4f / 32767.f) == 0);
+	CHECK(qa::toPcm(1.f) == 32767 && qa::toPcm(-1.f) == -32768 && qa::toPcm(2.f) == 32767 && qa::toPcm(-2.f) == -32768 &&
+		qa::toPcm(0.6f / 32768.f) == 1 && qa::toPcm(0.4f / 32768.f) == 0 && qa::toPcm(1.5f / 32768.f) == 2 &&
+		qa::toPcm(2.5f / 32768.f) == 2);
 	CHECK(qa::pcmHash(qa::canonicalPcm(good)) == qa::analyse(good).hash);
 	// Similarity: a table against itself is 0, against a different recipe clearly not
 	qa::Features a = qa::analyse(good), b = qa::analyse(gen::generate(gen::defaults(gen::CHOIR)));
@@ -498,12 +512,15 @@ static void testProfiles() {
 	p.banks[2].source = pak::MIXED;
 	p.banks[2].sourceCount = 4;
 	p.crossBankDiversity = true;
+	p.banks[3].customMutation = true;
+	p.banks[3].custom[6] = 0.9f;
 	std::string text = pak::saveProfile(p);
 	pak::PackProfile back;
 	std::string error;
 	CHECK(pak::loadProfile(text, &back, &error));
 	CHECK(pak::saveProfile(back) == text && back.masterSeed == p.masterSeed && back.banks[2].sourceCount == 4);
 	CHECK(back.name == p.name && back.banks[3].name == "Atmospheric & Organic" && back.banks[1].motions.size() == 2);
+	CHECK(back.banks[3].customMutation && back.banks[3].custom[6] == 0.9f && !back.banks[0].customMutation);
 	// Same profile, same plans
 	bool same = true;
 	for (int b = 0; b < 4; b++) {

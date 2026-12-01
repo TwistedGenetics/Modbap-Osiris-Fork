@@ -1,0 +1,45 @@
+== 1. Near-duplicate calibration (score; aligned correlation) ==
+          nudged 0.02 (near): p50 / p95      distinct seeds: p1 / p5 / p50
+Sub                    0.007 / 0.010                  0.004 / 0.015 / 0.053
+Reese                  0.019 / 0.051                  0.005 / 0.007 / 0.034
+Neuro                  0.086 / 0.351                  0.540 / 0.589 / 0.797
+Wobble                 0.026 / 0.276                  0.433 / 0.442 / 0.664
+Hoover                 0.012 / 0.028                  0.031 / 0.087 / 0.289
+Stab                   0.006 / 0.021                  0.108 / 0.124 / 0.310
+Acid                   0.015 / 0.185                  0.055 / 0.103 / 0.679
+Warm                   0.004 / 0.008                  0.032 / 0.036 / 0.177
+Glassy                 0.218 / 0.374                  0.392 / 0.482 / 0.715
+Evolving               0.062 / 0.151                  0.436 / 0.525 / 0.773
+Talking                0.047 / 0.083                  0.409 / 0.505 / 0.731
+Bell                   0.031 / 0.277                  0.571 / 0.646 / 0.742
+Pluck                  0.004 / 0.005                  0.039 / 0.042 / 0.228
+Sync                   0.170 / 0.387                  0.084 / 0.140 / 0.636
+Fold                   0.051 / 0.299                  0.021 / 0.043 / 0.232
+Choir                  0.051 / 0.703                  0.487 / 0.491 / 0.692
+Strings                0.015 / 0.048                  0.026 / 0.029 / 0.069
+all                    0.029 / 0.299                  0.012 / 0.032 / 0.500
+aligned correlation: nudged p5 0.879, distinct p50 0.832 p95 0.998
+threshold 0.03: catches 52% of nudged pairs, flags 4.7% of distinct pairs
+threshold 0.05: catches 69% of nudged pairs, flags 9.2% of distinct pairs
+threshold 0.08: catches 79% of nudged pairs, flags 14.7% of distinct pairs
+
+== 2. Full pack (128 tables), one thread ==
+random synthesis (default pack)       202 ms  1.30 ms/cand  step p50  1.1 p99  2.7 max  3.1 ms  cand  155  accepted 126  failed  2  rejected  29 (exact 0, near 29, invalid 0)
+source mutation only (one source)    2007 ms  4.53 ms/cand  step p50  4.7 p99  8.7 max 10.8 ms  cand  443  accepted  89  failed 39  rejected 354 (exact 0, near 354, invalid 0)
+hybrid (one source, bank recipes)    1504 ms  6.60 ms/cand  step p50  6.1 p99 11.5 max 12.4 ms  cand  228  accepted 122  failed  6  rejected 106 (exact 0, near 106, invalid 0)
+four sources, mixed modes            1265 ms  3.41 ms/cand  step p50  2.4 p99  8.5 max  9.7 ms  cand  371  accepted 106  failed 22  rejected 265 (exact 0, near 265, invalid 0)
+default, diversity rejection off      213 ms  1.67 ms/cand  step p50  1.2 p99  5.2 max  6.3 ms  cand  128  accepted 128  failed  0  rejected   0 (exact 0, near 8, invalid 0)
+default, demanding threshold 0.25     382 ms  1.63 ms/cand  step p50  1.6 p99  6.6 max 16.4 ms  cand  234  accepted 115  failed 13  rejected 119 (exact 0, near 119, invalid 0)
+
+== 3. Diversity of the default pack (per bank, across its tables) ==
+bank                       nearest: min/p10/p50 centroid p10-p90      odd/even dB       fund share        evolution
+Dark Bass                 0.051/ 0.051/ 0.337     1.3 -    6.3     3.7 -   18.9    0.38 -   0.92   0.001 -  0.145
+Old School & Analogue     0.061/ 0.062/ 0.189     1.6 -    4.9     0.9 -   37.7    0.13 -   0.87   0.002 -  0.199
+Digital & Metallic        0.177/ 0.281/ 0.690     2.1 -   12.0    -0.2 -   67.5    0.00 -   0.75   0.011 -  0.212
+Atmospheric & Organic     0.054/ 0.057/ 0.406     1.1 -   11.7     0.5 -   13.6    0.06 -   0.94   0.002 -  0.118
+
+Warnings, default pack:
+  Bank A slot 18: no candidate passed in 8 attempts (last: attempt 8: near-duplicate (distance 0.023)). The slot is unchanged; its best candidate can be accepted explicitly.
+  Bank A slot 32: no candidate passed in 8 attempts (last: attempt 8: near-duplicate (distance 0.010)). The slot is unchanged; its best candidate can be accepted explicitly.
+
+Example packs written to /home/claude/work/m4/packs

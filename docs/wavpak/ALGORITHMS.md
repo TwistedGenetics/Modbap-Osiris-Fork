@@ -503,3 +503,289 @@ The strict `-O2` check still requires byte identity on both platforms. Under the
 **Established.** `-ffast-math` permits reassociation and contraction that change rounding (R28, R29).
 
 **Ours.** Measuring it, and requiring version 2 to stay within the same ±1 target under it.
+
+---
+
+## 12. The four-bank generation engine (Milestone 4, item 12)
+
+The engine is in `src/wavpak.hpp`. It has no UI, no file I/O and no libraries.
+
+### Profiles
+
+A WavPak profile holds a 64-bit master seed and four independent bank profiles. Each bank profile has:
+
+- name, enabled, table count (1–32);
+- recipes, with exact counts or weights, and per-recipe ranges for brightness, movement, grit and keyframes;
+- shuffle on or off;
+- the source mode (below), the source, and mutation settings: a preset, or every operation's strength individually (M3-4), plus per-slot strength, preservation and hybrid ranges;
+- harmonic bandwidth, normalisation and fundamental floor;
+- fundamental protection;
+- vintage, with the share of tables that get it;
+- motions to spread over the bank;
+- quality requirements, diversity settings, and attempts per slot.
+
+**Default profile.** *TWISTED GENETICS — JUNGLE & DNB VOL. 1* reproduces the specification's §7 counts exactly. The tests check every bank's recipe counts against them:
+
+| Bank | Name | Recipes |
+| --- | --- | --- |
+| A | Dark Bass | Reese 10, Neuro 8, Talking 6, Wobble 4, Sub 4 |
+| B | Old School & Analogue | Hoover 8, Acid 8, Stab 6, Sync 4, Fold 4, Warm 2 |
+| C | Digital & Metallic | Bell 8, Glassy 6, Fold 6, Neuro 4, Sync 4, Pluck 4 |
+| D | Atmospheric & Organic | Evolving 10, Strings 6, Choir 6, Warm 6, Glassy 4 |
+
+**Starting profiles.** The 24 starting profiles in §8 are recipe weights plus a few settings each. They describe a style and make no claim to recreate a record or an instrument.
+
+**Profile files.** Profiles are saved in a line-based text format, documented in `wavpak.cpp`. Loading one checks every line: an unknown setting is an error, so a typo can't silently drop a setting.
+
+### Recipe ranges
+
+The ranges for Sub, Reese, Neuro, Talking, Hoover, Acid, Warm and Evolving are the specification's (§10). The other nine are ours, chosen around each recipe's defaults:
+
+| Recipe | Brightness | Movement | Grit | Keyframes |
+| --- | --- | --- | --- | --- |
+| Wobble | 15–60% | 40–95% | 10–60% | 3–7 |
+| Stab | 30–85% | 20–70% | 10–60% | 2–5 |
+| Glassy | 30–90% | 20–80% | 0–40% | 3–6 |
+| Bell | 20–80% | 20–80% | 0–50% | 3–6 |
+| Pluck | 30–90% | 30–90% | 0–40% | 2–5 |
+| Sync | 30–85% | 30–95% | 0–50% | 3–7 |
+| Fold | 20–80% | 30–90% | 10–70% | 3–7 |
+| Choir | 15–60% | 20–80% | 0–25% | 3–7 |
+| Strings | 20–70% | 20–80% | 0–30% | 3–7 |
+
+All of these are provisional musical starting points, and every one can be overridden in a profile.
+
+### Sources
+
+Each bank independently chooses one of:
+
+| Mode | What fills the slots |
+| --- | --- |
+| Random synthesis | Every slot from the bank's recipes |
+| Source | Every slot from the bank's captured snapshot through the mutation engine |
+| Hybrid | Every slot from the source, blended towards the slot's recipe (`evo::Mutation::hybrid`) |
+| Mixed | An exact number of source slots; the rest from the recipes |
+
+The snapshot's scope covers the four capture types: the whole editor table, one wave, a range, or keyframes. *Exact source* copies the source (preservation 1, nothing mutated). Any snapshot in the library can serve any number of banks, so one source can make all 128 tables, or each bank can have its own.
+
+### Plan
+
+A bank's plan is fixed before any audio is made. It depends only on the bank's profile, the master seed and the bank number.
+
+1. **Recipes.** With exact counts, the counts are used as given, and must add up to the tables made from recipes; otherwise the bank is refused with a message. With weights, the counts come from **systematic (stratified) sampling**: n evenly spaced points, from one random offset, over the cumulative weights. Every recipe then gets its share to within one table, which the tests verify over 50 seeds.
+2. **Order.** The slot order is shuffled (Fisher–Yates) unless shuffle is off. The distribution is unaffected.
+3. **Parameters.** These use **Latin hypercube sampling** within each group of slots of the same kind and recipe. Each of seven dimensions (brightness, movement, grit, keyframes, mutation strength, preservation, hybrid amount) is split into as many strata as the group has slots, and every slot takes a different stratum in every dimension, with the pairings shuffled per dimension. The slot's attempt adds jitter within its stratum, so a retry stays in the same stratum. This avoids clustering by construction: m tables of a recipe cover each range in m distinct slices.
+4. **Motions and vintage.** Listed motions are spread evenly over the bank. Vintage goes on a shuffled share of the tables.
+
+### Seeds
+
+Seeds follow `seeds.hpp`. The plan draws come from `(master, PLAN, bank)` and `(master, PARAMS, bank, group)`. A slot's jitter comes from `(master, PARAMS, bank, slot, attempt, group)`. Its synthesis or mutation seed comes from `(master, SYNTH or MUTATION, bank, slot, attempt, group)`.
+
+Regenerating a slot again uses attempts 1000 × n upward, where n is that slot's regeneration count. Every slot records its provenance (below).
+
+### Generation
+
+`Engine` works on a copy of the card. It makes one candidate per `step()`, assesses it (§13), and either accepts it into the staged card or retries, up to the bank's `maxAttempts`. A slot with no passing candidate is reported and left as it was. Its best candidate is kept, and the user can accept it explicitly (`acceptBest`), which is recorded in its provenance.
+
+What happens to each slot depends on the request:
+
+- Slots in disabled or unselected banks, and locked slots, are never touched.
+- Empty-slots-only leaves filled slots alone.
+- Selected-slots touches only the marked slots.
+
+### Provenance
+
+Every generated table carries a provenance line. It is stored in the slot and saved in `.osiriscard` projects as an optional `provenance` key: older versions ignore it, and projects without it load as before.
+
+The line records:
+- engine and generator version, master seed, bank, slot, attempt and derived seed;
+- for synthesis: recipe and every parameter (brightness, movement, grit, keyframes, motion, morph, vintage);
+- for source tables: mutation kind, preset or custom, every operation's strength, preservation, hybrid amount and recipe, generation number, and the source's name, fingerprint (parent), scope and representation;
+- bandwidth, normalisation, floor and fundamental protection;
+- any user override.
+
+---
+
+## 13. Quality and spectral diversity (Milestone 4, item 13)
+
+The checks are in `src/quality.hpp`. Every candidate is analysed once into a set of features.
+
+### Checks
+
+**Mandatory.** A failed check rejects the candidate.
+- Structure: 32 waves of 256 samples.
+- No non-finite samples.
+- No clipping: samples beyond ±1.
+- No unintended silent waves: peak under −80 dBFS.
+- Worst wave DC under −80 dBFS.
+- Energy above the bank's bandwidth no more than −60 dB of a wave's energy (provisional).
+- The fundamental's share of energy at or above the bank's floor.
+- RMS step between neighbouring waves no more than 12 dB (provisional).
+- Neighbouring-wave shape distance no more than 3 (provisional).
+
+**When requested.**
+- Fundamental phase step between neighbouring waves no more than 0.5 rad, for reliable fundamentals: banks with `fundPhaseStability`, bass synthesis slots only. The Dark Bass bank requests it.
+
+**Made warnings instead of failures.**
+- For vintage tables, which alias and offset on purpose: DC and bandwidth.
+- For tables that keep source content: clipping, silence, DC, bandwidth, RMS and continuity. These come from the user's source; rejecting them would make every attempt fail identically.
+
+### PCM and exact duplicates
+
+Exported 16-bit PCM is computed exactly as the card exporter computes it. libsndfile with clipping on: × 32767 in float, `lrintf` (round to nearest even), clip to −32768…32767. `pcm_test` checks every sample of a sweep, ties and out-of-range values against the real exporter on the Mac.
+
+Exact duplicates are judged on this PCM (a hash, then confirmed sample by sample). So two tables that differ below half a step count as the same, as the specification asks.
+
+### Features and similarity
+
+A table's features are:
+- its mean energy distribution over harmonics 1–127, with its centroid, spread, 85% rolloff and odd/even balance;
+- the fundamental's share;
+- spectral evolution: the mean change between neighbouring waves;
+- centroid and RMS trajectories across the waves;
+- the first, middle and last waves, phase-aligned: shifted so the fundamental, or else the loudest harmonic, is at phase 0, at unit energy;
+- relative phases of harmonics 2–16, where both they and the fundamental are meaningful.
+
+`compare()` gives each distance separately, plus a combined score. The score is a weighted mean, each term scaled to about 1 for clearly different tables:
+
+| Weight | Term |
+| --- | --- |
+| 0.35 | Spectral L1 / 0.5 |
+| 0.25 | (1 − aligned correlation) / 0.2 |
+| 0.1 | Centroid / 8 |
+| 0.1 | Odd/even / 6 dB |
+| 0.1 | Evolution / 0.1 |
+| 0.1 | Trajectory / 1 |
+
+A **near-duplicate** has a score under 0.05 *and* an aligned correlation over 0.98. Both thresholds are provisional.
+
+### Calibration
+
+Measured in `milestone-4/pack-study.txt`, section 1, with two reference sets for every recipe:
+- a table against itself nudged by 0.02 in brightness, movement and grit (near by construction);
+- two tables from different seeds and parameters (distinct).
+
+The two sets overlap: no single threshold separates them. The overlap comes from two directions:
+
+- **Recipes whose seed changes little.** For Sub, Reese, Strings and Fold, distinct seeds give scores (1st percentile 0.004–0.026) as low as a nudge. Those recipes' variety comes from their parameters, not their seed.
+- **Chaotic recipes.** For Neuro, Glassy, Sync and Choir, a 0.02 nudge already gives scores of 0.05–0.22 (median). For these, the nudged pairs are not near-duplicates at all.
+
+At 0.05 the measure catches 69% of nudged pairs and flags 9% of distinct-seed pairs. At 0.03 the figures are 52% and 5%; at 0.08, 79% and 15%. We keep 0.05 as the default, provisional until a listening evaluation, and configurable per bank.
+
+The score measures similarity between generated tables. It is not a qualified perceptual measure, and the statistics label it a diagnostic.
+
+### Comparison sets and determinism
+
+A candidate for slot (b, s) is compared with:
+- the tables already accepted in bank b in this operation;
+- every table kept in bank b: locked, not selected, or existing in empty-only mode.
+
+This is what keeps banks independent. Without cross-bank diversity, a bank's result depends on nothing outside it, so regenerating bank C alone gives exactly the bank C of a full generation. The tests check this, and check that regenerating C leaves A, B and D untouched.
+
+With `crossBankDiversity` on, the comparison set also includes:
+- every kept table in banks not being generated;
+- the tables accepted earlier in this operation in banks before b (banks run A to D).
+
+A bank's acceptance can then depend on the banks before it, so regenerating one bank alone may differ from a full generation. The statistics say so.
+
+Similarity across banks is always measured and reported as diagnostics: the nearest neighbour of every table, the mean per bank, and warnings for cross-bank near or exact duplicates. These diagnostics never affect acceptance.
+
+### Retries
+
+Retries are deterministic, using the next attempt's seeds, and bounded by `maxAttempts` (default 8). Thresholds are never relaxed. A slot that runs out is reported with every rejection reason, and the user decides: accept its best candidate, change the settings, or leave it empty.
+
+*Exact source* is respected even against diversity: its duplicates are kept with a warning, and it is never retried, because every attempt is identical.
+
+---
+
+## 14. Staging and transactions (Milestone 4, item 14)
+
+`Engine` writes only to its staged copy of the card (`CardImage`). The live card changes in exactly one place: `Transaction::commit()`. That call refuses if the live card changed after the transaction began, comparing a fingerprint of every slot's samples (float bits and PCM), names, sources, provenance and pack names. `undo()` restores the card as it was before the commit, and refuses if the card changed after the commit.
+
+So:
+- a cancelled or failed generation is a rollback by construction: nothing was written;
+- a successful one is a single undoable operation.
+
+`src/wavpak_card.*` converts between the app's `osiris::Card` and the image. The SD Card page will use these, with its existing one-level Undo, in the next milestone. Generation never writes to an SD card: export stays the existing, separately confirmed step, with all its safeguards.
+
+**Statistics** cover the whole operation and each bank:
+- requested, accepted and failed;
+- candidates, rejected, exact and near duplicates, invalid, retries;
+- recipe counts and source tables;
+- time taken;
+- master seed and generator version;
+- warnings;
+- the nearest-neighbour diagnostic.
+
+**UI budget.** Measured in `milestone-4/pack-study.txt`, section 2, one thread, this container:
+- A step is one candidate made and assessed.
+- Steps take 1–7 ms at the median, under 12 ms at the 99th percentile, and 16 ms at worst.
+- Running the engine for a few milliseconds per frame (`runFor`) keeps the window responsive with no worker thread.
+- A full pack takes 0.2 s (random synthesis) to 2 s (source mutation with many retries).
+
+A worker thread is therefore not proposed now. If one is needed later, the engine is self-contained (it owns its copies of the profile, card and library pointer), so it could run on a worker that only hands back the staged card. The library would need to be immutable, or copied, while it runs.
+
+---
+
+## 15. OS-018 and OS-019: build configuration (review response 05, M3-5)
+
+### OS-018
+
+Under the app's own flags (`-O3 -ffast-math`), the version 1 Bell recipe on Apple clang differs from build 11's generator built the same way.
+
+**Mechanism, measured with clang 18 on Linux, where it reproduces.** Each `-ffast-math` sub-flag on its own leaves version 1 byte-identical to build 11:
+- reassociation (`-fassociative-math -fno-signed-zeros -fno-trapping-math`);
+- reciprocal maths;
+- contraction (`-ffp-contract=fast`);
+- `-fno-math-errno`.
+
+So does `-ffast-math -fno-associative-math`. Full `-ffast-math` does not: Bell, Neuro, Talking and Wobble differ, and every recipe moves by up to 1 step.
+
+Further findings:
+- Build 11's `generator.cpp` built with today's `wtprocess.cpp` is identical to build 11, so the difference comes from how the compiler optimises `generator.cpp` as a whole.
+- Giving Bell's loop build 11's exact structure didn't help.
+
+This is reassociation under fast-math: the compiler may round the same source differently once the code around it has changed.
+
+**Configurations compared** (`tools/repro/os018.sh`):
+
+| Configuration | Flags |
+| --- | --- |
+| O2 | `-O2`, the strict reference used by the fixtures |
+| app | the app's flags |
+| noassoc | the app's flags without reassociation |
+| strictO3 | `-O3` without fast-math |
+
+For each one the script measures:
+- version 1 against build 11 built the same way;
+- version 1 against the O2 reference;
+- version 2, mutation, packs and vintage against O2;
+- generation time;
+- pffft accuracy.
+
+**Linux, clang 18** (`milestone-4/os018-linux-clang18.txt`):
+
+| Configuration | v1 vs build 11 (same flags) | v1 vs O2 | v2 / mutation / packs vs O2 | v2 time per table | pffft forward vs double DFT |
+| --- | --- | --- | --- | --- | --- |
+| O2 | identical | — | — | 0.71 ms | −134.9 dB |
+| app | differs: 13 of 680 tables > 1 step | 90 tables > 1 step | within ±1 | 0.67 ms | −134.9 dB |
+| noassoc | identical | 74 tables > 1 step | within ±1 | 0.65 ms | −134.9 dB |
+| strictO3 | identical | **identical** | **identical** | 0.63 ms | −134.9 dB |
+
+The Apple Silicon results come from CI and are in `milestone-4/os018-macos.txt`.
+
+**Compatibility with the actual build 11 app.** The released build 11 application is a GUI program with no way to run its generator from a script, so its actual output can't be captured in CI; that comparison is not available. Build 11 was compiled by an older Apple clang on a macos-14 runner. Under fast-math that output depends on the compiler version, so no configuration can be shown to reproduce it.
+
+What can be shown: **under strict flags, version 1 from today's source is byte-identical to build 11's source on both platforms and every recipe, and identical to the CI reference, with no loss of speed or FFT accuracy.**
+
+The option for decision is to build the DSP translation units (`generator.cpp`, `wtprocess.cpp`, `mutation.cpp`, `quality.cpp`, `wavpak.cpp`, `snapshot.cpp`, `pffft.c`) without `-ffast-math`. That makes the shipped app's output exactly what CI verifies. It may change version 1 tables relative to the old fast-math app binary, as any compiler update can. Not changed: it alters the shipped binary and needs the product owner's approval.
+
+### OS-019
+
+Some vintage differences between builds are not whole quantisation levels; they appear on Apple Silicon under the app's flags only. `compare_repro.py --explain-vintage` sorts every such sample by cause:
+
+- **grid:** the classifier couldn't find the wave's grid.
+- **gain:** the two waves differ by an overall gain. The per-wave peak normalisation after quantisation scales a wave differently when its peak sample lands on another level, which moves every sample a fraction of a level.
+- **other:** neither.
+
+It runs in the CI study on the Mac. Linux (gcc and clang) has no such samples; the Mac results are in `milestone-4/os018-macos.txt` and the progress report.

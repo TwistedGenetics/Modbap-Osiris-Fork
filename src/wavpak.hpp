@@ -74,6 +74,10 @@ struct BankProfile {
 	int sourceCount = 0;       // MIXED: slots from the source
 	bool exactSource = false;  // source slots copy the source (preservation 1, nothing mutated)
 	MutationPreset mutation = MODERATE;
+	/** Individual operation strengths instead of the preset (review response 05, M3-4): amplitude, phase, envelope,
+	tilt, add/remove, formant, nonlinear and movement, as in evo::Mutation. `strength` still scales them per slot. */
+	bool customMutation = false;
+	float custom[8] = {0.35f, 0.2f, 0.4f, 0.3f, 0.2f, 0.3f, 0.15f, 0.5f};
 	Range strength = {0.6f, 1.4f};     // scales every operation of the preset, per slot (stratified)
 	Range preservation = {0.2f, 0.6f}; // per slot (stratified)
 	Range hybrid = {0.3f, 0.8f};       // HYBRID: amount per slot (stratified)

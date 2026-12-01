@@ -10,11 +10,12 @@
 namespace qa {
 
 int16_t toPcm(float x) {
-	// As libsndfile writes 16-bit PCM from floats with clipping on (writeWavetable): scaled by 0x7FFF in float, values
-	// past the 16-bit range clipped, the rest rounded by lrintf (to nearest, ties to even)
+	// As libsndfile (1.2.2, measured by tests/pcm_test.cpp) writes 16-bit PCM from floats with clipping on
+	// (writeWavetable): scaled by 0x8000 in float, values past the 16-bit range clipped, the rest rounded by lrintf (to
+	// nearest, ties to even). So +1 clips to 32767 and -1 is -32768.
 	if (!(x == x))
 		return 0;
-	float t = x * 32767.0f;
+	float t = x * 32768.0f;
 	if (t > 32767.0f)
 		return 32767;
 	if (t < -32768.0f)
