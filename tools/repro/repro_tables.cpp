@@ -129,6 +129,25 @@ int main(int argc, char **argv) {
 				snprintf(name, sizeof(name), "%s/seed64-%s", gen::typeName((gen::Type)type), seeds::toHex(p.seed64).c_str());
 				w.add(name, p);
 			}
+		// Milestone 2 options (items 7-9): bandwidth profile, the level modes, the fundamental floor
+		static const char *options[] = {"bw32", "tablePeak", "rms", "fundamental", "none", "floor30"};
+		for (int type = 0; type < gen::TYPE_COUNT; type++)
+			for (int o = 0; o < 6; o++) {
+				gen::Params p = gen::defaults((gen::Type)type);
+				p.version = 2;
+				p.movement = 1.f;
+				switch (o) {
+				case 0: p.bandwidth = 32; break;
+				case 1: p.normalise = gen::NORM_TABLE_PEAK; break;
+				case 2: p.normalise = gen::NORM_RMS; break;
+				case 3: p.normalise = gen::NORM_FUNDAMENTAL; break;
+				case 4: p.normalise = gen::NORM_NONE; break;
+				default: p.fundamentalFloor = 0.3f; break;
+				}
+				char name[96];
+				snprintf(name, sizeof(name), "%s/427/%s", gen::typeName((gen::Type)type), options[o]);
+				w.add(name, p);
+			}
 	}
 #endif
 	fclose(w.data);
