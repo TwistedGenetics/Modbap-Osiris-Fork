@@ -43,12 +43,14 @@ jobs:
           cp build/repro/v2.txt ci-logs/repro_v2_macos.txt
           # The same with the app's own optimisation flags (Makefile: -O3 -ffast-math); version 2 must stay within
           # +-1 step of the -O2 build on clean tables
-          REPRO_V1_REPORT_ONLY=1 REPRO_FLAGS="-O3 -ffast-math -fno-finite-math-only" tools/repro/legacy_check.sh build/repro-app 2>&1 | tee -a ci-logs/repro-macos.log
+          # The app's DSP configuration (Makefile DSP_FLAGS: -O3 without fast-math, OS-018): version 1 must be byte-identical
+          # to build 11 built the same way, and version 2 within +-1 step of the O2 reference (in fact identical)
+          REPRO_FLAGS="-O3" tools/repro/legacy_check.sh build/repro-app 2>&1 | tee -a ci-logs/repro-macos.log
           python3 -m venv "$RUNNER_TEMP/venv-repro"
           "$RUNNER_TEMP/venv-repro/bin/pip" install -q numpy
           "$RUNNER_TEMP/venv-repro/bin/python" tools/repro/compare_repro.py --label-a=O2 --label-b=app-flags --target-lsb 1 \
             build/repro/v2.bin build/repro/v2.txt build/repro-app/v2.bin build/repro-app/v2.txt | tee ci-logs/app-flags-v2-macos.txt
-          # Version 1 under the app's flags: build 11's generator against today's, both built that way (reported only)
+          # Version 1 under the app's DSP flags: build 11's generator against today's, both built that way
           "$RUNNER_TEMP/venv-repro/bin/python" tools/repro/compare_repro.py --label-a=build11-app-flags --label-b=current-app-flags \
             build/repro-app/v1_legacy.bin build/repro-app/v1_legacy.txt build/repro-app/v1_current.bin build/repro-app/v1_current.txt \
             > ci-logs/app-flags-v1-legacy-macos.txt || true
@@ -358,7 +360,7 @@ jobs:
         run: |
           set -o pipefail
           tools/repro/legacy_check.sh build/repro
-          REPRO_V1_REPORT_ONLY=1 REPRO_FLAGS="-O3 -ffast-math -fno-finite-math-only" tools/repro/legacy_check.sh build/repro-app
+          REPRO_FLAGS="-O3" tools/repro/legacy_check.sh build/repro-app
           python3 -m venv "$RUNNER_TEMP/venv-repro"
           "$RUNNER_TEMP/venv-repro/bin/pip" install -q numpy
           "$RUNNER_TEMP/venv-repro/bin/python" tools/repro/compare_repro.py --label-a=O2 --label-b=app-flags --target-lsb 1 \

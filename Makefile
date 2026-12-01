@@ -81,6 +81,16 @@ endif
 
 OBJECTS += $(SOURCES:%=build/%.o)
 
+# DSP translation units: -O3 without -ffast-math (OS-018/OS-019, authorised for Milestone 5). Under fast-math the
+# compiler may reorder sums differently whenever surrounding code changes, which broke version 1's byte-identity with
+# build 11 (Bell, on Apple clang) and moved vintage tables off their quantisation grid. Strict, they are byte-identical
+# to build 11's source and to the CI reference on every platform, at the same speed (docs/wavpak/ALGORITHMS.md section 15).
+# pffft is shared with the editor's effects, which therefore also round strictly now.
+DSP_SOURCES = src/generator.cpp src/wtprocess.cpp src/mutation.cpp src/quality.cpp src/wavpak.cpp src/snapshot.cpp \
+	src/seeds.cpp ext/pffft/pffft.c
+DSP_FLAGS := $(filter-out -ffast-math -fno-finite-math-only,$(FLAGS))
+$(DSP_SOURCES:%=build/%.o): FLAGS = $(DSP_FLAGS)
+
 
 OsirisEdit: $(OBJECTS)
 	$(CXX) -o $@ $^ $(LDFLAGS)
@@ -112,14 +122,14 @@ WAVPAK_TEST_SOURCES = tests/wavpak_test.cpp src/seeds.cpp src/generator.cpp src/
 
 build/wavpak_test: $(WAVPAK_TEST_SOURCES) src/seeds.hpp src/generator.hpp src/wtprocess.hpp build/pffft_test.o
 	@mkdir -p build
-	$(CXX) $(FLAGS) $(CXXFLAGS) -Isrc -o $@ $(WAVPAK_TEST_SOURCES) build/pffft_test.o
+	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(WAVPAK_TEST_SOURCES) build/pffft_test.o
 
 # Source snapshots and mutation (items 10-11; no UI, audio or file libraries)
 SOURCE_TEST_SOURCES = tests/source_test.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
 
 build/source_test: $(SOURCE_TEST_SOURCES) src/snapshot.hpp src/mutation.hpp src/seeds.hpp src/generator.hpp src/wtprocess.hpp build/pffft_test.o
 	@mkdir -p build
-	$(CXX) $(FLAGS) $(CXXFLAGS) -Isrc -o $@ $(SOURCE_TEST_SOURCES) build/pffft_test.o
+	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(SOURCE_TEST_SOURCES) build/pffft_test.o
 
 # WavPak engine (items 12-14; no UI, audio or file libraries)
 ENGINE_TEST_SOURCES = tests/wavpak_engine_test.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp \
@@ -127,7 +137,7 @@ ENGINE_TEST_SOURCES = tests/wavpak_engine_test.cpp src/wavpak.cpp src/quality.cp
 
 build/wavpak_engine_test: $(ENGINE_TEST_SOURCES) src/wavpak.hpp src/quality.hpp src/snapshot.hpp src/mutation.hpp src/generator.hpp build/pffft_test.o
 	@mkdir -p build
-	$(CXX) $(FLAGS) $(CXXFLAGS) -Isrc -o $@ $(ENGINE_TEST_SOURCES) build/pffft_test.o
+	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(ENGINE_TEST_SOURCES) build/pffft_test.o
 
 # WavPak and the card file layer: exporter PCM, card adapter, project provenance (needs libsndfile and jansson)
 PCM_TEST_SOURCES = tests/pcm_test.cpp src/cardio.cpp src/osiriscard.cpp src/wavpak_card.cpp src/wavpak.cpp src/quality.cpp \
@@ -135,7 +145,7 @@ PCM_TEST_SOURCES = tests/pcm_test.cpp src/cardio.cpp src/osiriscard.cpp src/wavp
 
 build/pcm_test: $(PCM_TEST_SOURCES) src/cardio.hpp src/wavpak.hpp src/wavpak_card.hpp src/quality.hpp build/pffft_test.o
 	@mkdir -p build
-	$(CXX) $(FLAGS) $(CXXFLAGS) -Isrc -o $@ $(PCM_TEST_SOURCES) build/pffft_test.o $(LDFLAGS)
+	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(PCM_TEST_SOURCES) build/pffft_test.o $(LDFLAGS)
 
 build/process_test: tests/process_test.cpp src/wtprocess.cpp src/wtprocess.hpp src/wave.cpp src/math.cpp build/pffft_test.o
 	@mkdir -p build
@@ -143,7 +153,7 @@ build/process_test: tests/process_test.cpp src/wtprocess.cpp src/wtprocess.hpp s
 
 build/pffft_test.o: ext/pffft/pffft.c
 	@mkdir -p build
-	$(CC) $(FLAGS) $(CFLAGS) -c -o $@ $<
+	$(CC) $(DSP_FLAGS) $(CFLAGS) -c -o $@ $<
 
 build/card_test: tests/card_test.cpp src/osiriscard.cpp src/osiriscard.hpp
 	@mkdir -p build
