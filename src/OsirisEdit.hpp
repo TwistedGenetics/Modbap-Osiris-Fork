@@ -284,6 +284,15 @@ void audioCommitSource();
 /** Copies a table (waves x 256) into an engine-owned buffer, spread over BANK_LEN waves; request it to play it */
 enum { AUDIO_CLIENT_CARD, AUDIO_CLIENT_WAVPAK, AUDIO_CLIENT_OTHER };
 Bank *audioStageTable(const float *samples, int waves, int client);
+/** Phase 2: the 32 x 32 bank preview, a mode distinct from the editor's 8 x 8 XY grid. Copies a landscape (32 x 32
+cells of 256 samples, cell (x, y) at (x * 32 + y) * 256) into an engine-owned buffer and returns the source to request
+with audioRequestBank(). While it plays, the position is landscapeX / landscapeY (0..31, design coordinates), smoothed
+like the editor's morph, read with the model in landscapeStepped: bilinear crossfade (false) or nearest cell (true).
+Both are software approximations: how the module interpolates is unmeasured (docs/phase2/HARDWARE_MEASUREMENT.md). */
+Bank *audioStageLandscape(const float *samples);
+bool audioIsLandscape(const Bank *source);
+extern float landscapeX, landscapeY;
+extern bool landscapeStepped;
 void audioLock();
 void audioUnlock();
 /** Device hot-plug events from the main loop (SDL_Event) */

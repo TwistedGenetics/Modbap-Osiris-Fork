@@ -2,6 +2,8 @@
 
 /** The Generate WavPak window (Milestone 5), opened from the SD Card page */
 
+#include "wavpak.hpp"
+
 #include <string>
 #include <vector>
 
@@ -13,8 +15,15 @@ std::string wavpakSessionText();
 /** Restores a session from a project. False, with the reason, if it can't be read; true with a note in `error` if it
 was made by another algorithm version. */
 bool wavpakLoadSession(const std::string &text, std::string *error);
+/** The OSIRIS INTELLIGENCE session (Phase 2) as text for projects, and restoring it (empty text resets it) */
+std::string wavpakIntelligenceText();
+bool wavpakLoadIntelligence(const std::string &text, std::string *error);
 
 // For the automated GUI run (screenshot mode)
+/** 0 the standard window, 1 OSIRIS INTELLIGENCE */
+void wavpakSetMode(int mode);
+bool wavpakIntelligenceGenerate();
+void wavpakIntelligenceAnalyseStaged(int bank);
 void wavpakSetFrameBudget(double ms);
 bool wavpakRunning();
 bool wavpakStaging();
@@ -32,3 +41,6 @@ std::string wavpakLibraryMessage();
 std::string wavpakLibraryFolder();
 /** The table the window's audition is playing (32 waves), for the audio tests */
 std::vector<float> wavpakAuditionTable();
+
+/** The staged card while staging, otherwise the live card (automated run) */
+pak::CardImage wavpakStagedImage();

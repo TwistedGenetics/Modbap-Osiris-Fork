@@ -67,7 +67,40 @@ static bool capturing = false;
 static std::vector<float> captured;
 static size_t captureLimit = 0;
 
+// Phase 2: the 32 x 32 bank preview. Two engine-owned landscapes, each identified by a sentinel Bank (never read as a
+// Bank), so the request / commit / crossfade machinery above works unchanged.
+float landscapeX = 0.f, landscapeY = 0.f;
+bool landscapeStepped = false;
+static const int LCELLS = 32;
+static Bank landscapeSentinel[2];
+static std::vector<float> landscapeData[2];
+static float landscapeXSmooth = 0.f, landscapeYSmooth = 0.f;
+
+static float landscapeSample(int which, int index) {
+	const std::vector<float> &d = landscapeData[which];
+	if (d.size() != (size_t)LCELLS * LCELLS * WAVE_LEN)
+		return 0.f;
+	float x = clampf(landscapeXSmooth, 0.f, LCELLS - 1), y = clampf(landscapeYSmooth, 0.f, LCELLS - 1);
+	if (landscapeStepped) {
+		int xi = (int)roundf(x), yi = (int)roundf(y);
+		return d[(size_t)(xi * LCELLS + yi) * WAVE_LEN + index];
+	}
+	int xi = std::min((int)x, LCELLS - 2), yi = std::min((int)y, LCELLS - 2);
+	float xf = x - xi, yf = y - yi;
+	float a = d[(size_t)(xi * LCELLS + yi) * WAVE_LEN + index], b = d[(size_t)((xi + 1) * LCELLS + yi) * WAVE_LEN + index];
+	float c = d[(size_t)(xi * LCELLS + yi + 1) * WAVE_LEN + index], e = d[(size_t)((xi + 1) * LCELLS + yi + 1) * WAVE_LEN + index];
+	return crossf(crossf(a, b, xf), crossf(c, e, xf), yf);
+}
+
+bool audioIsLandscape(const Bank *source) {
+	return source == &landscapeSentinel[0] || source == &landscapeSentinel[1];
+}
+
 static float sourceSample(Bank *bank, int index) {
+	if (bank == &landscapeSentinel[0])
+		return landscapeSample(0, index);
+	if (bank == &landscapeSentinel[1])
+		return landscapeSample(1, index);
 	if (playModeXY) {
 		int xi = morphXSmooth;
 		float xf = morphXSmooth - xi;
@@ -99,6 +132,11 @@ long srcCallback(void *cb_data, float **data) {
 			morphXSmooth = roundf(morphX);
 			morphYSmooth = roundf(morphY);
 			morphZSmooth = roundf(morphZ);
+		}
+		{
+			const float lambdaMorph = fminf(0.1 / playFrequency, 0.5);
+			landscapeXSmooth = crossf(landscapeXSmooth, clampf(landscapeX, 0.f, LCELLS - 1), lambdaMorph);
+			landscapeYSmooth = crossf(landscapeYSmooth, clampf(landscapeY, 0.f, LCELLS - 1), lambdaMorph);
 		}
 		int index = (playIndex + i) % WAVE_LEN;
 		float v = sourceSample(playingBank, index);
@@ -247,6 +285,23 @@ Bank *audioStageTable(const float *samples, int waves, int client) {
 	b->setSamples(bank.data());
 	audioUnlock();
 	return b;
+}
+
+Bank *audioStageLandscape(const float *samples) {
+	// the landscape that is neither playing, fading out nor requested
+	int which = 0;
+	for (int k = 0; k < 2; k++) {
+		Bank *c = &landscapeSentinel[k];
+		if (c != playingBank && c != fadeFrom && c != requested) {
+			which = k;
+			break;
+		}
+	}
+	std::vector<float> copy(samples, samples + (size_t)LCELLS * LCELLS * WAVE_LEN);
+	audioLock();
+	landscapeData[which].swap(copy);
+	audioUnlock();
+	return &landscapeSentinel[which];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

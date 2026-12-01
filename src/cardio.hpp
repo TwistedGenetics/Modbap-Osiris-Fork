@@ -29,6 +29,9 @@ struct Card {
 	/** The Generate WavPak session (wavpak_session.hpp text), kept in projects so they can be reopened and regenerated.
 	Empty if the project has none. Not part of the card's contents: exporting ignores it. */
 	std::string wavpak;
+	/** The OSIRIS INTELLIGENCE session (Phase 2: XY designer, axis mapping, how each landscape bank was made). Optional,
+	like `wavpak`. */
+	std::string intelligence;
 
 	Card();
 	void clear();

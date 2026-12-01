@@ -987,8 +987,9 @@ void smoothWeights(const std::vector<std::pair<int, int>> &anchors, bool wrapX, 
 					at = (int)a;
 					break;
 				}
-				(*weights)[a][c] = 1.0 / d2;
-				s += 1.0 / d2;
+				double w = 1.0 / (d2 * d2); // 1 / d^4: a plateau around each anchor, so its neighbours stay close to it
+				(*weights)[a][c] = w;
+				s += w;
 			}
 			for (size_t a = 0; a < n; a++)
 				(*weights)[a][c] = at >= 0 ? (a == (size_t)at ? 1.0 : 0.0) : (*weights)[a][c] / s;
@@ -1157,25 +1158,27 @@ bool generate(const Profile &p, uint64_t seed, Landscape *out, std::vector<std::
 				for (int i = 0; i < PARAM_COUNT; i++)
 					if (processesSource((Param)i))
 						v[i] = (float)(PARAMS[i].neutral + amount * (v[i] - PARAMS[i].neutral));
-				// the anchors' spectra, interpolated: log magnitude, and the phase of the linear (complex) mix
+				// the anchors' spectra, interpolated: each harmonic's power (so energy is kept however different the
+				// anchors are: a log-magnitude mean of many anchors keeps only what they all share), and the phase of
+				// the linear (complex) mix, or of the strongest weighted anchor where that mix cancels
 				base.assign(K + 1, cplx());
 				for (int k = 1; k <= K; k++) {
-					double L = 0.0, best = -1.0, bestPhase = 0.0;
+					double power = 0.0, best = -1.0, bestPhase = 0.0;
 					cplx P;
 					for (size_t a = 0; a < na; a++) {
 						double w = W[a][c];
 						double m = std::abs(anchorSpec[a][k]);
-						L += w * log(std::max(m, amplitudeFloor > 0.0 ? amplitudeFloor : 1e-12));
+						power += w * m * m;
 						P += w * anchorSpec[a][k];
 						if (w * m > best) {
 							best = w * m;
 							bestPhase = std::arg(anchorSpec[a][k]);
 						}
 					}
-					double mag = exp(L);
-					if (mag <= amplitudeFloor * 1.000001)
+					double mag = sqrt(power);
+					if (mag <= amplitudeFloor)
 						mag = 0.0;
-					double phase = std::abs(P) > 1e-9 * (mag + 1e-30) ? std::arg(P) : bestPhase;
+					double phase = std::abs(P) > 1e-3 * mag ? std::arg(P) : bestPhase;
 					base[k] = std::polar(mag, phase);
 				}
 				basePtr = &base;
@@ -1212,7 +1215,9 @@ bool generate(const Profile &p, uint64_t seed, Landscape *out, std::vector<std::
 			if (p.level == WAVE_PEAK)
 				g = pk > 1e-9 ? PEAK / pk : 0.0;
 			else if (na)
-				g = maxPeak > PEAK ? PEAK / maxPeak : 1.0; // keep the anchors' level; only guard against clipping
+				// keep the anchors' level (the interpolation keeps their energy); guard each wave against clipping on
+				// its own: one gain for the whole bank would drop every generated wave below the anchors next to it
+				g = pk > PEAK ? PEAK / pk : 1.0;
 			else
 				g = maxPeak > 1e-9 ? PEAK / maxPeak : 0.0;
 			float *w = l.wave(x, y);
@@ -1504,7 +1509,17 @@ static double percentile(std::vector<double> v, double p) {
 	return v[std::min(i, v.size() - 1)];
 }
 
-void analyse(const std::vector<float> &samples, const AxisConfig &xa, const AxisConfig &ya, Analysis *out) {
+std::vector<bool> anchorMask(const Landscape &l) {
+	std::vector<bool> m(CELLS, false);
+	for (int x = 0; x < N; x++)
+		for (int y = 0; y < N; y++)
+			m[x * N + y] = l.cells[x][y].anchor;
+	return m;
+}
+
+void analyse(const std::vector<float> &samples, const AxisConfig &xa, const AxisConfig &ya, Analysis *out,
+	const std::vector<bool> *anchors) {
+	auto fixedCell = [&](int x, int y) { return anchors && (*anchors)[(size_t)(x * N + y)]; };
 	Analysis &A = *out;
 	A.edges.clear();
 	A.summary.clear();
@@ -1521,6 +1536,8 @@ void analyse(const std::vector<float> &samples, const AxisConfig &xa, const Axis
 		e.dir = d;
 		e.wrap = wrap;
 		e.intentional = intentional;
+		e.betweenAnchors = fixedCell(x0, y0) && fixedCell(x1, y1);
+		e.atAnchor = fixedCell(x0, y0) != fixedCell(x1, y1);
 		compareCells(wave(x0, y0), wave(x1, y1), A.cells[x0][y0], A.cells[x1][y1], &e);
 		A.edges.push_back(e);
 	};
@@ -1542,6 +1559,8 @@ void analyse(const std::vector<float> &samples, const AxisConfig &xa, const Axis
 				e.y = y;
 				e.dir = DIR_ANTI;
 				e.intentional = in;
+				e.betweenAnchors = fixedCell(x + 1, y) && fixedCell(x, y + 1);
+				e.atAnchor = fixedCell(x + 1, y) != fixedCell(x, y + 1);
 				compareCells(wave(x + 1, y), wave(x, y + 1), A.cells[x + 1][y], A.cells[x][y + 1], &e);
 				A.edges.push_back(e);
 			}
@@ -1549,7 +1568,7 @@ void analyse(const std::vector<float> &samples, const AxisConfig &xa, const Axis
 	// Abrupt edges: a spike along its own path. An edge is abrupt if its distance is above an absolute floor (6) and
 	// well above the smaller of the two edges before and after it in the same direction (3 x that + 3). A landscape
 	// whose step size changes gradually (dark to bright) is not flagged; a jump, or a band of unrelated waves, is.
-	A.abruptCount = A.intentionalCount = 0;
+	A.abruptCount = A.intentionalCount = A.anchorAbruptCount = A.nearAnchorAbruptCount = 0;
 	A.worstDipDb = 0.0;
 	{
 		std::vector<int> index[DIRECTION_COUNT];
@@ -1590,7 +1609,7 @@ void analyse(const std::vector<float> &samples, const AxisConfig &xa, const Axis
 				ref = 0.0;
 			e.abrupt = e.distance > 6.0 && e.distance > 3.0 * ref + 3.0;
 			if (e.abrupt)
-				A.abruptCount++;
+				(e.betweenAnchors ? A.anchorAbruptCount : (e.atAnchor ? A.nearAnchorAbruptCount : A.abruptCount))++;
 			A.worstDipDb = std::min(A.worstDipDb, e.crossfadeDipDb);
 		}
 		for (int d = 0; d < DIRECTION_COUNT; d++) {
@@ -1685,8 +1704,9 @@ void analyse(const std::vector<float> &samples, const AxisConfig &xa, const Axis
 		A.medianDistance[DIR_X], A.p95Distance[DIR_X], A.maxDistance[DIR_X], A.medianDistance[DIR_Y],
 		A.p95Distance[DIR_Y], A.maxDistance[DIR_Y]);
 	A.summary.push_back(buf);
-	snprintf(buf, sizeof buf, "Abrupt transitions: %d; intentional (stepped) boundaries: %d", A.abruptCount,
-		A.intentionalCount);
+	snprintf(buf, sizeof buf, "Abrupt transitions: %d within the landscape; %d from an anchor into it; %d between anchors "
+		"(the source's own); intentional (stepped) boundaries: %d", A.abruptCount, A.nearAnchorAbruptCount,
+		A.anchorAbruptCount, A.intentionalCount);
 	A.summary.push_back(buf);
 	snprintf(buf, sizeof buf, "Worst crossfade dip: %.1f dB (applies if the module crossfades in the time domain: unverified)",
 		A.worstDipDb);
@@ -1717,14 +1737,14 @@ std::string edgesCsv(const Analysis &a) {
 	std::ostringstream o;
 	o << "x,y,direction,correlation,aligned_correlation,aligned_shift,magnitude_db,phase_deviation,centroid_delta,"
 		 "rms_delta_db,fundamental_delta_db,fundamental_phase_delta,envelope_db,crossfade_dip_db,distance,wrap,"
-		 "intentional,abrupt\n";
+		 "intentional,abrupt,between_anchors,at_anchor\n";
 	for (const Edge &e : a.edges)
 		o << e.x + 1 << "," << e.y + 1 << "," << dn[e.dir] << "," << fnum(e.correlation) << ","
 		  << fnum(e.alignedCorrelation) << "," << e.alignedShift << "," << fnum(e.magnitudeDb) << ","
 		  << fnum(e.phaseDeviation) << "," << fnum(e.centroidDelta) << "," << fnum(e.rmsDeltaDb) << ","
 		  << fnum(e.fundamentalDeltaDb) << "," << fnum(e.fundamentalPhaseDelta) << "," << fnum(e.envelopeDb) << ","
 		  << fnum(e.crossfadeDipDb) << "," << fnum(e.distance) << "," << e.wrap << "," << e.intentional << ","
-		  << e.abrupt << "\n";
+		  << e.abrupt << "," << e.betweenAnchors << "," << e.atAnchor << "\n";
 	return o.str();
 }
 

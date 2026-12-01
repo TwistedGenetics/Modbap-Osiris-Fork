@@ -658,6 +658,8 @@ bool saveProject(const Card &card, const std::string &path, std::string &error) 
 	// Optional (Milestone 5): older versions ignore it, and projects without it load as before
 	if (!card.wavpak.empty())
 		json_object_set_new(root, "wavpak", json_string(card.wavpak.c_str()));
+	if (!card.intelligence.empty())
+		json_object_set_new(root, "intelligence", json_string(card.intelligence.c_str()));
 	int err = json_dump_file(root, path.c_str(), JSON_INDENT(1));
 	json_decref(root);
 	if (err) {
@@ -684,6 +686,8 @@ bool loadProject(Card &card, const std::string &path, std::string &error) {
 	loaded.slotNamesInFileNames = json_is_true(json_object_get(root, "slotNamesInFileNames"));
 	const char *wavpak = json_string_value(json_object_get(root, "wavpak"));
 	loaded.wavpak = wavpak ? wavpak : "";
+	const char *intel = json_string_value(json_object_get(root, "intelligence"));
+	loaded.intelligence = intel ? intel : "";
 	json_t *banks = json_object_get(root, "banks");
 	for (size_t i = 0; i < json_array_size(banks); i++) {
 		json_t *bank = json_array_get(banks, i);

@@ -287,6 +287,9 @@ static void openProject() {
 			else
 				setStatus("Opened project " + fileBaseName(path) + ", but its WavPak session couldn't be read: " + note);
 		}
+		std::string inote;
+		if (!wavpakLoadIntelligence(card.intelligence, &inote))
+			setStatus("Opened project " + fileBaseName(path) + ", but its OSIRIS INTELLIGENCE session couldn't be read: " + inote);
 	}
 	else {
 		setStatus(error);
@@ -306,6 +309,7 @@ static void saveProjectAs() {
 		p += ".osiriscard";
 	std::string error;
 	card.wavpak = wavpakSessionText();
+	card.intelligence = wavpakIntelligenceText();
 	if (saveProject(card, p, error))
 		setStatus("Saved project " + fileBaseName(p));
 	else
@@ -352,6 +356,7 @@ const ExportResult &cardLastExport() {
 
 bool cardSaveProjectTo(const std::string &path, std::string *error) {
 	card.wavpak = wavpakSessionText();
+	card.intelligence = wavpakIntelligenceText();
 	return saveProject(card, path, *error);
 }
 
@@ -362,6 +367,8 @@ bool cardOpenProjectFrom(const std::string &path, std::string *error) {
 	card = loaded;
 	syncPackBuffers();
 	if (!card.wavpak.empty() && !wavpakLoadSession(card.wavpak, error))
+		return false;
+	if (!wavpakLoadIntelligence(card.intelligence, error))
 		return false;
 	return true;
 }

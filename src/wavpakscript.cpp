@@ -18,6 +18,9 @@
 #include "wavpak_session.hpp"
 #include "wavpak_library.hpp"
 #include "wavpakdialog.hpp"
+#include "intelligence.hpp"
+#include "landscape.hpp"
+#include "seeds.hpp"
 
 #include "imgui.h"
 #include <SDL.h>
@@ -38,6 +41,7 @@
 #include <vector>
 
 void uiSetPage(int page);
+snap::Library *wavpakLibraryForIntelligence();
 
 namespace {
 
@@ -582,6 +586,278 @@ void addAudioSteps(const std::string &phase) {
 	}
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Phase 2, P2-1: OSIRIS INTELLIGENCE (XY designer, anchors from Pull from Editor, axis mapping, staging with a locked
+// slot, the 32 x 32 preview through the real audio callback, commit, project round trip, exact reproduction, undo),
+// and the legacy 8 x 8 editor preview still working.
+
+/** Harmonics 1..16 of one 256-sample wave, normalised */
+std::vector<double> waveHarmonics(const float *w) {
+	std::vector<double> h(17, 0.0);
+	double norm = 0;
+	for (int k = 1; k <= 16; k++) {
+		double re = 0, im = 0;
+		for (int i = 0; i < WAVE_LEN; i++) {
+			re += w[i] * cos(2 * M_PI * k * i / WAVE_LEN);
+			im -= w[i] * sin(2 * M_PI * k * i / WAVE_LEN);
+		}
+		h[k] = sqrt(re * re + im * im);
+		norm += h[k] * h[k];
+	}
+	norm = sqrt(norm);
+	for (double &v : h)
+		v = norm > 0 ? v / norm : 0;
+	return h;
+}
+
+pak::CardImage p2Before, p2Staged;
+int p2Snapshot = 0;
+uint64_t p2Hash = 0;
+
+void addIntelligenceSteps() {
+	auto always = [] { return true; };
+	add([] {
+		report << "\nPhase 2, P2-1: OSIRIS INTELLIGENCE\n";
+		uiSetPage(5);
+		click("Generate WavPak...");
+	}, [] { return idle() && wavpakDialogOpen(); }, "");
+	add([] {
+		wavpakSetMode(0);
+		wavpakSetBankTab(0);
+		click("scope:Table");
+		click("rep:As heard");
+		click("PULL FROM EDITOR");
+	}, idle, "");
+	add([] {
+		// a slot to protect: B3
+		wavpakSelect(1, 2);
+		osiris::Card *c = cardGet();
+		if (!cardImage(*c).slots[1][2].filled)
+			report << "      (B3 is empty on the card; the lock still has to keep it empty)\n";
+		click("Lock Slot");
+	}, idle, "");
+	add([] { click("mode:OSIRIS INTELLIGENCE"); }, idle, "p2-01-intelligence-mode");
+	add([] {
+		snap::Library *lib = wavpakLibraryForIntelligence();
+		std::vector<int> ids = lib->ids();
+		p2Snapshot = ids.empty() ? 0 : ids.back();
+		check(p2Snapshot != 0, "a captured source is available for anchors");
+		intel::scriptPreset("Analogue Morph");
+		intel::scriptSeed(0x0123456789ABCDEFull);
+		intel::scriptMapping(true, false, false);
+		click("Load Preset");
+		click("xybank:Bank B");
+		click("topology-Y:Mirrored");
+		click("Add Parameter to X");
+		click("placement:Along a row");
+		click("Add Anchors");
+	}, idle, "p2-02-designer-anchors");
+	add([] {
+		const xy::Profile &p = intel::profile();
+		check(p.y.topology == xy::MIRRORED, "designer: the Y axis topology button set Mirrored");
+		check(p.x.assignments.size() == 2, "designer: Add Parameter to X added an assignment (" +
+			std::to_string(p.x.assignments.size()) + ")");
+		const snap::Snapshot *sn = wavpakLibraryForIntelligence()->get(p2Snapshot);
+		bool exact = sn && p.anchors.size() == 32;
+		for (size_t i = 0; exact && i < p.anchors.size(); i++) {
+			int w = sn->count() == 1 ? 0 : (int)lround((double)p.anchors[i].x * (sn->count() - 1) / 31);
+			exact = p.anchors[i].y == 0 && memcmp(p.anchors[i].wave.data(), sn->wave(w), 256 * sizeof(float)) == 0;
+		}
+		check(exact, "Pull from Editor: the captured table placed along row Y = 1 as 32 protected anchors, bit for bit");
+		// the mirrored Y axis would make row 32 the same as row 1, which already holds anchors: back to open
+		click("topology-Y:Open");
+		p2Before = wavpakStagedImage();
+		click("Generate Landscape into Bank B");
+	}, idle, "p2-03-landscape-generated");
+	add([] {
+		check(wavpakStaging() && intel::haveLandscape(), "the landscape was generated into the staged card");
+		pak::CardImage st = wavpakStagedImage();
+		p2Staged = st;
+		const xy::Landscape &l = intel::landscape();
+		const xy::AxisMapping &m = intel::mapping();
+		int same = 0, written = 0;
+		for (int f = 0; f < 32; f++) {
+			if (f == 2)
+				continue;
+			written += st.slots[1][f].filled && st.slots[1][f].provenance.find("xy=1") == 0;
+			for (int w = 0; w < 32; w++) {
+				int x, y;
+				m.fromCard(f, w, &x, &y);
+				same += memcmp(&st.slots[1][f].samples[(size_t)w * 256], l.wave(x, y), 256 * sizeof(float)) == 0;
+			}
+		}
+		check(written == 31 && same == 31 * 32, "staged bank B: 31 files written through the axis mapping (X = file), "
+			"every wave where the mapping puts it (" + std::to_string(same) + " of 992)");
+		check(st.slots[1][2].samples == p2Before.slots[1][2].samples && st.slots[1][2].name == p2Before.slots[1][2].name,
+			"the locked slot B3 was left as it was");
+		bool anchorsExact = true;
+		for (const xy::Anchor &a : intel::profile().anchors) {
+			int f, w;
+			m.toCard(a.x, a.y, &f, &w);
+			if (f == 2)
+				continue;
+			anchorsExact = anchorsExact && memcmp(&st.slots[1][f].samples[(size_t)w * 256], a.wave.data(), 256 * 4) == 0;
+		}
+		check(anchorsExact, "every protected anchor is in the staged card bit for bit");
+		check(cardImage(*cardGet()).fingerprint() == p2Before.fingerprint() || !wavpakStaging(),
+			"generating changed nothing on the live card");
+		const xy::Analysis &an = intel::analysis();
+		report << "      analysis: ";
+		for (const std::string &line : an.summary)
+			report << line << "; ";
+		report << "\n";
+		check(an.abruptCount == 0, "no abrupt transitions within the generated landscape (" + std::to_string(an.abruptCount) +
+			"; reported separately: " + std::to_string(an.nearAnchorAbruptCount) + " steps out of the anchor row, " +
+			std::to_string(an.anchorAbruptCount) + " between anchors: the captured table's waves differ a lot from one "
+			"to the next)");
+		FILE *f = fopen((outDir + "/p2-landscape-edges.csv").c_str(), "w");
+		if (f) {
+			fputs(xy::edgesCsv(an).c_str(), f);
+			fclose(f);
+		}
+		f = fopen((outDir + "/p2-landscape-maps.csv").c_str(), "w");
+		if (f) {
+			fputs(xy::mapsCsv(an).c_str(), f);
+			fclose(f);
+		}
+		p2Hash = l.hash();
+		// the mapping: X = wave stages the transpose
+		intel::scriptMapping(false, false, false);
+		click("Generate Landscape into Bank B");
+	}, idle, "");
+	add([] {
+		pak::CardImage st = wavpakStagedImage();
+		const xy::Landscape &l = intel::landscape();
+		int same = 0;
+		for (int f = 0; f < 32; f++)
+			for (int w = 0; w < 32; w++)
+				if (f != 2)
+					same += memcmp(&st.slots[1][f].samples[(size_t)w * 256], l.wave(w, f), 256 * sizeof(float)) == 0;
+		check(same == 31 * 32, "mapping X = wave: the same landscape staged transposed (" + std::to_string(same) + " of 992)");
+		intel::scriptMapping(true, false, false);
+		click("Generate Landscape into Bank B");
+		click("map:Continuity");
+	}, idle, "p2-04-continuity-map");
+	// The 32 x 32 preview through the real audio callback: a cell's own wave, the bilinear midpoint, the anchors
+	addCapture("p2-preview-cell", [] {
+		playVolume = -12.f;
+		playFrequency = 220.f;
+		playFineCents = 0.f;
+		captureExpectF0 = 220.0;
+		intel::scriptAudition(20.f, 25.f, true);
+		playEnabled = true;
+	}, [](const AudioMeasure &m) {
+		const xy::Landscape &l = intel::landscape();
+		double own = cosine(m.harm, waveHarmonics(l.wave(20, 25)));
+		double far = cosine(m.harm, waveHarmonics(l.wave(2, 3)));
+		check(!m.silent() && fabs(m.f0 / 220.0 - 1) < 0.005 && m.comb > 0.98 && own > 0.99 && m.clipped == 0 &&
+			m.nonFinite == 0, "32 x 32 preview plays cell X 21, Y 26 (nearest-cell model): match " + std::to_string(own));
+		check(far < own, "negative control: a distant cell matches less (" + std::to_string(far) + ")");
+	});
+	addCapture("p2-preview-bilinear", [] { intel::scriptAudition(20.5f, 25.f, false); }, [](const AudioMeasure &m) {
+		const xy::Landscape &l = intel::landscape();
+		std::vector<float> mid(256);
+		for (int i = 0; i < 256; i++)
+			mid[i] = 0.5f * (l.wave(20, 25)[i] + l.wave(21, 25)[i]);
+		double match = cosine(m.harm, waveHarmonics(mid.data()));
+		check(!m.silent() && match > 0.99, "32 x 32 preview, bilinear model at X 21.5: the crossfade of its two "
+			"neighbours (match " + std::to_string(match) + ")");
+	});
+	addCapture("p2-preview-anchor", [] { intel::scriptAudition(31.f, 0.f, true); }, [](const AudioMeasure &m) {
+		const xy::Profile &p = intel::profile();
+		double match = 0;
+		for (const xy::Anchor &a : p.anchors)
+			if (a.x == 31 && a.y == 0)
+				match = cosine(m.harm, waveHarmonics(a.wave.data()));
+		check(!m.silent() && match > 0.99, "32 x 32 preview plays the protected anchor at X 32, Y 1 (match " +
+			std::to_string(match) + ")");
+	});
+	addCapture("p2-preview-cv", [] {
+		intel::scriptAudition(10.f, 10.f, false);
+		intel::scriptModulation(0, 1, 2.0f, 0.8f, 0.5f);
+		intel::scriptModulation(1, 5, 1.0f, 0.6f, 0.5f);
+	}, [](const AudioMeasure &m) {
+		check(!m.silent() && m.clipped == 0 && m.nonFinite == 0 && m.zeroRun < 64,
+			"CV simulation (sine on X, random walk on Y): continuous output, no clipping or invalid samples");
+	}, 1.0, "p2-05-cv-simulation");
+	add([] {
+		intel::scriptModulation(0, 0, 0.f, 0.f, 0.5f);
+		intel::scriptModulation(1, 0, 0.f, 0.f, 0.5f);
+		playEnabled = false;
+		click("Commit to Card");
+	}, idle, "");
+	add([] { click("Replace and Commit"); }, idle, "");
+	add([] {
+		pak::CardImage live = cardImage(*cardGet());
+		bool same = true;
+		for (int f = 0; f < 32; f++)
+			same = same && live.slots[1][f].samples == p2Staged.slots[1][f].samples;
+		check(same && live.slots[1][0].provenance.find("xy=1") == 0, "Commit put the landscape bank on the card, with provenance");
+		check(intel::committedBankCount() >= 1, "the commit recorded how bank B was made");
+		std::string path = outDir + "/p2-project.osiriscard", error;
+		check(cardSaveProjectTo(path, &error), "project saved with its OSIRIS INTELLIGENCE session " + error);
+		check(cardGet()->intelligence.find("xy-session 1") == 0, "the project holds the intelligence session");
+		check(cardOpenProjectFrom(path, &error), "project reopened " + error);
+		uint64_t recorded = 0, again = intel::reproduceCommitted(1, &recorded);
+		check(again != 0 && again == recorded && recorded == p2Hash, "bank B reproduces exactly from the reopened project "
+			"(landscape " + seeds::toHex(again) + ")");
+		click("Undo Commit");
+	}, idle, "p2-06-after-undo");
+	add([] {
+		check(cardImage(*cardGet()).fingerprint() == p2Before.fingerprint(), "Undo Commit put the card back as it was");
+		// sparse anchors: three single waves of the captured table
+		intel::scriptClearAnchors();
+		check(intel::scriptAnchors(p2Snapshot, 0, 4, 4, 0) && intel::scriptAnchors(p2Snapshot, 0, 27, 6, 10) &&
+			intel::scriptAnchors(p2Snapshot, 0, 15, 26, 20), "three single-wave anchors placed");
+		click("Generate Landscape into Bank B");
+	}, idle, "p2-07-sparse-anchors");
+	add([] {
+		const xy::Analysis &an = intel::analysis();
+		check(an.abruptCount == 0 && an.nearAnchorAbruptCount == 0, "sparse anchors: no abrupt transitions, in the "
+			"landscape or out of the anchors (" + std::to_string(an.abruptCount) + ", " +
+			std::to_string(an.nearAnchorAbruptCount) + "); coherence " + std::to_string(an.coherence));
+		click("Discard");
+	}, idle, "");
+	add([] {
+		check(!wavpakStaging() && cardImage(*cardGet()).fingerprint() == p2Before.fingerprint(),
+			"Discard left the card unchanged");
+		wavpakSetMode(0);
+		click("Close");
+	}, [] { return idle() && !wavpakDialogOpen(); }, "");
+	// The legacy 8 x 8 editor preview is unchanged and still available
+	static int legacyWave = 0;
+	addCapture("p2-legacy-8x8", [] {
+		uiSetPage(2); // the Grid XY View page: the legacy 8 x 8 preview of the editor's bank
+		// the loudest of the editor's waves (the legacy screenshot pages blank some), as a grid cell
+		double best = -1;
+		for (int w = 0; w < BANK_LEN; w++) {
+			double e = 0;
+			for (int i = 0; i < WAVE_LEN; i++)
+				e += currentBank.waves[w].postSamples[i] * currentBank.waves[w].postSamples[i];
+			if (e > best)
+				best = e, legacyWave = w;
+		}
+		playModeXY = true;
+		morphInterpolate = true;
+		morphX = (float)(legacyWave % BANK_GRID_WIDTH);
+		morphY = (float)(legacyWave / BANK_GRID_WIDTH);
+		playFrequency = 220.f;
+		captureExpectF0 = 220.0;
+		playEnabled = true;
+	}, [](const AudioMeasure &m) {
+		const float *w = currentBank.waves[legacyWave].postSamples;
+		double match = cosine(m.harm, waveHarmonics(w));
+		check(!m.silent() && match > 0.99 && !audioIsLandscape(audioPlayingBank()),
+			"legacy 8 x 8 editor XY preview still plays the editor's grid (wave " + std::to_string(legacyWave + 1) +
+			": match " + std::to_string(match) + ")");
+	}, 0.45, "p2-08-legacy-grid-xy");
+	add([] {
+		playEnabled = false;
+		playModeXY = false;
+	}, always, "");
+}
+
 void build() {
 	const char *e = getenv("OSIRIS_EXPORT_DIR");
 	exportDir = e ? e : outDir + "/export";
@@ -598,6 +874,10 @@ void build() {
 	addAudioSteps("demo");
 	if (getenv("OSIRIS_SCREENSHOT_AUDIO_ONLY"))
 		return;
+	if (getenv("OSIRIS_SCREENSHOT_P2_ONLY")) {
+		addIntelligenceSteps();
+		return;
+	}
 	add([] { uiSetPage(5); }, always, "wavpak-01-sdcard-button");
 	add([] { click("Generate WavPak..."); }, [] { return idle() && wavpakDialogOpen(); }, "wavpak-02-window");
 	add([] { wavpakSetBankTab(1); }, always, "wavpak-03-four-bank-config");
@@ -887,6 +1167,7 @@ void build() {
 		click("Close##library");
 	}, idle, "");
 	add([] { click("Close"); }, [] { return idle() && !wavpakDialogOpen(); }, "");
+	addIntelligenceSteps();
 }
 
 } // namespace

@@ -85,6 +85,23 @@ jobs:
             build/repro/v2.bin
             build/repro/v2.txt
 
+      - name: Phase 2 landscape evidence and diagnostic WavPak
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p p2-evidence ci-logs
+          ./build/landscape_test p2-evidence | tee ci-logs/landscape-test-macos.txt
+          make diagnostic-wavpak DIAG=diagnostic-wavpak
+          "$RUNNER_TEMP/venv-repro/bin/python" -I tools/hardware/analyse.py selftest diagnostic-wavpak | tee ci-logs/hardware-analysis-selftest.txt
+          (cd diagnostic-wavpak && zip -qr "$GITHUB_WORKSPACE/osiris-diagnostic-wavpak.zip" Osiris manifest.json)
+          tar czf p2-evidence-macos.tar.gz p2-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-macos
+          path: |
+            p2-evidence-macos.tar.gz
+            osiris-diagnostic-wavpak.zip
+
       - name: Generator audit (WavPak Phase 1 measurements)
         shell: bash
         run: |
@@ -292,7 +309,7 @@ jobs:
           # tests measure. The audio-only run below uses SDL's disk output, which also records the device stream.
           OSIRIS_SCREENSHOTS="$PWD/screenshots" OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" \
             OSIRIS_EXPORT_DIR="$RUNNER_TEMP/wavpak-export" SDL_AUDIODRIVER=dummy \
-            perl -e 'alarm 480; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit | tee ci-logs/screenshots-macos.log
+            perl -e 'alarm 720; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit | tee ci-logs/screenshots-macos.log
           ls -la screenshots
           test -f screenshots/0-editor.png
           test -f screenshots/5-sdcard.png
@@ -303,6 +320,8 @@ jobs:
           test -f screenshots/10-mutate-breed.png
           test -f screenshots/wavpak-02-window.png
           test -f screenshots/wavpak-16-after-undo.png
+          test -f screenshots/p2-03-landscape-generated.png
+          test -f screenshots/p2-08-legacy-grid-xy.png
           cp screenshots/wavpak-gui-report.txt ci-logs/wavpak-gui-report-macos.txt
           grep -q "RESULT: PASS" screenshots/wavpak-gui-report.txt
           # The macOS runner's display is 1024x768, so this run is at the app's default window size (1024x653 inside
@@ -393,6 +412,13 @@ jobs:
           # The development build and the example WavPak, so reviewers can fetch them without an Actions login
           cp -f dist/*.zip ci-logs/ 2>/dev/null || true
           cp -f example-wavpak.zip ci-logs/ 2>/dev/null || true
+          # Phase 2: landscape evidence (per-preset maps, edges, profiles), the diagnostic WavPak, the GUI run's
+          # landscape analysis
+          mkdir -p ci-logs/phase2
+          cp -f osiris-diagnostic-wavpak.zip ci-logs/phase2/ 2>/dev/null || true
+          cp -f p2-evidence/presets.txt p2-evidence/*.profile ci-logs/phase2/ 2>/dev/null || true
+          cp -f p2-evidence/analogue-morph-maps.csv p2-evidence/fm-matrix-maps.csv ci-logs/phase2/ 2>/dev/null || true
+          cp -f screenshots/p2-landscape-*.csv ci-logs/phase2/ 2>/dev/null || true
           cd ci-logs
           echo "${{ job.status }} ${GITHUB_SHA}" > STATUS
           git init -q -b results
@@ -432,6 +458,14 @@ jobs:
           ./build/session_test
           g++ -std=c++11 -O2 -Isrc -Iext tests/library_test.cpp src/wavpak_library.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/library_test
           ./build/library_test
+          g++ -std=c++11 -O2 -ffp-contract=off -Isrc -Iext tests/landscape_test.cpp src/landscape.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/repro/pffft_linux.o -o build/landscape_test
+          mkdir -p p2-evidence-linux
+          ./build/landscape_test p2-evidence-linux
+          tar czf p2-evidence-linux.tar.gz p2-evidence-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-linux
+          path: p2-evidence-linux.tar.gz
       - name: DSP-Lab fixture package (Linux x86-64)
         run: |
           make build/make_fixtures
@@ -536,6 +570,16 @@ jobs:
         with:
           name: fixtures-linux
           path: fx
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: p2-macos
+          path: p2
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: p2-linux
+          path: p2
       - name: Compare
         shell: bash
         run: |
@@ -561,6 +605,10 @@ jobs:
             echo "the validator passed a corrupted package" | tee -a report/fixtures-validation.txt; exit 1
           fi
           echo "corrupted copy rejected: $(grep -c FAIL report/fixtures-corrupt.txt) failures" | tee -a report/fixtures-validation.txt
+          # Phase 2: the 14 preset landscapes, macOS arm64 against Linux x86-64 (exported PCM, at most 1 step apart)
+          (cd p2 && tar xzf p2-evidence-macos.tar.gz && tar xzf p2-evidence-linux.tar.gz)
+          "$PY" tools/phase2/compare_landscapes.py p2/p2-evidence/landscapes.pcm p2/p2-evidence-linux/landscapes.pcm \
+            p2/p2-evidence/presets.txt | tee report/p2-cross-platform.txt
       - name: Publish the comparison with the development results
         if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/')
         run: |

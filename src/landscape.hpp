@@ -134,7 +134,8 @@ struct AxisMapping {
 };
 
 enum Level {
-	BANK_PEAK, // one gain for the whole landscape: the loudest sample reaches PEAK (level changes are kept)
+	BANK_PEAK, // one gain for the whole landscape: the loudest sample reaches PEAK (level changes are kept). With
+	           // anchors: the anchors' level is kept and each generated wave above PEAK is brought down to it
 	WAVE_PEAK, // every wave to PEAK (as Phase 1 version 1)
 	LEVEL_COUNT
 };
@@ -149,7 +150,7 @@ struct Profile {
 	int bandwidth = K;          // highest harmonic kept (raised-cosine taper as Phase 1's gen::bandwidthGain)
 	Level level = BANK_PEAK;
 	float anchorRadius = 6.f;   // cells: processing reaches full strength this far from an anchor
-	/** How the anchors' sound fills the grid. SMOOTH: inverse-distance weights 1/d^2 (Shepard), flat at every anchor,
+	/** How the anchors' sound fills the grid. SMOOTH: inverse-distance weights 1/d^4 (Shepard), flat at every anchor,
 	so an anchor's neighbours are close to it. LAPLACE: the discrete Laplace (membrane) solution: exact for anchors in
 	lines (a whole table along a row or column), but it makes a cusp at an isolated point anchor (its neighbours
 	already sound ~6-8 distance units away), so it isn't the default. */
@@ -251,6 +252,8 @@ struct Edge {
 	double distance = 0.0;       // magnitudeDb + |rmsDeltaDb| + 10 (1 - alignedCorrelation)
 	bool wrap = false;           // crosses a circular boundary
 	bool intentional = false;    // on a stepped boundary
+	bool betweenAnchors = false; // both ends are protected anchors: the source's own content, not generated
+	bool atAnchor = false;       // exactly one end is an anchor: the step from the source into the landscape
 	bool abrupt = false;
 };
 
@@ -262,6 +265,8 @@ struct Analysis {
 	double coherence = 0.0;           // median neighbour (X and Y) distance / diversity: lower is more coherent
 	double medianDistance[DIRECTION_COUNT] = {}, p95Distance[DIRECTION_COUNT] = {}, maxDistance[DIRECTION_COUNT] = {};
 	int abruptCount = 0, intentionalCount = 0;
+	int anchorAbruptCount = 0;        // abrupt edges between two anchors (the source's own jumps; not counted above)
+	int nearAnchorAbruptCount = 0;    // abrupt edges from an anchor into the landscape (not counted above either)
 	double worstDipDb = 0.0;
 	std::vector<std::string> summary; // human-readable lines
 	/** Per-cell map values for the heatmaps */
@@ -273,7 +278,10 @@ struct Analysis {
 
 /** Analyses a landscape in design coordinates. The topologies say which boundary edges exist (circular) and which
 jumps are intentional (stepped). */
-void analyse(const std::vector<float> &samples, const AxisConfig &x, const AxisConfig &y, Analysis *out);
+void analyse(const std::vector<float> &samples, const AxisConfig &x, const AxisConfig &y, Analysis *out,
+	const std::vector<bool> *anchors = nullptr);
+/** Which cells of a landscape are anchors (for analyse()) */
+std::vector<bool> anchorMask(const Landscape &l);
 
 /** Crossfade dip between two waves (dB, <= 0): min over t of E((1-t)a + t b) / ((1-t) E(a) + t E(b)), t in 0..1 */
 double crossfadeDipDb(const float *a, const float *b);

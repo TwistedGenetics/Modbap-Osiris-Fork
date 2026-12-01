@@ -19,6 +19,7 @@
 #include "wavpak_library.hpp"
 #include "osdialog/osdialog.h"
 #include "wavpakdialog.hpp"
+#include "intelligence.hpp"
 
 #include "imgui.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
@@ -114,6 +115,11 @@ bool libConfirmDelete = false;
 std::function<bool(std::string *)> libRetry; // the action refused because something exists, with overwrite on
 std::string libRetryWhat, libRetryDone;
 std::string scriptDialogPath; // the automated GUI run answers file dialogs with this
+
+// Phase 2: 0 the standard (Phase 1) window, 1 OSIRIS INTELLIGENCE. Slots the landscape mode wrote into the staged
+// card: their Phase 1 records are cleared on commit (they are no longer Phase 1 tables).
+int dialogMode = 0;
+bool xyWritten[BANKS][SLOTS] = {};
 
 // Running budget per frame (smaller in screenshot mode so progress can be seen)
 double frameBudgetMs = 12.0;
@@ -354,6 +360,7 @@ void beginStaging() {
 			outcomes[b][s] = pak::SlotOutcome();
 			pending[b][s] = bestRecord[b][s] = pak::TableRecord();
 		}
+	memset(xyWritten, 0, sizeof xyWritten);
 	staging = true;
 	haveStats = false;
 }
@@ -492,6 +499,11 @@ void commit() {
 		for (int s = 0; s < SLOTS; s++)
 			if (pending[b][s].used && staged.slots[b][s].filled)
 				session.records[b][s] = pending[b][s];
+	for (int b = 0; b < BANKS; b++)
+		for (int s = 0; s < SLOTS; s++)
+			if (xyWritten[b][s])
+				session.records[b][s] = pak::TableRecord(); // a landscape table: its record is the intelligence session's
+	intel::onCommitted(staged);
 	committed = std::move(transaction);
 	staging = false;
 	int n = 0;
@@ -505,6 +517,7 @@ void commit() {
 void discard() {
 	staging = false;
 	transaction.reset();
+	intel::onDiscarded();
 	haveStats = false;
 	setMessage("Discarded. The card was not changed.");
 }
@@ -522,6 +535,7 @@ void undoCommit() {
 	applyCardImage(live, *card);
 	cardChanged();
 	memcpy(session.records, recordsBeforeCommit, sizeof(session.records));
+	intel::onUndone();
 	setMessage("Undone: the card is back as it was before the commit.");
 }
 
@@ -806,6 +820,9 @@ void headerRow() {
 	float firstRowY = ImGui::GetCursorPosY();
 	ImGui::AlignFirstTextHeightToWidgets();
 	ImGui::TextColored(v4(theme.accent), "GENERATE WAVPAK");
+	static const char *modes[2] = {"Standard", "OSIRIS INTELLIGENCE"};
+	ImGui::SameLine(0, 16);
+	seg("mode", modes, 2, &dialogMode);
 	// Pack name
 	static char packName[48];
 	if (strcmp(packName, session.profile.name.c_str()) != 0 && !ImGui::IsAnyItemActive())
@@ -1701,7 +1718,30 @@ void reviewPanel(float height) {
 	ImGui::EndChild();
 }
 
+intel::Host intelligenceHost() {
+	intel::Host h;
+	h.library = &session.library;
+	h.locked = session.locked;
+	h.staged = &staged;
+	h.staging = staging;
+	h.busy = running();
+	h.beginStaging = [] { beginStaging(); };
+	h.live = [] { return liveImage(); };
+	h.say = [](const std::string &m, bool warn) { setMessage(m, warn); };
+	h.wrote = [](int b, int s) {
+		xyWritten[b][s] = true;
+		pending[b][s] = pak::TableRecord();
+		outcomes[b][s] = pak::SlotOutcome();
+	};
+	return h;
+}
+
 void actionBar() {
+	if (dialogMode == 1) {
+		intel::Host h = intelligenceHost();
+		intel::actionRow(h);
+	}
+	else {
 	// Fill mode
 	int fill = session.fill;
 	static const char *fills[3] = {"Replace (except locked)", "Empty slots only", "Selected slots"};
@@ -1739,6 +1779,7 @@ void actionBar() {
 		flow(buttonWidth(label));
 		if (uiButton(label, ImVec2(0, 0), canRun))
 			startRun(all, sel, false, "Generating selected slots");
+	}
 	}
 	// Second row: message, then Commit / Discard / Undo on the right
 	float right = ImGui::GetWindowContentRegionMax().x;
@@ -2037,6 +2078,36 @@ bool wavpakLoadSession(const std::string &text, std::string *error) {
 	return true;
 }
 
+std::string wavpakIntelligenceText() {
+	return intel::sessionText();
+}
+
+bool wavpakLoadIntelligence(const std::string &text, std::string *error) {
+	return intel::loadSession(text, error);
+}
+
+snap::Library *wavpakLibraryForIntelligence() {
+	return &session.library;
+}
+
+void wavpakSetMode(int mode) {
+	dialogMode = mode ? 1 : 0;
+}
+
+bool wavpakIntelligenceGenerate() {
+	intel::Host h = intelligenceHost();
+	return intel::scriptGenerate(h);
+}
+
+void wavpakIntelligenceAnalyseStaged(int bank) {
+	intel::Host h = intelligenceHost();
+	intel::scriptAnalyseStaged(h, bank);
+}
+
+pak::CardImage wavpakStagedImage() {
+	return staging ? staged : liveImage();
+}
+
 void wavpakSetFrameBudget(double ms) {
 	frameBudgetMs = ms;
 }
@@ -2131,7 +2202,12 @@ void wavpakRenderDialog() {
 		return;
 	}
 	isOpen = true;
-	audioRequestBank(previewBankPtr());
+	if (dialogMode == 1) {
+		Bank *src = intel::previewSource();
+		audioRequestBank(src ? src : &silentBank);
+	}
+	else
+		audioRequestBank(previewBankPtr());
 	playModeXY = false;
 	if (engine) {
 		engine->runFor(frameBudgetMs);
@@ -2153,6 +2229,17 @@ void wavpakRenderDialog() {
 	sourcesPanel(bodyH);
 	ImGui::EndChild();
 	ImGui::SameLine();
+	if (dialogMode == 1) {
+		intel::Host h = intelligenceHost();
+		ImGui::BeginChild("middle", ImVec2(midW, bodyH), false);
+		intel::designerPanel(h, bodyH);
+		ImGui::EndChild();
+		ImGui::SameLine();
+		ImGui::BeginChild("right", ImVec2(rightW, bodyH), false);
+		intel::mapPanel(h, bodyH);
+		ImGui::EndChild();
+	}
+	else {
 	ImGui::BeginChild("middle", ImVec2(midW, bodyH), false);
 	bankPanel(bodyH);
 	ImGui::EndChild();
@@ -2164,6 +2251,7 @@ void wavpakRenderDialog() {
 	auditionPanel();
 	ImGui::EndChild();
 	ImGui::EndChild();
+	}
 
 	actionBar();
 	confirmDialog();

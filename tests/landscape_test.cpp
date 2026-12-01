@@ -121,6 +121,13 @@ int main(int argc, char **argv) {
 		for (const std::string &n : a.notices)
 			summary += "  notice: " + n + "\n";
 		if (!evidence.empty()) {
+			// every preset's landscape as exported PCM, appended in preset order (for the cross-platform comparison)
+			FILE *pf = fopen((evidence + "/landscapes.pcm").c_str(), name == presetNames()[0] ? "wb" : "ab");
+			if (pf) {
+				std::vector<int16_t> pcm = qa::canonicalPcm(a.samples);
+				fwrite(pcm.data(), 2, pcm.size(), pf);
+				fclose(pf);
+			}
 			std::string slug;
 			for (char c : name)
 				slug += isalnum((unsigned char)c) ? (char)tolower(c) : '-';
@@ -366,13 +373,24 @@ int main(int argc, char **argv) {
 			lp.anchors.push_back(anchorAt(N - 1, y, sineWave(1, 0.0, 0.9), "right"));
 		}
 		CHECK(generate(lp, seed, &l, nullptr));
-		// log-magnitude interpolation: the level in dB is linear across the grid
+		// power interpolation: each harmonic's power is linear across the grid
 		double lerr = 0.0;
 		for (int x = 0; x < N; x++) {
-			double want = 20.0 * log10(0.5) + (20.0 * log10(0.9) - 20.0 * log10(0.5)) * x / (N - 1);
-			lerr = std::max(lerr, fabs(20.0 * log10(analyseWave(l.wave(x, 9)).amp[1]) - want));
+			double want = 0.25 + (0.81 - 0.25) * x / (N - 1);
+			double a = analyseWave(l.wave(x, 9)).amp[1];
+			lerr = std::max(lerr, fabs(a * a - want));
 		}
-		CHECK(lerr < 1e-4);
+		CHECK(lerr < 1e-5);
+		// many different anchors don't cancel each other: energy stays between theirs
+		Profile many = preset("Analogue Morph");
+		many.base[SOURCE_PRESERVE] = 1.f;
+		for (int x = 0; x < N; x++)
+			many.anchors.push_back(anchorAt(x, 0, sineWave(1 + x % 7, 0.3 * x, 0.6), "row"));
+		CHECK(generate(many, seed, &l, nullptr));
+		double rmsFar = analyseWave(l.wave(16, 31)).rmsDb, rmsAnchor = analyseWave(l.wave(16, 0)).rmsDb;
+		CHECK(rmsFar > rmsAnchor - 6.0 && rmsFar < rmsAnchor + 1.0); // within the clip guard's reduction
+		printf("anchors: a row of 32 different anchors; far from them the level is %.2f dB (anchors %.2f dB)\n", rmsFar,
+			rmsAnchor);
 		// anchors that clash are refused
 		Profile bad = p;
 		bad.anchors.push_back(anchorAt(2, 3, sq, "clash"));
