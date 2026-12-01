@@ -24,3 +24,8 @@ void wavpakOpenSections();
 void wavpakSetBankTab(int bank);
 /** 0 recipes, 1 diversity, 2 mutation, 3 advanced DSP */
 void wavpakScrollToSection(int section);
+/** The profile library (automated run): text fields, a path that answers file dialogs, the kind (0 bank, 1 pack) */
+void wavpakLibraryScript(const char *name, const char *rename, const char *dialogPath, int kind);
+void wavpakLibrarySelect(const char *name);
+std::string wavpakLibraryMessage();
+std::string wavpakLibraryFolder();

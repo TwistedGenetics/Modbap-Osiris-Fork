@@ -16,6 +16,7 @@
 #include "wavpak_card.hpp"
 #include "wavpak_export.hpp"
 #include "wavpak_session.hpp"
+#include "wavpak_library.hpp"
 #include "wavpakdialog.hpp"
 
 #include "imgui.h"
@@ -127,6 +128,10 @@ void auditNow(const std::string &shot) {
 void build() {
 	const char *e = getenv("OSIRIS_EXPORT_DIR");
 	exportDir = e ? e : outDir + "/export";
+	// The profile library goes into the output folder, never the user's own
+	if (!getenv("OSIRIS_PROFILE_LIBRARY"))
+		setenv("OSIRIS_PROFILE_LIBRARY", (outDir + "/profile-library").c_str(), 1);
+	system(("rm -rf '" + std::string(getenv("OSIRIS_PROFILE_LIBRARY")) + "'").c_str());
 	mkdir(exportDir.c_str(), 0755);
 	ImVec2 d = ImGui::GetIO().DisplaySize;
 	report << "Generate WavPak: automated GUI run at " << (int)d.x << "x" << (int)d.y << "\n";
@@ -344,8 +349,70 @@ void build() {
 	add([] {
 		check(cardImage(*cardGet()).fingerprint() == beforeCommit.fingerprint(), "Undo Commit put the card back as it was before generating");
 		check(editorFingerprint() == editorBefore, "the editor's waves are unchanged after the whole run");
-		click("Close");
-	}, [] { return idle() && !wavpakDialogOpen(); }, "");
+	}, always, "");
+	// Response 07, M5-3: the global profile library
+	add([] {
+		wavpakSetBankTab(0);
+		wavpakLibraryScript("GUI Test Bank", nullptr, nullptr, 0);
+		click("Profile Library...");
+		click("Save Bank A to Library");
+	}, idle, "");
+	add([] {
+		pak::ProfileLibrary lib(wavpakLibraryFolder());
+		check(lib.exists(pak::ProfileLibrary::BANK, "GUI Test Bank"), "library: bank A saved as \"GUI Test Bank\"");
+		click("Save Bank A to Library"); // again: must ask before overwriting
+	}, idle, "wavpak-17-library-overwrite-prompt");
+	add([] {
+		check(wavpakLibraryMessage().find("Overwrite it?") != std::string::npos, "library: saving over an existing profile asks first");
+		click("Overwrite");
+	}, idle, "");
+	add([] {
+		wavpakLibrarySelect("GUI Test Bank");
+		wavpakLibraryScript(nullptr, "GUI Test Bank 2", nullptr, -1);
+		click("Rename");
+	}, idle, "");
+	add([] {
+		pak::ProfileLibrary lib(wavpakLibraryFolder());
+		check(lib.exists(pak::ProfileLibrary::BANK, "GUI Test Bank 2") && !lib.exists(pak::ProfileLibrary::BANK, "GUI Test Bank"),
+			"library: renamed");
+		std::string path = outDir + "/exported.wavpak-bank";
+		remove(path.c_str());
+		wavpakLibrarySelect("GUI Test Bank 2");
+		wavpakLibraryScript(nullptr, nullptr, path.c_str(), -1);
+		click("Export...");
+	}, idle, "");
+	add([] {
+		FILE *f = fopen((outDir + "/exported.wavpak-bank").c_str(), "rb");
+		check(f != nullptr, "library: exported to a file");
+		if (f)
+			fclose(f);
+		wavpakLibrarySelect("GUI Test Bank 2");
+		click("Delete");
+		click("Confirm Delete");
+	}, idle, "");
+	add([] {
+		pak::ProfileLibrary lib(wavpakLibraryFolder());
+		check(!lib.exists(pak::ProfileLibrary::BANK, "GUI Test Bank 2"), "library: deleted after confirmation");
+		click("Import...");
+	}, idle, "");
+	add([] {
+		pak::ProfileLibrary lib(wavpakLibraryFolder());
+		check(lib.exists(pak::ProfileLibrary::BANK, "GUI Test Bank 2"), "library: imported back from the exported file");
+		wavpakLibraryScript("GUI Test Pack", nullptr, "", 1);
+		click("Save Pack as Preset");
+	}, idle, "");
+	add([] {
+		pak::ProfileLibrary lib(wavpakLibraryFolder());
+		check(lib.exists(pak::ProfileLibrary::PACK, "GUI Test Pack"), "library: pack preset saved");
+		wavpakLibrarySelect("GUI Test Pack");
+		click("Load Pack Preset");
+	}, idle, "wavpak-18-library-pack-preset");
+	add([] {
+		check(wavpakLibraryMessage().find("Loaded pack preset") != std::string::npos, "library: pack preset loaded into the window");
+		wavpakLibraryScript(nullptr, nullptr, nullptr, 0);
+		click("Close##library");
+	}, idle, "");
+	add([] { click("Close"); }, [] { return idle() && !wavpakDialogOpen(); }, "");
 }
 
 } // namespace

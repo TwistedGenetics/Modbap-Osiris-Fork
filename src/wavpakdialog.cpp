@@ -16,6 +16,8 @@
 #include "wavpak_card.hpp"
 #include "seeds.hpp"
 #include "wavpak_session.hpp"
+#include "wavpak_library.hpp"
+#include "osdialog/osdialog.h"
 #include "wavpakdialog.hpp"
 
 #include "imgui.h"
@@ -31,6 +33,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <functional>
 #include <set>
 
 namespace {
@@ -94,6 +97,19 @@ uint64_t seedShown = 1; // seedBuf is refreshed when the seed changes elsewhere
 char protectBuf[BANKS][64] = {};
 bool forceOpen[4] = {false, false, false, false}; // script: open the collapsing sections
 int scrollTarget = -1;                             // script: scroll the bank panel to a section (as a person would)
+
+// Global profile library (response 07, M5-3)
+bool openLibrary = false;
+int libKind = 0;      // 0 bank profiles, 1 pack presets
+int libSel = -1;
+char libName[64] = "";
+char libRename[64] = "";
+std::string libMessage;
+bool libMessageWarn = false;
+bool libConfirmDelete = false;
+std::function<bool(std::string *)> libRetry; // the action refused because something exists, with overwrite on
+std::string libRetryWhat, libRetryDone;
+std::string scriptDialogPath; // the automated GUI run answers file dialogs with this
 
 // Running budget per frame (smaller in screenshot mode so progress can be seen)
 double frameBudgetMs = 12.0;
@@ -1328,6 +1344,9 @@ void bankPanel(float height) {
 		customName[0] = 0;
 	}
 
+	if (uiButton("Profile Library...", ImVec2(-1, 0)))
+		openLibrary = true;
+
 	// Generation mode
 	ui::SectionHeading("Generation");
 	Mode mode = modeOf(b);
@@ -1763,6 +1782,205 @@ void actionBar() {
 	}
 }
 
+std::string libraryFolder() {
+	if (getenv("OSIRIS_PROFILE_LIBRARY"))
+		return getenv("OSIRIS_PROFILE_LIBRARY");
+	char *pref = SDL_GetPrefPath("Twisted Genetics", "OsirisEdit");
+	std::string f = pref ? std::string(pref) + "WavPak Profiles" : std::string("WavPak Profiles");
+	SDL_free(pref);
+	return f;
+}
+
+/** A file path from the system dialog (or the automated run) */
+std::string askPath(osdialog_file_action action, const char *defaultName) {
+	if (!scriptDialogPath.empty())
+		return scriptDialogPath;
+	char *p = osdialog_file(action, NULL, defaultName, NULL);
+	std::string r = p ? p : "";
+	free(p);
+	return r;
+}
+
+void libSay(const std::string &m, bool warn = false) {
+	libMessage = m;
+	libMessageWarn = warn;
+}
+
+/** Runs a library action; if it was refused because something already exists, asks before overwriting */
+void libDo(const std::string &what, std::function<bool(bool, std::string *)> action, const std::string &done) {
+	std::string e;
+	libRetry = nullptr;
+	if (action(false, &e)) {
+		libSay(done);
+		return;
+	}
+	if (e.compare(0, 6, "exists") == 0) {
+		libRetryWhat = what;
+		libRetry = [action](std::string *err) { return action(true, err); };
+		std::string m = e.substr(8);
+		if (!m.empty())
+			m[0] = (char)toupper((unsigned char)m[0]);
+		libSay(m + ". Overwrite it?", true);
+		libRetryDone = done;
+		return;
+	}
+	libSay(e, true);
+}
+
+void libraryDialog() {
+	if (openLibrary) {
+		ImGui::OpenPopup("WavPak Profile Library");
+		openLibrary = false;
+		libMessage.clear();
+		libRetry = nullptr;
+		libConfirmDelete = false;
+	}
+	ImGui::SetNextWindowContentWidth(560);
+	ui::LimitModalHeight();
+	if (!ImGui::BeginPopupModal("WavPak Profile Library", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+	ui::CenterModal();
+	pak::ProfileLibrary lib(libraryFolder());
+	pak::ProfileLibrary::Kind kind = libKind ? pak::ProfileLibrary::PACK : pak::ProfileLibrary::BANK;
+	static const char *kinds[2] = {"Bank profiles", "Pack presets"};
+	if (seg("libkind", kinds, 2, &libKind)) {
+		libSel = -1;
+		libConfirmDelete = false;
+	}
+	wrapped(theme.textDim, "Kept in %s, for every project. Projects also keep their own custom profiles.", lib.folder().c_str());
+	std::vector<pak::ProfileLibrary::Entry> entries = lib.list(kind);
+	if (libSel >= (int)entries.size())
+		libSel = -1;
+	ImGui::BeginChild("libList", ImVec2(0, 170), true);
+	if (entries.empty())
+		ImGui::TextDisabled(libKind ? "No pack presets yet" : "No bank profiles yet");
+	for (size_t i = 0; i < entries.size(); i++) {
+		ImGui::PushID((int)i);
+		if (ImGui::Selectable(entries[i].name.c_str(), libSel == (int)i)) {
+			libSel = (int)i;
+			snprintf(libRename, sizeof(libRename), "%s", entries[i].name.c_str());
+			libConfirmDelete = false;
+		}
+		ImGui::PopID();
+	}
+	ImGui::EndChild();
+	// The selected entry
+	bool sel = libSel >= 0;
+	std::string selName = sel ? entries[libSel].name : "";
+	char loadLabel[48];
+	snprintf(loadLabel, sizeof(loadLabel), libKind ? "Load Pack Preset" : "Load into Bank %c", 'A' + bankTab);
+	if (uiButton(loadLabel, ImVec2(0, 0), sel, true)) {
+		std::string e;
+		if (libKind) {
+			pak::PackProfile p;
+			if (lib.loadPack(selName, &p, &e)) {
+				for (int b = 0; b < BANKS; b++)
+					p.banks[b].sourceId = session.profile.banks[b].sourceId; // sources stay the project's
+				session.profile = p;
+				used = true;
+				libSay("Loaded pack preset \"" + selName + "\" (seed and all four banks; your sources kept)");
+			}
+			else
+				libSay(e, true);
+		}
+		else {
+			pak::BankProfile b;
+			if (lib.loadBank(selName, &b, &e)) {
+				b.sourceId = session.profile.banks[bankTab].sourceId;
+				b.enabled = session.profile.banks[bankTab].enabled;
+				session.profile.banks[bankTab] = b;
+				used = true;
+				libSay("Bank " + std::string(1, (char)('A' + bankTab)) + " now uses \"" + selName + "\" (its source kept)");
+			}
+			else
+				libSay(e, true);
+		}
+	}
+	ImGui::SameLine();
+	if (uiButton("Export...", ImVec2(0, 0), sel)) {
+		std::string path = askPath(OSDIALOG_SAVE, (selName + (libKind ? ".wavpak-pack" : ".wavpak-bank")).c_str());
+		if (!path.empty())
+			libDo("export", [=](bool over, std::string *e) { return lib.exportTo(kind, selName, path, over, e); },
+				"Exported \"" + selName + "\" to " + path);
+	}
+	ImGui::SameLine();
+	if (uiButton(libConfirmDelete ? "Confirm Delete" : "Delete", ImVec2(0, 0), sel)) {
+		if (!libConfirmDelete)
+			libConfirmDelete = true;
+		else {
+			std::string e;
+			if (lib.remove(kind, selName, &e))
+				libSay("Deleted \"" + selName + "\" from the library");
+			else
+				libSay(e, true);
+			libConfirmDelete = false;
+			libSel = -1;
+		}
+	}
+	ImGui::PushItemWidth(260);
+	ImGui::InputText("##libRename", libRename, sizeof(libRename));
+	ImGui::PopItemWidth();
+	ImGui::SameLine();
+	if (uiButton("Rename", ImVec2(0, 0), sel && libRename[0] && selName != libRename)) {
+		std::string to = libRename;
+		libDo("rename", [=](bool over, std::string *e) { return lib.rename(kind, selName, to, over, e); },
+			"Renamed \"" + selName + "\" to \"" + to + "\"");
+	}
+	ImGui::Separator();
+	// Save the current bank or pack
+	ImGui::PushItemWidth(260);
+	ImGui::InputText("##libName", libName, sizeof(libName));
+	ImGui::PopItemWidth();
+	ImGui::SameLine();
+	char saveLabel[48];
+	snprintf(saveLabel, sizeof(saveLabel), libKind ? "Save Pack as Preset" : "Save Bank %c to Library", 'A' + bankTab);
+	if (uiButton(saveLabel, ImVec2(0, 0), libName[0] != 0)) {
+		std::string name = libName;
+		if (libKind) {
+			pak::PackProfile p = session.profile;
+			libDo("save", [=](bool over, std::string *e) { return lib.savePack(name, p, over, e); },
+				"Saved pack preset \"" + name + "\"");
+		}
+		else {
+			pak::BankProfile b = session.profile.banks[bankTab];
+			libDo("save", [=](bool over, std::string *e) { return lib.saveBank(name, b, over, e); },
+				"Saved bank profile \"" + name + "\"");
+		}
+	}
+	ImGui::SameLine();
+	if (uiButton("Import...")) {
+		std::string path = askPath(OSDIALOG_OPEN, NULL);
+		if (!path.empty())
+			libDo("import", [=](bool over, std::string *e) {
+				pak::ProfileLibrary::Kind k;
+				std::string n;
+				return lib.importFrom(path, over, &k, &n, e);
+			}, "Imported " + path);
+	}
+	// Overwrite confirmation
+	if (!libMessage.empty())
+		wrapped(libMessageWarn ? warnColor() : theme.accent, "%s", libMessage.c_str());
+	if (libRetry) {
+		if (uiButton("Overwrite", ImVec2(0, 0), true, true)) {
+			std::string e;
+			if (libRetry(&e))
+				libSay(libRetryDone + " (overwritten)");
+			else
+				libSay(e, true);
+			libRetry = nullptr;
+		}
+		ImGui::SameLine();
+		if (uiButton("Don't Overwrite")) {
+			libRetry = nullptr;
+			libSay("Nothing was changed");
+		}
+	}
+	ImGui::Dummy(ImVec2(0, 4));
+	if (uiButton("Close##library", ImVec2(120, 0)))
+		ImGui::CloseCurrentPopup();
+	ImGui::EndPopup();
+}
+
 void confirmDialog() {
 	if (confirmCommit) {
 		ImGui::OpenPopup("Replace tables on the card?");
@@ -1866,6 +2084,35 @@ void wavpakScrollToSection(int section) {
 	scrollTarget = section;
 }
 
+void wavpakLibraryScript(const char *name, const char *rename, const char *dialogPath, int kind) {
+	if (name)
+		snprintf(libName, sizeof(libName), "%s", name);
+	if (rename)
+		snprintf(libRename, sizeof(libRename), "%s", rename);
+	if (dialogPath)
+		scriptDialogPath = dialogPath;
+	if (kind >= 0)
+		libKind = kind;
+}
+
+void wavpakLibrarySelect(const char *name) {
+	pak::ProfileLibrary lib(libraryFolder());
+	std::vector<pak::ProfileLibrary::Entry> e = lib.list(libKind ? pak::ProfileLibrary::PACK : pak::ProfileLibrary::BANK);
+	libSel = -1;
+	for (size_t i = 0; i < e.size(); i++)
+		if (e[i].name == name)
+			libSel = (int)i;
+	libConfirmDelete = false;
+}
+
+std::string wavpakLibraryMessage() {
+	return libMessage;
+}
+
+std::string wavpakLibraryFolder() {
+	return libraryFolder();
+}
+
 void wavpakSetBankTab(int bank) {
 	bankTab = bank;
 }
@@ -1925,5 +2172,6 @@ void wavpakRenderDialog() {
 
 	actionBar();
 	confirmDialog();
+	libraryDialog();
 	ImGui::EndPopup();
 }
