@@ -26,6 +26,9 @@ struct Card {
 	std::string pack[BANKS];
 	Slot slots[BANKS][SLOTS];
 	bool slotNamesInFileNames;
+	/** The Generate WavPak session (wavpak_session.hpp text), kept in projects so they can be reopened and regenerated.
+	Empty if the project has none. Not part of the card's contents: exporting ignores it. */
+	std::string wavpak;
 
 	Card();
 	void clear();

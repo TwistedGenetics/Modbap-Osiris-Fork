@@ -217,6 +217,15 @@ int Library::add(const Snapshot &s) {
 	return nextId++;
 }
 
+bool Library::restore(int id, const Snapshot &s) {
+	if (id <= 0 || get(id))
+		return false;
+	entries.push_back(Entry{id, s});
+	if (id >= nextId)
+		nextId = id + 1;
+	return true;
+}
+
 bool Library::replace(int id, const Snapshot &s) {
 	for (Entry &e : entries) {
 		if (e.id == id) {

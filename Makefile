@@ -101,13 +101,14 @@ clean:
 
 # Unit tests: SD card naming/sorting (no libraries needed), and wavetable processing (links the editor's wave code)
 .PHONY: test
-test: build/card_test build/process_test build/morph_test build/wavpak_test build/source_test build/wavpak_engine_test build/pcm_test
+test: build/card_test build/process_test build/morph_test build/wavpak_test build/source_test build/wavpak_engine_test build/session_test build/pcm_test
 	./build/card_test
 	./build/process_test
 	./build/morph_test
 	./build/wavpak_test
 	./build/source_test
 	./build/wavpak_engine_test
+	./build/session_test
 	./build/pcm_test
 
 MORPH_TEST_SOURCES = tests/morph_test.cpp src/wtprocess.cpp src/generator.cpp src/seeds.cpp src/keyframes.cpp src/wave.cpp src/math.cpp src/bank.cpp src/history.cpp \
@@ -139,8 +140,17 @@ build/wavpak_engine_test: $(ENGINE_TEST_SOURCES) src/wavpak.hpp src/quality.hpp 
 	@mkdir -p build
 	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(ENGINE_TEST_SOURCES) build/pffft_test.o
 
+# WavPak sessions (Milestone 5: save, reopen, regenerate; no UI, audio or file libraries)
+SESSION_TEST_SOURCES = tests/session_test.cpp src/wavpak_session.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp \
+	src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
+
+build/session_test: $(SESSION_TEST_SOURCES) src/wavpak_session.hpp src/wavpak.hpp src/snapshot.hpp build/pffft_test.o
+	@mkdir -p build
+	$(CXX) $(DSP_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(SESSION_TEST_SOURCES) build/pffft_test.o
+
 # WavPak and the card file layer: exporter PCM, card adapter, project provenance (needs libsndfile and jansson)
-PCM_TEST_SOURCES = tests/pcm_test.cpp src/cardio.cpp src/osiriscard.cpp src/wavpak_card.cpp src/wavpak.cpp src/quality.cpp \
+PCM_TEST_SOURCES = tests/pcm_test.cpp src/cardio.cpp src/osiriscard.cpp src/wavpak_card.cpp src/wavpak_export.cpp \
+	src/wavpak_session.cpp src/wavpak.cpp src/quality.cpp \
 	src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
 
 build/pcm_test: $(PCM_TEST_SOURCES) src/cardio.hpp src/wavpak.hpp src/wavpak_card.hpp src/quality.hpp build/pffft_test.o

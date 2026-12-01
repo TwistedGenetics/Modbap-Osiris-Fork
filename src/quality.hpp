@@ -107,6 +107,9 @@ struct DiversitySettings {
 	bool rejectNear = true;
 	double nearScore = 0.05;       // provisional, from the measured distribution (docs/wavpak/milestone-4/)
 	double nearCorrelation = 0.98; // a near-duplicate must also look alike once phase-aligned (provisional)
+	/** Source slots only: a candidate further than this from the bank's source (the same score as nearScore) is
+	rejected, to keep related variations related. 0: off. */
+	double sourceMaxScore = 0.0;
 };
 
 bool nearDuplicate(const Similarity &s, const DiversitySettings &d);

@@ -65,15 +65,90 @@ std::string hex4(uint64_t seed) {
 	return t;
 }
 
+/** Experimental (Milestone 5): every operation near full strength and nothing preserved. Values in ALGORITHMS.md
+section 16. */
+evo::Mutation experimental() {
+	evo::Mutation m;
+	m.amplitude = 0.9f;
+	m.phase = 0.9f;
+	m.envelope = 0.9f;
+	m.tilt = 0.8f;
+	m.addRemove = 0.85f;
+	m.formant = 0.9f;
+	m.nonlinear = 0.85f;
+	m.movement = 1.f;
+	m.preservation = 0.f;
+	return m;
+}
+
 evo::Mutation preset(MutationPreset p) {
-	return p == SUBTLE ? evo::subtle() : (p == AGGRESSIVE ? evo::aggressive() : evo::moderate());
+	switch (p) {
+	case SUBTLE: return evo::subtle();
+	case AGGRESSIVE: return evo::aggressive();
+	case EXPERIMENTAL: return experimental();
+	default: return evo::moderate();
+	}
 }
 
 const char *presetName(MutationPreset p) {
-	return p == SUBTLE ? "subtle" : (p == AGGRESSIVE ? "aggressive" : "moderate");
+	switch (p) {
+	case SUBTLE: return "subtle";
+	case AGGRESSIVE: return "aggressive";
+	case EXPERIMENTAL: return "experimental";
+	default: return "moderate";
+	}
 }
 
 } // namespace
+
+const char *mutationPresetName(MutationPreset p) {
+	switch (p) {
+	case SUBTLE: return "Subtle";
+	case AGGRESSIVE: return "Aggressive";
+	case EXPERIMENTAL: return "Experimental";
+	default: return "Moderate";
+	}
+}
+
+const char *diversityPresetName(DiversityPreset p) {
+	static const char *names[DIVERSITY_PRESET_COUNT] = {"Off", "Related", "Balanced", "Diverse", "Strict", "Custom"};
+	return p >= 0 && p < DIVERSITY_PRESET_COUNT ? names[p] : "Custom";
+}
+
+void applyDiversityPreset(DiversityPreset p, qa::DiversitySettings *d) {
+	switch (p) {
+	case DIVERSITY_OFF: d->rejectNear = false; d->nearScore = 0.05; d->nearCorrelation = 0.98; d->sourceMaxScore = 0.0; break;
+	case DIVERSITY_RELATED: d->rejectNear = true; d->nearScore = 0.02; d->nearCorrelation = 0.995; d->sourceMaxScore = 0.35; break;
+	case DIVERSITY_BALANCED: d->rejectNear = true; d->nearScore = 0.05; d->nearCorrelation = 0.98; d->sourceMaxScore = 0.0; break;
+	case DIVERSITY_DIVERSE: d->rejectNear = true; d->nearScore = 0.10; d->nearCorrelation = 0.95; d->sourceMaxScore = 0.0; break;
+	case DIVERSITY_STRICT: d->rejectNear = true; d->nearScore = 0.18; d->nearCorrelation = 0.90; d->sourceMaxScore = 0.0; break;
+	default: break;
+	}
+}
+
+evo::Mutation bankMutation(const BankProfile &b) {
+	evo::Mutation m = preset(b.mutation);
+	if (b.customMutation) {
+		m.amplitude = b.custom[0];
+		m.phase = b.custom[1];
+		m.envelope = b.custom[2];
+		m.tilt = b.custom[3];
+		m.addRemove = b.custom[4];
+		m.formant = b.custom[5];
+		m.nonlinear = b.custom[6];
+		m.movement = b.custom[7];
+	}
+	if (b.movementOfMutation >= 0.f)
+		m.movement = b.movementOfMutation;
+	m.protectFundamental = b.protectFundamental;
+	m.protectedHarmonics = b.protectedHarmonics;
+	m.protectKeyframes = b.protectKeyframes;
+	m.gain = b.gain;
+	m.waves = WAVES;
+	m.bandwidth = b.bandwidth;
+	m.fundamentalFloor = b.fundamentalFloor;
+	return m;
+}
 
 const char *sourceModeName(SourceMode m) {
 	switch (m) {
@@ -285,11 +360,7 @@ std::vector<std::string> validate(const BankProfile &b, const snap::Library *lib
 			for (const snap::Issue &i : snap::validate(*s))
 				if (i.severity == snap::Issue::ERROR)
 					out.push_back(bank + "source: " + i.message);
-			evo::Mutation m = preset(b.mutation);
-			m.waves = WAVES;
-			m.bandwidth = b.bandwidth;
-			m.fundamentalFloor = b.fundamentalFloor;
-			m.protectFundamental = b.protectFundamental;
+			evo::Mutation m = bankMutation(b);
 			m.preservation = b.exactSource ? 1.f : b.preservation.lo;
 			for (const std::string &c : evo::conflicts(*s, m))
 				out.push_back(bank + c);
@@ -494,24 +565,12 @@ Candidate makeCandidate(const PackProfile &p, const SlotPlan &planIn, int attemp
 		c.error = "no source for this bank";
 		return c;
 	}
-	evo::Mutation m = preset(b.mutation);
-	if (b.customMutation) {
-		m.amplitude = b.custom[0];
-		m.phase = b.custom[1];
-		m.envelope = b.custom[2];
-		m.tilt = b.custom[3];
-		m.addRemove = b.custom[4];
-		m.formant = b.custom[5];
-		m.nonlinear = b.custom[6];
-		m.movement = b.custom[7];
-	}
+	evo::Mutation m = bankMutation(b);
 	float s = lerp(b.strength, plan.strength);
 	float *ops[7] = {&m.amplitude, &m.phase, &m.envelope, &m.tilt, &m.addRemove, &m.formant, &m.nonlinear};
 	for (float *o : ops)
 		*o = std::min(1.f, *o * s);
 	m.preservation = lerp(b.preservation, plan.preserve);
-	if (b.movementOfMutation >= 0.f)
-		m.movement = b.movementOfMutation;
 	if (plan.hybrid) {
 		m.hybrid = lerp(b.hybrid, plan.hybridAmount);
 		m.hybridType = plan.recipe;
@@ -523,10 +582,6 @@ Candidate makeCandidate(const PackProfile &p, const SlotPlan &planIn, int attemp
 		m.preservation = 1.f;
 		c.exactSource = true;
 	}
-	m.protectFundamental = b.protectFundamental;
-	m.waves = WAVES;
-	m.bandwidth = b.bandwidth;
-	m.fundamentalFloor = b.fundamentalFloor;
 	uint64_t seed = seeds::derive(p.masterSeed, seeds::MUTATION, PAK_VERSION, plan.bank, plan.slot, attempt, group);
 	m.seed = seed;
 	c.mutation = m;
@@ -608,6 +663,25 @@ Engine::Engine(const PackProfile &profile, const snap::Library *library, const C
 				retained_[b].push_back(qa::analyse(slot.samples));
 		}
 	}
+	// The reference for "stay close to the source": the source placed in a table unchanged, as exact-source mode
+	// would make it
+	for (int b = 0; b < BANKS; b++) {
+		const BankProfile &bp = profile.banks[b];
+		const snap::Snapshot *src = library ? library->get(bp.sourceId) : nullptr;
+		if (!generating[b] || !src || bp.diversity.sourceMaxScore <= 0.0 || bp.source == SYNTHESIS)
+			continue;
+		evo::Mutation m = bankMutation(bp);
+		m.amplitude = m.phase = m.envelope = m.tilt = m.addRemove = m.formant = m.nonlinear = 0.f;
+		m.hybrid = 0.f;
+		m.preservation = 1.f;
+		m.seed = 0;
+		evo::Result r;
+		std::vector<std::string> ignored;
+		if (evo::mutate(*src, m, &r, &ignored)) {
+			sourceRef_[b] = qa::analyse(r.table);
+			hasSourceRef_[b] = true;
+		}
+	}
 }
 
 bool Engine::finished() const {
@@ -622,13 +696,15 @@ double Engine::progress() const {
 }
 
 bool Engine::assess(const Job &job, Candidate &c, std::vector<std::string> &why, std::vector<qa::Finding> &warnings,
-	qa::Features &f, double &score) {
+	qa::Features &f, double &score, int &kinds) {
 	const BankProfile &b = profile_.banks[job.bank];
 	BankStats &bs = stats_.bank[job.bank];
 	score = 1e9;
+	kinds = 0;
 	if (!c.ok) {
 		why.push_back(c.error);
 		bs.invalid++;
+		kinds |= REJECT_INVALID;
 		return false;
 	}
 	f = qa::analyse(c.table);
@@ -648,8 +724,10 @@ bool Engine::assess(const Job &job, Candidate &c, std::vector<std::string> &why,
 		else
 			warnings.push_back(x);
 	}
-	if (!ok)
+	if (!ok) {
 		bs.invalid++;
+		kinds |= REJECT_QUALITY;
+	}
 	// Duplicates against the comparison set (see the class comment)
 	std::vector<const std::vector<qa::Features> *> sets = {&accepted_[job.bank], &retained_[job.bank]};
 	if (profile_.crossBankDiversity)
@@ -678,6 +756,7 @@ bool Engine::assess(const Job &job, Candidate &c, std::vector<std::string> &why,
 		bs.exactDuplicates++;
 		if (b.diversity.rejectExact && !c.exactSource) {
 			why.push_back("exact duplicate of another table");
+			kinds |= REJECT_EXACT;
 			ok = false;
 		}
 		else
@@ -690,10 +769,23 @@ bool Engine::assess(const Job &job, Candidate &c, std::vector<std::string> &why,
 			char t[100];
 			snprintf(t, sizeof(t), "near-duplicate (distance %.3f)", score);
 			why.push_back(t);
+			kinds |= REJECT_NEAR;
 			ok = false;
 		}
 		else
 			warnings.push_back(qa::Finding{qa::Finding::WARN, "near-duplicate", "close to another table (kept)"});
+	}
+	// Related variations: not too far from the source
+	if (c.fromSource && !c.exactSource && hasSourceRef_[job.bank] && b.diversity.sourceMaxScore > 0.0) {
+		qa::Similarity sim = qa::compare(f, sourceRef_[job.bank]);
+		if (!sim.exact && sim.score > b.diversity.sourceMaxScore) {
+			char t[120];
+			snprintf(t, sizeof(t), "too far from the source (distance %.3f, limit %.3f)", sim.score,
+				b.diversity.sourceMaxScore);
+			why.push_back(t);
+			kinds |= REJECT_SOURCE_DISTANCE;
+			ok = false;
+		}
 	}
 	return ok;
 }
@@ -717,7 +809,8 @@ bool Engine::step() {
 	std::vector<qa::Finding> warnings;
 	qa::Features f;
 	double score;
-	bool ok = assess(job, c, why, warnings, f, score);
+	int kinds = 0;
+	bool ok = assess(job, c, why, warnings, f, score, kinds);
 	bool advance = false;
 	if (ok) {
 		CardSlot &slot = staged_.slots[job.bank][job.slot];
@@ -746,9 +839,16 @@ bool Engine::step() {
 		for (size_t i = 0; i < why.size(); i++)
 			reason += (i ? "; " : "") + why[i];
 		out.rejections.push_back(reason);
-		// Keep the least bad candidate: fewest failed checks, then the most distinct
+		out.rejectionKinds.push_back(kinds);
+		// Keep the best structurally valid candidate (rejected only for similarity): fewest similarity reasons, then
+		// the most distinct. A candidate that failed a structural or signal check is never kept for acceptance.
+		bool structural = (kinds & REJECT_STRUCTURAL) != 0;
+		if (structural)
+			out.structuralFailures++;
+		else
+			out.similarityRejections++;
 		double badness = (double)why.size() * 10.0 - std::min(score, 1.0);
-		if (c.ok && (out.best.table.empty() || badness < out.bestScore)) {
+		if (c.ok && !structural && (out.best.table.empty() || badness < out.bestScore)) {
 			out.best = c;
 			out.bestScore = badness;
 		}
@@ -759,8 +859,9 @@ bool Engine::step() {
 			bs.failed++;
 			stats_.warnings.push_back(std::string("Bank ") + (char)('A' + job.bank) + " slot " +
 				std::to_string(job.slot + 1) + ": no candidate passed in " + std::to_string(attempt_ + 1) +
-				" attempt" + (attempt_ ? "s" : "") + " (last: " + reason + "). The slot is unchanged; its best "
-				"candidate can be accepted explicitly.");
+				" attempt" + (attempt_ ? "s" : "") + " (last: " + reason + "). The slot is unchanged" +
+				(out.best.table.empty() ? std::string("; no candidate was structurally valid.") :
+					std::string("; its best structurally valid candidate can be accepted explicitly.")));
 			advance = true;
 		}
 		else {
@@ -823,7 +924,7 @@ void Engine::diagnose(int bank, const qa::Features &f) {
 
 bool Engine::acceptBest(int bank, int slot) {
 	SlotOutcome &out = outcomes_[bank][slot];
-	if (out.status != SlotOutcome::FAILED || out.best.table.empty())
+	if (!out.canAcceptBest())
 		return false;
 	CardSlot &s = staged_.slots[bank][slot];
 	s.filled = true;
@@ -944,6 +1045,24 @@ static void writeBank(std::ostringstream &o, const BankProfile &b) {
 	snprintf(f, sizeof(f), "bandwidth %d\nnormalise %d\nfloor %g\nprotectFundamental %d\nvintage %d %g\n", b.bandwidth,
 		(int)b.normalise, b.fundamentalFloor, (int)b.protectFundamental, (int)b.vintage, b.vintageShare);
 	o << f;
+	// Milestone 5 settings: written only when they differ from the default, so profiles that don't use them stay
+	// exactly as Milestone 4 wrote them
+	if (!b.protectedHarmonics.empty()) {
+		o << "protectHarmonics";
+		for (int h : b.protectedHarmonics)
+			o << " " << h;
+		o << "\n";
+	}
+	if (b.protectKeyframes)
+		o << "protectKeyframes 1\n";
+	if (b.gain != evo::Mutation::SOURCE_LEVEL)
+		o << "gain " << (int)b.gain << "\n";
+	if (b.diversityPreset != DIVERSITY_BALANCED)
+		o << "diversityPreset " << (int)b.diversityPreset << "\n";
+	if (b.diversity.sourceMaxScore > 0.0) {
+		snprintf(f, sizeof(f), "sourceDistance %g\n", b.diversity.sourceMaxScore);
+		o << f;
+	}
 	o << "motions";
 	for (gen::Motion m : b.motions)
 		o << " " << (int)m;
@@ -1002,7 +1121,22 @@ static bool readBankLine(BankProfile &b, const std::string &key, std::istringstr
 	else if (key == "source") { in >> i; b.source = (SourceMode)std::max(0, std::min(i, (int)SOURCE_MODE_COUNT - 1)); }
 	else if (key == "sourceCount") in >> b.sourceCount;
 	else if (key == "exactSource") { in >> i; b.exactSource = i; }
-	else if (key == "mutation") { in >> i; b.mutation = (MutationPreset)std::max(0, std::min(i, 2)); }
+	else if (key == "mutation") { in >> i; b.mutation = (MutationPreset)std::max(0, std::min(i, (int)MUTATION_PRESET_COUNT - 1)); }
+	else if (key == "protectHarmonics") {
+		b.protectedHarmonics.clear();
+		while (in >> i) {
+			if (i < 1 || i > 127) {
+				*error = "protected harmonics must be 1 to 127";
+				return false;
+			}
+			b.protectedHarmonics.push_back(i);
+		}
+		return true;
+	}
+	else if (key == "protectKeyframes") { in >> i; b.protectKeyframes = i; }
+	else if (key == "gain") { in >> i; b.gain = (evo::Mutation::Gain)std::max(0, std::min(i, (int)evo::Mutation::NORMALISED)); }
+	else if (key == "diversityPreset") { in >> i; b.diversityPreset = (DiversityPreset)std::max(0, std::min(i, (int)DIVERSITY_PRESET_COUNT - 1)); }
+	else if (key == "sourceDistance") in >> b.diversity.sourceMaxScore;
 	else if (key == "customMutation") {
 		for (float &v : b.custom) {
 			in >> x;

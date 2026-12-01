@@ -7,12 +7,16 @@
 #include "quality.hpp"
 #include "wavpak.hpp"
 #include "wavpak_card.hpp"
+#include "wavpak_export.hpp"
+#include "wavpak_session.hpp"
 
 #include <math.h>
 #include <sndfile.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+
+#include <sys/stat.h>
 
 #include <string>
 #include <vector>
@@ -118,9 +122,90 @@ static void testAdapterAndProject() {
 	unlink(path.c_str());
 }
 
+/** Milestone 5: a complete 128-table WavPak through the exporter (fresh, backup, merge, cancel), validated file by
+file and re-imported; the session kept in the project, reopened and regenerated */
+static void testFullPackExport() {
+	pak::Session session;
+	session.profile = pak::jungleDnbVol1();
+	osiris::Card card;
+	for (int b = 0; b < 4; b++)
+		card.pack[b] = "TGJungle";
+	pak::CardImage live = cardImage(card);
+	bool all[4] = {true, true, true, true};
+	pak::Engine e(session.profile, &session.library, live, session.request(all));
+	while (e.step()) {
+	}
+	// Unresolved slots: the best structurally valid candidate, accepted explicitly, so the pack is complete
+	for (int b = 0; b < 4; b++)
+		for (int s = 0; s < 32; s++)
+			if (e.outcome(b, s).status == pak::SlotOutcome::FAILED)
+				e.acceptBest(b, s);
+	pak::Transaction t(live);
+	std::string error;
+	CHECK(t.commit(live, e.staged(), &error));
+	applyCardImage(live, card);
+	printf("export: %d tables generated (%d accepted after review)\n", card.filledCount(), e.stats().accepted);
+	CHECK(card.filledCount() == 128);
+
+	std::string root = tempPath("wavpak_export_test");
+	system(("rm -rf '" + root + "'").c_str());
+	mkdir(root.c_str(), 0755);
+	osiris::ExportOptions options;
+	osiris::ExportResult r = osiris::exportCard(card, root, options);
+	CHECK(r.ok && r.written == 128 && r.backupPath.empty());
+	ExportCheck c = checkExport(card, r.osirisPath);
+	printf("export: fresh: %s\n", c.summary().c_str());
+	for (const std::string &p : c.problems)
+		printf("  %s\n", p.c_str());
+	CHECK(c.ok && c.files == 128 && c.perBank[0] == 32 && c.perBank[3] == 32);
+
+	// Cancel: an Osiris folder exists, nothing is touched
+	osiris::Card other = card;
+	other.slots[0][0].samples.assign(32 * 256, 0.25f);
+	options.existing = osiris::ExportOptions::CANCEL;
+	r = osiris::exportCard(other, root, options);
+	CHECK(r.cancelled && checkExport(card, r.osirisPath).ok);
+	// Backup: the old folder is renamed, the new one is complete
+	options.existing = osiris::ExportOptions::BACKUP;
+	r = osiris::exportCard(other, root, options);
+	CHECK(r.ok && !r.backupPath.empty() && checkExport(other, r.osirisPath).ok && checkExport(card, r.backupPath).ok);
+	// Merge: files in the bank folders that clash with a slot number are moved aside, then the card is written
+	FILE *stray = fopen((r.osirisPath + "/B/Old_5.wav").c_str(), "wb");
+	if (stray)
+		fclose(stray);
+	options.existing = osiris::ExportOptions::MERGE;
+	r = osiris::exportCard(card, root, options);
+	ExportCheck merged = checkExport(card, r.osirisPath);
+	bool strayMoved = false;
+	for (const std::string &m : r.moved)
+		strayMoved = strayMoved || m == "B/Old_5.wav";
+	// Every file numbered like a new slot (the previous export's 128 and the stray) goes to the backup folder
+	CHECK(r.ok && strayMoved && r.moved.size() == 129 && !r.backupPath.empty() && merged.ok);
+	printf("export: cancel, backup and merge checked (merge moved %zu files aside)\n", r.moved.size());
+	system(("rm -rf '" + root + "'").c_str());
+
+	// The session in the project: reopen and regenerate gives the same card
+	card.wavpak = pak::saveSession(session);
+	std::string path = tempPath("wavpak_session_test.osiriscard");
+	CHECK(osiris::saveProject(card, path, error));
+	osiris::Card reopened;
+	CHECK(osiris::loadProject(reopened, path, error) && reopened.wavpak == card.wavpak);
+	pak::Session back;
+	CHECK(pak::loadSession(reopened.wavpak, &back, &error));
+	pak::Engine again(back.profile, &back.library, cardImage(osiris::Card()), back.request(all));
+	while (again.step()) {
+	}
+	pak::Engine first(session.profile, &session.library, cardImage(osiris::Card()), session.request(all));
+	while (first.step()) {
+	}
+	CHECK(again.staged().fingerprint() == first.staged().fingerprint());
+	unlink(path.c_str());
+}
+
 int main() {
 	testExportPcm();
 	testAdapterAndProject();
+	testFullPackExport();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

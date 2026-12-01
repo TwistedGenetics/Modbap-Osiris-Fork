@@ -58,7 +58,18 @@ enum SourceMode {
 };
 const char *sourceModeName(SourceMode m);
 
-enum MutationPreset { SUBTLE, MODERATE, AGGRESSIVE };
+enum MutationPreset { SUBTLE, MODERATE, AGGRESSIVE, EXPERIMENTAL, MUTATION_PRESET_COUNT };
+const char *mutationPresetName(MutationPreset p);
+
+/** Diversity presets (Milestone 5): starting points for a bank's near-duplicate settings. They set `nearScore`,
+`nearCorrelation`, `rejectNear` and `sourceMaxScore` only: exact-duplicate rejection is its own setting and no preset
+changes it. The values are in ALGORITHMS.md section 16; CUSTOM leaves the settings as the user set them. Nothing
+relaxes a threshold on its own: an unresolved slot stays unresolved until the user decides. */
+enum DiversityPreset { DIVERSITY_OFF, DIVERSITY_RELATED, DIVERSITY_BALANCED, DIVERSITY_DIVERSE, DIVERSITY_STRICT,
+	DIVERSITY_CUSTOM, DIVERSITY_PRESET_COUNT };
+const char *diversityPresetName(DiversityPreset p);
+/** Applies a preset's values to `d` (CUSTOM changes nothing) */
+void applyDiversityPreset(DiversityPreset p, qa::DiversitySettings *d);
 
 struct BankProfile {
 	std::string name = "Bank";
@@ -74,6 +85,7 @@ struct BankProfile {
 	int sourceCount = 0;       // MIXED: slots from the source
 	bool exactSource = false;  // source slots copy the source (preservation 1, nothing mutated)
 	MutationPreset mutation = MODERATE;
+	DiversityPreset diversityPreset = DIVERSITY_BALANCED; // what the UI shows; `diversity` holds the values used
 	/** Individual operation strengths instead of the preset (review response 05, M3-4): amplitude, phase, envelope,
 	tilt, add/remove, formant, nonlinear and movement, as in evo::Mutation. `strength` still scales them per slot. */
 	bool customMutation = false;
@@ -87,6 +99,9 @@ struct BankProfile {
 	gen::Normalise normalise = gen::NORM_WAVE_PEAK;
 	float fundamentalFloor = 0.f;
 	bool protectFundamental = true; // source slots: the fundamental is kept; bass synthesis: its phase must stay put
+	std::vector<int> protectedHarmonics; // source slots: more harmonics kept exactly as in the source (2..127)
+	bool protectKeyframes = false;       // source slots: the snapshot's keyframe-marked waves are copied exactly
+	evo::Mutation::Gain gain = evo::Mutation::SOURCE_LEVEL; // source slots: how the result's level is set
 	gen::Vintage vintage = gen::VINTAGE_OFF;
 	float vintageShare = 0.f;       // fraction of the bank's tables that get `vintage` (stratified)
 	std::vector<gen::Motion> motions; // motions to spread over the bank; empty: every recipe's own default
@@ -134,6 +149,10 @@ struct SlotPlan {
 	bool motionSet = false;
 	gen::Vintage vintage = gen::VINTAGE_OFF;
 };
+
+/** The mutation settings a bank's source slots start from (preset or custom operations, protection, gain,
+bandwidth), before each slot's strength, preservation and hybrid amount are applied */
+evo::Mutation bankMutation(const BankProfile &b);
 
 /** The plan for a whole bank (one entry per table, in slot order). Depends only on the bank's profile, the master seed
 and the bank number. */
@@ -206,14 +225,39 @@ struct Stats {
 	std::vector<double> nearestScores;  // diagnostic distribution: every generated table's nearest neighbour (any bank)
 };
 
+/** Why a candidate was rejected (a bit set: one candidate can fail for several reasons) */
+enum Rejection {
+	REJECT_INVALID = 1,         // structural: the candidate couldn't be made (a refused mutation, a bad source)
+	REJECT_QUALITY = 2,         // signal: a quality check failed (DC, continuity, bandwidth, level steps...)
+	REJECT_EXACT = 4,           // similarity: an exact duplicate (exported PCM) of a compared table
+	REJECT_NEAR = 8,            // similarity: a near-duplicate of a compared table
+	REJECT_SOURCE_DISTANCE = 16 // similarity: further from the bank's source than the bank allows
+};
+static const int REJECT_STRUCTURAL = REJECT_INVALID | REJECT_QUALITY;
+static const int REJECT_SIMILARITY = REJECT_EXACT | REJECT_NEAR | REJECT_SOURCE_DISTANCE;
+
 /** What happened to one slot */
 struct SlotOutcome {
 	enum Status { UNTOUCHED, PENDING, ACCEPTED, FAILED } status = UNTOUCHED;
 	int attempts = 0;
 	std::vector<std::string> rejections; // why each rejected candidate was rejected
+	std::vector<int> rejectionKinds;     // Rejection bits, one per entry of `rejections`
+	int structuralFailures = 0;          // candidates that failed a structural or signal check
+	int similarityRejections = 0;        // structurally valid candidates rejected only for similarity
 	std::vector<qa::Finding> warnings;
-	Candidate best;                       // FAILED: the least bad candidate, for the user to accept explicitly
+	/** FAILED: the best structurally valid candidate (it passed every quality check and was rejected only for
+	similarity), for the user to accept explicitly. Empty if every candidate failed a structural or signal check:
+	invalid audio is never offered. */
+	Candidate best;
 	double bestScore = 1e9;
+	/** Kinds of failure seen (Rejection bits, ORed) */
+	int kinds() const {
+		int k = 0;
+		for (int x : rejectionKinds)
+			k |= x;
+		return k;
+	}
+	bool canAcceptBest() const { return status == FAILED && !best.table.empty(); }
 };
 
 /** Generates into a staged copy of a card, a candidate at a time, so a UI can run it in slices (step() or runFor())
@@ -249,8 +293,11 @@ public:
 	/** The staged card: the current card with accepted tables in place */
 	const CardImage &staged() const { return staged_; }
 	const SlotOutcome &outcome(int bank, int slot) const { return outcomes_[bank][slot]; }
-	/** Puts a failed slot's best candidate into the staged card anyway (the user's decision) */
+	/** Puts a failed slot's best structurally valid candidate into the staged card anyway (the user's decision).
+	False if the slot has none: a candidate that failed a structural or signal check is never accepted. */
 	bool acceptBest(int bank, int slot);
+	const Request &request() const { return request_; }
+	const PackProfile &profile() const { return profile_; }
 	/** Final statistics (complete once finished) */
 	const Stats &stats() const { return stats_; }
 
@@ -276,8 +323,11 @@ private:
 	std::vector<std::pair<int, qa::Features>> generated_; // every accepted table, for the diagnostics
 	std::vector<double> nearest_, nearestSame_;          // running nearest-neighbour distances, per generated table
 
+	bool hasSourceRef_[BANKS] = {false, false, false, false};
+	qa::Features sourceRef_[BANKS]; // the bank's source placed in a table unchanged (for sourceMaxScore)
+
 	bool assess(const Job &job, Candidate &c, std::vector<std::string> &why, std::vector<qa::Finding> &warnings,
-		qa::Features &features, double &score);
+		qa::Features &features, double &score, int &kinds);
 	/** Diagnostics for a newly accepted table: its distance to every table accepted before (any bank), updated both
 	ways, so no step has to compare everything at the end */
 	void diagnose(int bank, const qa::Features &f);

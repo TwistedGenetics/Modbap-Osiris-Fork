@@ -114,6 +114,8 @@ public:
 	static const int BANKS = 4;
 	/** Adds a snapshot; returns its id (never 0) */
 	int add(const Snapshot &s);
+	/** Adds a snapshot under a given id (reopening a saved session). False if the id is 0 or taken. */
+	bool restore(int id, const Snapshot &s);
 	/** Replaces snapshot `id` (after refresh()); banks using it keep using it. False if there's no such id. */
 	bool replace(int id, const Snapshot &s);
 	bool remove(int id);

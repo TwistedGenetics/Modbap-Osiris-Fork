@@ -368,10 +368,26 @@ static void testDuplicatesAndRetries() {
 	CHECK(f.stats().bank[0].failed == 8 && f.stats().bank[0].candidates == 24 && f.stats().bank[0].accepted == 0);
 	CHECK(sameBank(f.staged(), card, 0));
 	CHECK(!f.stats().warnings.empty());
+	// Milestone 5: a candidate that failed a signal check is never offered: nothing to accept
 	pak::Engine g(impossible, nullptr, card, onlyA);
 	run(g);
-	CHECK(g.acceptBest(0, 3) && g.staged().slots[0][3].provenance.find("user-override") != std::string::npos);
-	CHECK(g.stats().accepted == 1 && g.stats().failed == 7);
+	CHECK(!g.outcome(0, 3).canAcceptBest() && !g.acceptBest(0, 3) && sameBank(g.staged(), card, 0));
+	CHECK(g.outcome(0, 3).structuralFailures == 3 && g.outcome(0, 3).similarityRejections == 0 &&
+		g.outcome(0, 3).kinds() == pak::REJECT_QUALITY);
+	CHECK(g.stats().accepted == 0 && g.stats().failed == 8);
+	// A slot rejected only for similarity keeps its best structurally valid candidate, which the user can accept
+	pak::PackProfile similar = smallPack();
+	similar.banks[0].diversity.nearScore = 100.0; // everything counts as near
+	similar.banks[0].diversity.nearCorrelation = -2.0;
+	similar.banks[0].maxAttempts = 2;
+	pak::Engine sim(similar, nullptr, empty, onlyA);
+	run(sim);
+	const pak::SlotOutcome &o3 = sim.outcome(0, 3);
+	CHECK(sim.outcome(0, 0).status == pak::SlotOutcome::ACCEPTED && o3.status == pak::SlotOutcome::FAILED);
+	CHECK(o3.kinds() == pak::REJECT_NEAR && o3.similarityRejections == 2 && o3.structuralFailures == 0 &&
+		o3.canAcceptBest());
+	CHECK(sim.acceptBest(0, 3) && sim.staged().slots[0][3].provenance.find("user-override") != std::string::npos);
+	CHECK(sim.stats().accepted == 2 && sim.stats().failed == 6);
 
 	// Near-duplicate diagnostics: every generated table's nearest neighbour is reported; identical banks are flagged
 	snap::Library lib;
@@ -541,6 +557,88 @@ static void testProfiles() {
 	CHECK(!pak::loadProfile(text.substr(0, text.size() - 4), &back, &error));
 }
 
+/** Milestone 5: the new bank settings reach the mutation engine; presets; staying close to the source */
+static void testMilestone5() {
+	snap::Library lib;
+	int id = lib.add(sawSource("Saw", 3, 8.0));
+	pak::PackProfile p = smallPack();
+	pak::Request onlyA;
+	onlyA.banks[1] = onlyA.banks[2] = onlyA.banks[3] = false;
+	pak::CardImage empty;
+	pak::BankProfile &a = p.banks[0];
+	a.source = pak::SOURCE;
+	a.sourceId = id;
+	a.tables = 4;
+	pak::Engine base(p, &lib, empty, onlyA);
+	run(base);
+	// Each setting changes the tables (a control that changes nothing would be decorative)
+	auto differs = [&](void (*change)(pak::BankProfile &)) {
+		pak::PackProfile q = p;
+		change(q.banks[0]);
+		pak::Engine e(q, &lib, empty, onlyA);
+		run(e);
+		return e.problems().empty() && !sameBank(e.staged(), base.staged(), 0);
+	};
+	CHECK(differs([](pak::BankProfile &b) { b.mutation = pak::EXPERIMENTAL; }));
+	CHECK(differs([](pak::BankProfile &b) { b.protectedHarmonics = {2, 3, 4, 5}; }));
+	CHECK(differs([](pak::BankProfile &b) { b.gain = evo::Mutation::NORMALISED; }));
+	CHECK(differs([](pak::BankProfile &b) { b.protectFundamental = false; }));
+	CHECK(differs([](pak::BankProfile &b) { b.bandwidth = 24; b.preservation = {0.f, 0.f}; }));
+	CHECK(pak::bankMutation(p.banks[0]).gain == evo::Mutation::SOURCE_LEVEL);
+	pak::BankProfile e = p.banks[0];
+	e.mutation = pak::EXPERIMENTAL;
+	e.protectedHarmonics = {3, 7};
+	e.protectKeyframes = true;
+	e.gain = evo::Mutation::SOURCE_PEAK;
+	evo::Mutation m = pak::bankMutation(e);
+	CHECK(m.protectedHarmonics.size() == 2 && m.protectKeyframes && m.gain == evo::Mutation::SOURCE_PEAK &&
+		m.nonlinear > evo::aggressive().nonlinear);
+	// Diversity presets set near-duplicate settings only; exact-duplicate rejection is separate
+	qa::DiversitySettings d;
+	d.rejectExact = false;
+	pak::applyDiversityPreset(pak::DIVERSITY_STRICT, &d);
+	CHECK(!d.rejectExact && d.rejectNear && d.nearScore > 0.1);
+	pak::applyDiversityPreset(pak::DIVERSITY_OFF, &d);
+	CHECK(!d.rejectExact && !d.rejectNear);
+	pak::applyDiversityPreset(pak::DIVERSITY_RELATED, &d);
+	CHECK(d.sourceMaxScore > 0.0 && d.nearScore < 0.05);
+	qa::DiversitySettings before = d;
+	pak::applyDiversityPreset(pak::DIVERSITY_CUSTOM, &d);
+	CHECK(d.nearScore == before.nearScore && d.sourceMaxScore == before.sourceMaxScore);
+	// Staying close to the source: a tiny limit rejects every aggressive candidate, as a similarity rejection
+	pak::PackProfile far = p;
+	far.banks[0].mutation = pak::AGGRESSIVE;
+	far.banks[0].diversity.sourceMaxScore = 1e-4;
+	far.banks[0].maxAttempts = 2;
+	pak::Engine fe(far, &lib, empty, onlyA);
+	run(fe);
+	CHECK(fe.stats().bank[0].failed == 4 && fe.outcome(0, 0).kinds() == pak::REJECT_SOURCE_DISTANCE &&
+		fe.outcome(0, 0).canAcceptBest());
+	CHECK(fe.outcome(0, 0).rejections[0].find("too far from the source") != std::string::npos);
+	// ... and a generous one changes nothing
+	pak::PackProfile near = p;
+	near.banks[0].diversity.sourceMaxScore = 100.0;
+	pak::Engine ne(near, &lib, empty, onlyA);
+	run(ne);
+	CHECK(sameBank(ne.staged(), base.staged(), 0));
+	// Profiles: the new settings survive saving; a profile without them is written exactly as before
+	pak::PackProfile r = pak::jungleDnbVol1();
+	std::string plain = pak::saveProfile(r);
+	CHECK(plain.find("protectHarmonics") == std::string::npos && plain.find("diversityPreset") == std::string::npos &&
+		plain.find("gain") == std::string::npos);
+	r.banks[1] = e;
+	r.banks[1].diversityPreset = pak::DIVERSITY_RELATED;
+	pak::applyDiversityPreset(pak::DIVERSITY_RELATED, &r.banks[1].diversity);
+	pak::PackProfile back;
+	std::string error;
+	CHECK(pak::loadProfile(pak::saveProfile(r), &back, &error));
+	const pak::BankProfile &bb = back.banks[1];
+	CHECK(bb.mutation == pak::EXPERIMENTAL && bb.protectedHarmonics == e.protectedHarmonics && bb.protectKeyframes &&
+		bb.gain == evo::Mutation::SOURCE_PEAK && bb.diversityPreset == pak::DIVERSITY_RELATED &&
+		bb.diversity.sourceMaxScore == r.banks[1].diversity.sourceMaxScore && pak::saveProfile(back) == pak::saveProfile(r));
+	printf("milestone 5: settings reach the DSP, presets, source distance (%s)\n", fe.outcome(0, 0).rejections[0].c_str());
+}
+
 int main() {
 	testDefaultProfile();
 	testWeighted();
@@ -550,6 +648,7 @@ int main() {
 	testProtectionAndTransactions();
 	testQualityChecks();
 	testProfiles();
+	testMilestone5();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }
