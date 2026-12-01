@@ -1,0 +1,11 @@
+{
+ "package": "fixtures-macos",
+ "generated_on": "macos-arm64",
+ "fixtures": 522,
+ "negative_controls": 13,
+ "negative_controls_detected": 13,
+ "pairs": 27,
+ "packs": 3,
+ "failures": [],
+ "cross_platform": null
+}

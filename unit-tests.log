@@ -1,0 +1,137 @@
+c++ -std=c++11 -Wall -Wextra -O1 -Isrc -o build/card_test tests/card_test.cpp src/osiriscard.cpp
+cc -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2  -c -o build/pffft_test.o ext/pffft/pffft.c
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -ffast-math -fno-finite-math-only -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/process_test tests/process_test.cpp src/wtprocess.cpp src/wave.cpp src/math.cpp build/pffft_test.o  -mmacosx-version-min=11.0 -stdlib=libc++ -lpthread -framework Cocoa -framework OpenGL -framework IOKit -framework CoreVideo -L/opt/homebrew/lib -lSDL2 -lsamplerate -lsndfile -ljansson -lcurl
+src/math.cpp:49:10: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+   49 |         float x[len * oversample];
+      |                 ^~~~~~~~~~~~~~~~
+src/math.cpp:49:10: note: function parameter 'len' with unknown value cannot be used in a constant expression
+src/math.cpp:48:56: note: declared here
+   48 | void cyclicOversample(const float *in, float *out, int len, int oversample) {
+      |                                                        ^
+src/math.cpp:55:12: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+   55 |         float fft[len * oversample];
+      |                   ^~~~~~~~~~~~~~~~
+src/math.cpp:55:12: note: function parameter 'len' with unknown value cannot be used in a constant expression
+src/math.cpp:48:56: note: declared here
+   48 | void cyclicOversample(const float *in, float *out, int len, int oversample) {
+      |                                                        ^
+2 warnings generated.
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -ffast-math -fno-finite-math-only -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/morph_test tests/morph_test.cpp src/wtprocess.cpp src/generator.cpp src/seeds.cpp src/keyframes.cpp src/wave.cpp src/math.cpp src/bank.cpp src/history.cpp src/snapshot.cpp src/snapshot_editor.cpp src/mutation.cpp build/pffft_test.o  -mmacosx-version-min=11.0 -stdlib=libc++ -lpthread -framework Cocoa -framework OpenGL -framework IOKit -framework CoreVideo -L/opt/homebrew/lib -lSDL2 -lsamplerate -lsndfile -ljansson -lcurl
+src/math.cpp:49:10: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+   49 |         float x[len * oversample];
+      |                 ^~~~~~~~~~~~~~~~
+src/math.cpp:49:10: note: function parameter 'len' with unknown value cannot be used in a constant expression
+src/math.cpp:48:56: note: declared here
+   48 | void cyclicOversample(const float *in, float *out, int len, int oversample) {
+      |                                                        ^
+src/math.cpp:55:12: warning: variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]
+   55 |         float fft[len * oversample];
+      |                   ^~~~~~~~~~~~~~~~
+src/math.cpp:55:12: note: function parameter 'len' with unknown value cannot be used in a constant expression
+src/math.cpp:48:56: note: declared here
+   48 | void cyclicOversample(const float *in, float *out, int len, int oversample) {
+      |                                                        ^
+2 warnings generated.
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/wavpak_test tests/wavpak_test.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/pffft_test.o
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/source_test tests/source_test.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/pffft_test.o
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/wavpak_engine_test tests/wavpak_engine_test.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/pffft_test.o
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/session_test tests/session_test.cpp src/wavpak_session.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/pffft_test.o
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/library_test tests/library_test.cpp src/wavpak_library.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/pffft_test.o
+c++ -Wall -Wextra -Wno-unused-parameter -g -Wno-unused -O3 -DVERSION=1.1 -DPFFFT_SIMD_DISABLE -I. -Iext -Iext/imgui -Idep/include -Idep/include/SDL2 -DARCH_MAC -DGL_SILENCE_DEPRECATION -mmacosx-version-min=11.0 -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 -std=c++11 -stdlib=libc++ -Isrc -o build/pcm_test tests/pcm_test.cpp src/cardio.cpp src/osiriscard.cpp src/wavpak_card.cpp src/wavpak_export.cpp src/wavpak_session.cpp src/wavpak.cpp src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp build/pffft_test.o  -mmacosx-version-min=11.0 -stdlib=libc++ -lpthread -framework Cocoa -framework OpenGL -framework IOKit -framework CoreVideo -L/opt/homebrew/lib -lSDL2 -lsamplerate -lsndfile -ljansson -lcurl
+./build/card_test
+1617 checks, 0 failed
+./build/process_test
+68 checks, 0 failed
+./build/morph_test
+Sub       ok    nyquist 5.8e-09  dc 7.5e-09  peak err 6.0e-08  min rms 0.518  loop/max step 1.17  fundamental 2.21x louder, phase drift 0.0e+00
+Reese     ok    nyquist 1.1e-08  dc 1.1e-08  peak err 6.0e-08  min rms 0.463  loop/max step 1.33  fundamental 1.55x louder, phase drift 0.0e+00
+Neuro     ok    nyquist 8.9e-09  dc 1.0e-08  peak err 6.0e-08  min rms 0.239  loop/max step 1.26  fundamental 1.30x louder, phase drift 0.0e+00
+Wobble    ok    nyquist 7.7e-09  dc 5.6e-09  peak err 6.0e-08  min rms 0.186  loop/max step 1.09  fundamental 1.30x louder, phase drift 1.2e-07
+Hoover    ok    nyquist 9.1e-09  dc 1.0e-08  peak err 6.0e-08  min rms 0.179  loop/max step 1.13
+Stab      ok    nyquist 5.8e-09  dc 7.3e-09  peak err 6.0e-08  min rms 0.414  loop/max step 1.09
+Acid      ok    nyquist 5.9e-09  dc 6.5e-09  peak err 6.0e-08  min rms 0.245  loop/max step 1.10
+Warm      ok    nyquist 6.5e-09  dc 6.8e-09  peak err 6.0e-08  min rms 0.374  loop/max step 1.19
+Glassy    ok    nyquist 8.6e-09  dc 9.1e-09  peak err 6.0e-08  min rms 0.232  loop/max step 1.18
+Evolving  ok    nyquist 7.2e-09  dc 7.0e-09  peak err 6.0e-08  min rms 0.245  loop/max step 1.13
+Talking   ok    nyquist 7.3e-09  dc 1.0e-08  peak err 6.0e-08  min rms 0.271  loop/max step 1.41  fundamental 1.30x louder, phase drift 0.0e+00
+Bell      ok    nyquist 1.1e-08  dc 1.5e-08  peak err 6.0e-08  min rms 0.327  loop/max step 1.02
+Pluck     ok    nyquist 6.6e-09  dc 6.4e-09  peak err 6.0e-08  min rms 0.245  loop/max step 1.06
+Sync      ok    nyquist 1.4e-08  dc 1.5e-08  peak err 6.0e-08  min rms 0.236  loop/max step 1.00
+Fold      ok    nyquist 8.7e-09  dc 8.3e-09  peak err 6.0e-08  min rms 0.284  loop/max step 1.13
+Choir     ok    nyquist 7.7e-09  dc 6.6e-09  peak err 6.0e-08  min rms 0.239  loop/max step 1.05
+Strings   ok    nyquist 6.1e-09  dc 8.5e-09  peak err 6.0e-08  min rms 0.296  loop/max step 1.09
+2040 generated tables checked
+mutation changes a table 0.227 on average, a new seed 0.918
+vintage S950    ok    dc 2.2e-08  min rms 0.220  loop/max step 0.00  fundamental 1.30x
+vintage SP1200  ok    dc 1.7e-08  min rms 0.215  loop/max step 0.00  fundamental 1.30x
+vintage Crush   ok    dc 1.9e-08  min rms 0.289  loop/max step 0.00  fundamental 1.21x
+2507 checks, 0 failed
+./build/wavpak_test
+seeds: 696320 derived seeds, all distinct
+seeds: one master bit flipped -> 32.00 output bits flip on average (range 16-49, 128000 trials)
+phase rule: discontinuity at -(pi - 1e-04): step 3.141693 just below, -3.141493 just above
+harmonic rule: level swept 1e-8 to 1, largest change between neighbouring levels 9.21e-05
+phase rule: nudged ties at t = 0.5, max difference between the two nudges: new rule 3.22e-06, legacy 3.83e+00
+versions: Neuro seed 427, version 1 vs 2 max difference 1.141
+versions: tie nudged +-1e-5 samples, sweep, spectral                                version 2 2.0e-06, version 1 1.9e+00
+versions: tie nudged +-1e-5 samples, sweep, crossfade (thin, redone spectrally)     version 2 2.0e-06, version 1 1.9e+00
+versions: tie nudged +-1e-5 samples, ping-pong, spectral                            version 2 2.0e-06, version 1 1.9e+00
+versions: tie nudged +-1e-5 samples, random walk, spectral                          version 2 2.0e-06, version 1 1.9e+00
+versions: tie nudged +-1e-5 samples, ping-pong, crossfade (thin, redone spectrally) version 2 2.6e-06, version 1 1.9e+00
+grit: Hoover  grit 0 against 1, version 1 0.000, version 2 3.173
+grit: Stab    grit 0 against 1, version 1 0.058, version 2 1.238
+grit: Glassy  grit 0 against 1, version 1 0.000, version 2 4.743
+grit: version 2, grit 0 against 1e-4, largest sample difference over every recipe 2.50e-04
+sync: closed form against 2^16-point integration, worst coefficient difference saw 3.6e-05, square 6.7e-05, triangle 6.0e-09
+sync: grit step across 0.5 against the steps beside it, worst of 24 seeds: version 1 1900000x, version 2 1.1x
+bandwidth: profiles 16/32/64, every recipe, worst energy above the limit -136.8 dB
+normalise: Table peak   loudest sample 0.9500, largest gain step between neighbours 0.000 dB
+normalise: Smoothed RMS loudest sample 0.9500, largest gain step between neighbours 0.500 dB
+normalise: Fundamental  loudest sample 0.9500, largest gain step between neighbours 0.500 dB
+normalise: Fold RMS spread across the table: recipe's own levels 6.58 dB, wave peak 6.78 dB, smoothed RMS 5.83 dB
+fundamental floor 0.35: lowest share over the bass recipes 0.3500; floor 1e-4 against off, largest sample difference 0.00e+00
+129 checks, 0 failed
+./build/source_test
+snapshot: fingerprint of a one-wave ramp 1dddcc269c179e5c
+preservation: 0% shape distance from the source up to 2.47; 50% at wave 6 0.70 of 0%'s; max sample difference at 99.9% 6.7e-03, at 99.99% 6.7e-04
+gain: source peak, largest peak difference from the source 0.0e+00
+gain: source level, peak 0.9474 against the source's 0.9474; fundamental against the source -0.22 to -0.22 dB; Levels lowered by 0.2 dB to stay within the source's peak; protected harmonics are that much lower than the source's (on every changed wave alike)
+protection: RMS against the source within 0.000 dB; protected harmonics 1, 3, 5 within 3.3e-09 in level, 2.3e-08 rad in phase
+protection: keyframe at wave 11 exact; its neighbour's shape distance 0.148, a free wave's 0.529
+conflicts: bandwidth 24 at preservation 0, energy above it -149.8 dB
+continuity: subtle     neighbouring waves: shape distance up to 0.044 (per-frame random: 0.416), loud harmonics' phase step up to 0.097 rad, largest complex harmonic step 0.006 of the loudest, fundamental level step up to 0.02 dB
+continuity: moderate   neighbouring waves: shape distance up to 0.407 (per-frame random: 1.672), loud harmonics' phase step up to 0.222 rad, largest complex harmonic step 0.172 of the loudest, fundamental level step up to 0.02 dB
+continuity: aggressive neighbouring waves: shape distance up to 1.645 (per-frame random: 3.965), loud harmonics' phase step up to 2.936 rad, largest complex harmonic step 0.727 of the loudest, fundamental level step up to 0.02 dB
+operations: all off, preservation 0 against 1, max sample difference 3.7e-09
+operations: amplitude  alone at 0.7, max sample change 0.337
+operations: phase      alone at 0.7, max sample change 0.929
+operations: envelope   alone at 0.7, max sample change 0.320
+operations: tilt       alone at 0.7, max sample change 0.337
+operations: add/remove alone at 0.7, max sample change 0.377
+operations: formant    alone at 0.7, max sample change 0.391
+operations: nonlinear  alone at 0.7, max sample change 1.791
+operations: hybrid     alone at 0.7, max sample change 0.964
+hybrid: full, moving: shape distance from the source at the start 0.000, at the end 0.903
+123 checks, 0 failed
+./build/wavpak_engine_test
+profiles: 24 of 24 starting profiles valid
+determinism: small pack 32 tables, 35 candidates, 32 accepted, 0 failed
+sources: one source, 32 of 32 tables from it (33 candidates, 0 failed)
+sources: four sources: A 8 mutation, B 8 hybrid, C 3 mutation + 5 synthesis, D 2 exact
+duplicates: A1 again, attempts 3, first rejection: attempt 1: exact duplicate of another table
+quality: Hoover against Choir: spectral 1.361, aligned correlation 0.154, score 0.867
+milestone 5: settings reach the DSP, presets, source distance (attempt 1: too far from the source (distance 0.246, limit 0.000))
+108 checks, 0 failed
+./build/session_test
+session: 22 of 22 tables regenerated identically after reopening (13417 bytes of session text)
+session: retries: 7 slots retried stronger, 7 best candidates accepted; 31 of 31 recorded tables reproduced exactly after reopening
+23 checks, 0 failed
+./build/library_test
+library: 2 bank profiles and 1 pack presets in /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/T//wavpak_library_test/nested/WavPak Profiles
+29 checks, 0 failed
+./build/pcm_test
+pcm: 0 of 8192 samples differ between the exporter and qa::toPcm (libsndfile-1.2.2)
+export: 128 tables generated (128 accepted after review)
+export: fresh: PASS: 128 files (A 32, B 32, C 32, D 32); format errors 0, sample errors 0, name errors 0, missing 0, unexpected 0, re-import errors 0
+export: cancel, backup and merge checked (merge moved 129 files aside)
+26 checks, 0 failed

@@ -1,0 +1,62 @@
+build11-app-flags vs current-app-flags, clean tables: 680 tables, 6127616 samples
+Errors on the exported 16-bit samples; spectral error = largest harmonic-level difference, dB re full scale
+recipe     tables identical   max LSB    RMS LSB spectral dB   samples >1     tables >1
+Sub            40        40         0      0.000        -inf            0             0
+Reese          40        40         0      0.000        -inf            0             0
+Neuro          40        40         0      0.000        -inf            0             0
+Wobble         40        40         0      0.000        -inf            0             0
+Hoover         40        40         0      0.000        -inf            0             0
+Stab           40        40         0      0.000        -inf            0             0
+Acid           40        40         0      0.000        -inf            0             0
+Warm           40        40         0      0.000        -inf            0             0
+Glassy         40        40         0      0.000        -inf            0             0
+Evolving       40        40         0      0.000        -inf            0             0
+Talking        40        40         0      0.000        -inf            0             0
+Bell           40        40         0      0.000        -inf            0             0
+Pluck          40        40         0      0.000        -inf            0             0
+Sync           40        40         0      0.000        -inf            0             0
+Fold           40        40         0      0.000        -inf            0             0
+Choir          40        40         0      0.000        -inf            0             0
+Strings        40        40         0      0.000        -inf            0             0
+total: 680 of 680 tables identical; 0 samples outside +-1 step(s) in 0 tables
+largest differences:
+  Wobble/9999/waves64                max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/stepped                max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/source                 max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/randomwalk             max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/pingpong               max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/otherMorph             max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/mutated                max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/max                    max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+
+build11-app-flags vs current-app-flags, vintage tables (quantised on purpose): 204 tables, 1671168 samples
+Errors on the exported 16-bit samples; spectral error = largest harmonic-level difference, dB re full scale
+recipe     tables identical   max LSB    RMS LSB spectral dB   samples >1     tables >1
+Sub            12        12         0      0.000        -inf            0             0
+Reese          12        12         0      0.000        -inf            0             0
+Neuro          12        12         0      0.000        -inf            0             0
+Wobble         12        12         0      0.000        -inf            0             0
+Hoover         12        12         0      0.000        -inf            0             0
+Stab           12        12         0      0.000        -inf            0             0
+Acid           12        12         0      0.000        -inf            0             0
+Warm           12        12         0      0.000        -inf            0             0
+Glassy         12        12         0      0.000        -inf            0             0
+Evolving       12        12         0      0.000        -inf            0             0
+Talking        12        12         0      0.000        -inf            0             0
+Bell           12        12         0      0.000        -inf            0             0
+Pluck          12        12         0      0.000        -inf            0             0
+Sync           12        12         0      0.000        -inf            0             0
+Fold           12        12         0      0.000        -inf            0             0
+Choir          12        12         0      0.000        -inf            0             0
+Strings        12        12         0      0.000        -inf            0             0
+total: 204 of 204 tables identical; 0 samples outside +-1 step(s) in 0 tables
+largest differences:
+  Wobble/9999/sp1200                 max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/s950                   max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/9999/crush                  max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/427/sp1200                  max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/427/s950                    max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/427/crush                   max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/2024/sp1200                 max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+  Wobble/2024/s950                   max      0 LSB  RMS    0.000 LSB  spectral   -inf dB  outside 0
+Vintage differences beyond +-1 step(s): 0 are whole quantisation levels (at most 0 levels), 0 are not
