@@ -182,7 +182,7 @@ void importPage() {
 		ImGui::AlignFirstTextHeightToWidgets();
 		ImGui::TextDisabled("%s", status);
 
-		playingBank = &importBank;
+		audioRequestBank(&importBank);
 		float amp = powf(10.0, gain / 20.0);
 
 		// Audio preview
@@ -215,7 +215,9 @@ void importPage() {
 		// Initialize from previous bank
 		float bankSamples[BANK_LEN * WAVE_LEN];
 		computeImport(bankSamples);
+		audioLock(); // the audio thread may be playing this bank (OS-022)
 		importBank.setSamples(bankSamples);
+		audioUnlock();
 		float deltaBank = renderBankWave("wavetable preview", 200.0, bankSamples,
 			BANK_LEN * WAVE_LEN,
 			0,

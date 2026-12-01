@@ -275,6 +275,33 @@ void audioOpen(int deviceId);
 void audioInit();
 void audioDestroy();
 
+// Shared preview engine (OS-022): see audio.cpp
+extern float playFineCents;   // fine tuning, cents
+extern int morphZDirection;   // scanning: 0 forward, 1 backward, 2 ping-pong
+/** The source the UI wants this frame (default: the editor); applied once per frame by audioCommitSource() */
+void audioRequestBank(Bank *bank);
+void audioCommitSource();
+/** Copies a table (waves x 256) into an engine-owned buffer, spread over BANK_LEN waves; request it to play it */
+enum { AUDIO_CLIENT_CARD, AUDIO_CLIENT_WAVPAK, AUDIO_CLIENT_OTHER };
+Bank *audioStageTable(const float *samples, int waves, int client);
+void audioLock();
+void audioUnlock();
+/** Device hot-plug events from the main loop (SDL_Event) */
+void audioHandleEvent(const union SDL_Event &e);
+bool audioOk();
+std::string audioStatus();
+bool audioStreamStalled();
+int audioSampleRate();
+float audioMeterPeak();
+float audioMeterRms();
+int audioClipCount();
+int audioNonFiniteCount();
+Bank *audioPlayingBank();
+/** The audio callback's own output, for the audio regression tests */
+void audioCaptureStart(size_t maxSamples);
+size_t audioCaptureSize();
+std::vector<float> audioCaptureTake();
+
 
 ////////////////////
 // widgets.cpp

@@ -54,6 +54,15 @@ static std::string undoLabel;
 static bool openCycleConfirm = false;
 static bool exportCycle = false;
 
+// SD Card audition (OS-022): the transport plays the selected slot while this page is shown
+static bool auditionOnSelect = true;
+static uint64_t auditionKey = 0;
+static Bank *auditionBank = NULL;
+static Bank auditionSilence; // all zeros: an empty or invalid slot plays nothing, on purpose
+static std::string auditionProblem;
+static int lastSelBank = -1, lastSelSlot = -1;
+static bool auditionWasPlaying = false;
+
 static ImU32 warnColor() {
 	return theme.modern ? IM_COL32(0xf5, 0xb5, 0x4a, 0xff) : IM_COL32(0xc0, 0x60, 0x00, 0xff);
 }
@@ -317,6 +326,19 @@ static void fixAll(FixMode mode) {
 		}
 	}
 	setStatus(std::string(mode == FIX_PAD ? "Padded " : "Resampled ") + std::to_string(n) + (n == 1 ? " slot" : " slots") + " to 32 waves");
+}
+
+void cardSelect(int bank, int slot) {
+	selBank = clampi(bank, 0, BANKS - 1);
+	selSlot = clampi(slot, 0, SLOTS - 1);
+}
+
+std::string cardAuditionProblem() {
+	return auditionProblem;
+}
+
+void cardSetAuditionOnSelect(bool on) {
+	auditionOnSelect = on;
 }
 
 void cardScriptExportTo(const std::string &dest, int existing) {
@@ -683,6 +705,147 @@ static void summaryDialog() {
 	ImGui::EndPopup();
 }
 
+/** The selected slot, staged for the audio engine when it changes; requests it (or silence) for this frame */
+static void auditionUpdate() {
+	const Slot &slot = card.slots[selBank][selSlot];
+	auditionProblem.clear();
+	if (!slot.filled || slot.samples.empty() || slot.waveCount < 1) {
+		auditionProblem = "Empty slot: nothing to play";
+		auditionKey = 0;
+		auditionBank = NULL;
+	}
+	else if ((int)slot.samples.size() < slot.waveCount * WAVE_SAMPLES) {
+		auditionProblem = "Invalid waveform data: the table is shorter than its wave count";
+		auditionKey = 0;
+		auditionBank = NULL;
+	}
+	else {
+		// Content key: position, size and every sample's bits (cheap: 8,192 values)
+		uint64_t h = 1469598103934665603ULL ^ ((uint64_t)selBank << 8 | (uint64_t)selSlot) ^ ((uint64_t)slot.waveCount << 20);
+		bool finite = true;
+		for (size_t i = 0; i < (size_t)slot.waveCount * WAVE_SAMPLES; i++) {
+			float x = slot.samples[i];
+			finite = finite && x == x && x < 1e30f && x > -1e30f;
+			uint32_t bits;
+			memcpy(&bits, &x, 4);
+			h = (h ^ bits) * 1099511628211ULL;
+		}
+		if (!finite) {
+			auditionProblem = "Invalid waveform data: the table has non-finite samples";
+			auditionKey = 0;
+			auditionBank = NULL;
+		}
+		else if (h != auditionKey || !auditionBank) {
+			auditionBank = audioStageTable(slot.samples.data(), slot.waveCount, AUDIO_CLIENT_CARD);
+			auditionKey = h;
+		}
+	}
+	audioRequestBank(auditionBank ? auditionBank : &auditionSilence);
+	// Optional: start playing when another slot is selected
+	if (selBank != lastSelBank || selSlot != lastSelSlot) {
+		if (auditionOnSelect && lastSelBank >= 0 && auditionBank)
+			playEnabled = true;
+		lastSelBank = selBank;
+		lastSelSlot = selSlot;
+	}
+}
+
+static void stepSlot(int dir) {
+	int idx = selBank * SLOTS + selSlot;
+	for (int k = 0; k < BANKS * SLOTS; k++) {
+		idx = (idx + dir + BANKS * SLOTS) % (BANKS * SLOTS);
+		if (card.slots[idx / SLOTS][idx % SLOTS].filled) {
+			selBank = idx / SLOTS;
+			selSlot = idx % SLOTS;
+			return;
+		}
+	}
+}
+
+/** Level meter: peak (bar) and RMS (brighter), dBFS, -60..0 */
+static void levelMeter(float height) {
+	ImDrawList *dl = ImGui::GetWindowDrawList();
+	ImVec2 a = ImGui::GetCursorScreenPos();
+	float w = ImGui::GetContentRegionAvailWidth();
+	ImGui::Dummy(ImVec2(w, height));
+	static float peakHold = 0.f;
+	float peak = audioMeterPeak(), rms = audioMeterRms();
+	peakHold = fmaxf(peak, peakHold * 0.95f);
+	auto x = [&](float v) {
+		float dbv = v > 1e-6f ? 20.f * log10f(v) : -120.f;
+		return a.x + w * clampf((dbv + 60.f) / 60.f, 0.f, 1.f);
+	};
+	dl->AddRectFilled(a, a + ImVec2(w, height), theme.display, 3.f);
+	dl->AddRectFilled(a, ImVec2(x(peakHold), a.y + height), colAlpha(theme.accent, 0.35f), 3.f);
+	dl->AddRectFilled(a, ImVec2(x(rms), a.y + height), theme.accent, 3.f);
+	for (int dbm = -48; dbm < 0; dbm += 12) {
+		float gx = a.x + w * (dbm + 60.f) / 60.f;
+		dl->AddLine(ImVec2(gx, a.y), ImVec2(gx, a.y + height), colAlpha(theme.text, 0.25f));
+	}
+	char t[48];
+	if (peakHold > 1e-6f)
+		snprintf(t, sizeof(t), "peak %.1f dBFS  RMS %.1f", 20.f * log10f(peakHold), rms > 1e-6f ? 20.f * log10f(rms) : -120.f);
+	else
+		snprintf(t, sizeof(t), "no signal");
+	ImVec2 ts = ImGui::CalcTextSize(t);
+	dl->AddText(ImVec2(a.x + w - ts.x - 6.f, a.y + (height - ts.y) * 0.5f), theme.text, t);
+}
+
+static void auditionPanel() {
+	ui::SectionHeading("Audition");
+	const Slot &slot = card.slots[selBank][selSlot];
+	bool canPlay = auditionBank != NULL;
+	float w = ImGui::GetContentRegionAvailWidth();
+	float sp = ImGui::GetStyle().ItemSpacing.x;
+	float nav = floorf((w - sp * 2.f) * 0.25f);
+	if (uiButton(playEnabled ? "Stop##audition" : "Play##audition", ImVec2(w - 2 * nav - 2 * sp, 30.f), canPlay || playEnabled, true))
+		playEnabled = !playEnabled;
+	ImGui::SameLine();
+	if (uiButton("< Prev##audition", ImVec2(nav, 30.f)))
+		stepSlot(-1);
+	ImGui::SameLine();
+	if (uiButton("Next >##audition", ImVec2(nav, 30.f)))
+		stepSlot(1);
+	// Status: what is (or isn't) playing, and why
+	std::string devStatus = audioStatus();
+	if (!audioOk() || audioStreamStalled())
+		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(IM_COL32(0xff, 0x6b, 0x6b, 0xff)), "%s", devStatus.c_str());
+	else if (!auditionProblem.empty())
+		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(warnColor()), "%s", auditionProblem.c_str());
+	else if (playEnabled)
+		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(theme.accent), "Playing %s  %s  %.1f Hz", slotLabel(selBank, selSlot).c_str(),
+			slot.name.c_str(), playFrequency * powf(2.f, playFineCents / 1200.f));
+	else
+		ImGui::Text("Stopped  (%s %s)", slotLabel(selBank, selSlot).c_str(), slot.name.c_str());
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("Output: %s", devStatus.c_str());
+	levelMeter(18.f);
+	float half = floorf((w - sp) * 0.5f);
+	ImGui::PushItemWidth(half);
+	ui::Slider("##auPitch", "Pitch", &playFrequency, 20.f, 2000.f, "%.1f Hz", 3.f);
+	ImGui::SameLine();
+	ui::Slider("##auFine", "Fine", &playFineCents, -100.f, 100.f, "%+.0f ct");
+	ui::Slider("##auPos", "Position", &morphZ, 0.f, (float)(BANK_LEN - 1), "%.1f");
+	ImGui::SameLine();
+	ui::Slider("##auVol", "Volume", &playVolume, -60.f, 0.f, "%.1f dB");
+	ImGui::PopItemWidth();
+	static float scanSpeed = 0.5f;
+	bool scan = morphZSpeed > 0.f;
+	if (ImGui::Checkbox("Scan##audition", &scan))
+		morphZSpeed = scan ? scanSpeed : 0.f;
+	ImGui::SameLine();
+	ImGui::PushItemWidth(-1);
+	if (ui::Slider("##auSpeed", "Speed", &scanSpeed, 0.01f, 10.f, "%.2f Hz", 3.f) && scan)
+		morphZSpeed = scanSpeed;
+	ImGui::PopItemWidth();
+	static const char *dirs[3] = {"Forward", "Backward", "Ping-pong"};
+	ui::Segmented("auDir", dirs, 3, &morphZDirection);
+	ImGui::Checkbox("Play when a slot is selected", &auditionOnSelect);
+	ImGui::PushTextWrapPos(0.f);
+	ImGui::TextDisabled("Software preview of the table, not an emulation of the Osiris hardware oscillator.");
+	ImGui::PopTextWrapPos();
+}
+
 static void sidebar(const std::vector<Issue> &issues) {
 	const Slot &slot = card.slots[selBank][selSlot];
 
@@ -738,6 +901,7 @@ static void sidebar(const std::vector<Issue> &issues) {
 		if (ImGui::Button("Add Editor Wavetable"))
 			slotFromEditor(selBank, selSlot);
 	}
+	auditionPanel();
 
 	// File names for the selected bank
 	ui::SectionHeading(("Files in Osiris/" + std::string(1, bankLetter(selBank))).c_str());
@@ -947,7 +1111,8 @@ void cardPage() {
 	std::vector<Issue> issues = checkLayout(info, card.slotNamesInFileNames);
 
 	// Banks on the left, details on the right
-	const float sidebarWidth = clampf(ImGui::GetContentRegionAvailWidth() * 0.26f, 260.f, 360.f);
+	auditionUpdate();
+	const float sidebarWidth = clampf(ImGui::GetContentRegionAvailWidth() * 0.26f, 300.f, 380.f);
 	ImGui::BeginChild("banks", ImVec2(-sidebarWidth - ImGui::GetStyle().ItemSpacing.x, 0), false);
 	{
 		float spacing = 10.f;

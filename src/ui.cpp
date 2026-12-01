@@ -567,7 +567,14 @@ void renderMenu()
 		// Audio Output
 		if (ImGui::BeginMenu("Audio Output"))
 		{
+			// OS-022: the current output and its state, and the system default
+			ImGui::TextDisabled("%s", audioStatus().c_str());
+			ImGui::Separator();
+			if (ImGui::MenuItem("System default output"))
+				audioOpen(-1);
 			int deviceCount = audioGetDeviceCount();
+			if (deviceCount <= 0)
+				ImGui::TextDisabled("No output devices found");
 			for (int deviceId = 0; deviceId < deviceCount; deviceId++)
 			{
 				const char *deviceName = audioGetDeviceName(deviceId);
@@ -1226,7 +1233,7 @@ void renderMain()
 		// Page
 		// Reset some audio variables. These might be changed within the pages.
 		playModeXY = false;
-		playingBank = &currentBank;
+		audioRequestBank(&currentBank);
 		switch (currentPage)
 		{
 		case EDITOR_PAGE:
@@ -1712,6 +1719,8 @@ void uiRender()
 {
 	uiAuditNewFrame();
 	renderMain();
+	// The screens have said what they want to hear: switch the oscillator once, with a crossfade
+	audioCommitSource();
 }
 
 void uiSetPage(int page)

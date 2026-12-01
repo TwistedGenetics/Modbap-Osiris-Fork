@@ -22,7 +22,7 @@ for size in $SIZES; do
   OSIRIS_SCREENSHOT_WAVPAK_ONLY=1 OSIRIS_SCREENSHOT_SIZE="$size" OSIRIS_SCREENSHOTS="$OUT/$size" \
     OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" OSIRIS_EXPORT_DIR="$OUT/$size/export" SDL_AUDIODRIVER=dummy \
     timeout 600 xvfb-run -a -s "-screen 0 1920x1200x24" ./OsirisEdit > "$OUT/$size/run.log" 2>&1 || true
-  rm -rf "$OUT/$size/export"
+  rm -rf "$OUT/$size/export" "$OUT/$size/audio"
   result=$(grep -E "^RESULT" "$OUT/$size/wavpak-gui-report.txt" 2>/dev/null || echo "RESULT: no report")
   echo "$size: $result"
   case "$result" in *PASS*) ;; *) status=1; tail -n 30 "$OUT/$size/run.log" ;; esac

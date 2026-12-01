@@ -274,8 +274,10 @@ jobs:
           # on the real buttons: generate, review, commit, export to a folder, validate, re-import, reopen the project,
           # undo) and writes a report; perl's alarm is a timeout in case it hangs. No SD card is touched.
           # Requested 1440x900; the runner's display limits the window to 1024x653.
+          # Audio goes to SDL's dummy output (the runner has no sound device); the callback's own output is what the audio
+          # tests measure. The audio-only run below uses SDL's disk output, which also records the device stream.
           OSIRIS_SCREENSHOTS="$PWD/screenshots" OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" \
-            OSIRIS_EXPORT_DIR="$RUNNER_TEMP/wavpak-export" \
+            OSIRIS_EXPORT_DIR="$RUNNER_TEMP/wavpak-export" SDL_AUDIODRIVER=dummy \
             perl -e 'alarm 480; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit | tee ci-logs/screenshots-macos.log
           ls -la screenshots
           test -f screenshots/0-editor.png
@@ -292,6 +294,14 @@ jobs:
           # The macOS runner's display is 1024x768, so this run is at the app's default window size (1024x653 inside
           # the menu bar); the MacBook sizes run in the gui-linux job from the same source
           file screenshots/wavpak-02-window.png
+          # OS-022: the audio path tests on their own, through SDL's disk output (the stream the device thread writes)
+          mkdir -p audio-test
+          OSIRIS_SCREENSHOT_WAVPAK_ONLY=1 OSIRIS_SCREENSHOT_AUDIO_ONLY=1 OSIRIS_SCREENSHOTS="$PWD/audio-test" \
+            OSIRIS_SCREENSHOT_BANK="$PWD/banks/ROM A.wav" SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE="$PWD/audio-test/sdl-disk-stream.f32" \
+            perl -e 'alarm 300; exec @ARGV' ./dist/OsirisEdit/OsirisEdit.app/Contents/MacOS/OsirisEdit > ci-logs/audio-test-macos.log 2>&1 || true
+          cp audio-test/wavpak-gui-report.txt ci-logs/audio-test-report-macos.txt
+          grep -E "PASS|FAIL|RESULT" ci-logs/audio-test-report-macos.txt | tail -n 40
+          grep -q "RESULT: PASS" audio-test/wavpak-gui-report.txt
           # Example WavPak: the folder the GUI run exported (128 WAVs) and its project
           (cd "$RUNNER_TEMP/wavpak-export" && zip -qr "$GITHUB_WORKSPACE/example-wavpak.zip" Osiris WavPak.osiriscard)
           unzip -l example-wavpak.zip | tail -n 1
@@ -361,6 +371,11 @@ jobs:
         run: |
           mkdir -p ci-logs
           cp -f screenshots/*.png ci-logs/ 2>/dev/null || true
+          # OS-022 audio evidence: the captures (WAV), measurements and the device stream
+          mkdir -p ci-logs/audio ci-logs/audio-full
+          cp -f audio-test/audio/* audio-test/*.png ci-logs/audio/ 2>/dev/null || true
+          gzip -c audio-test/sdl-disk-stream.f32 > ci-logs/audio/sdl-disk-stream.f32.gz 2>/dev/null || true
+          cp -f screenshots/audio/* ci-logs/audio-full/ 2>/dev/null || true
           # The development build and the example WavPak, so reviewers can fetch them without an Actions login
           cp -f dist/*.zip ci-logs/ 2>/dev/null || true
           cp -f example-wavpak.zip ci-logs/ 2>/dev/null || true

@@ -38,8 +38,10 @@ void regenerate() {
 	if (generated && gen::sameParams(params, generatedFor))
 		return;
 	table = gen::generate(params);
+	audioLock(); // the audio thread may be playing this bank (OS-022)
 	previewBank.clear();
 	previewBank.setSamples(table.data());
+	audioUnlock();
 	generatedFor = params;
 	generated = true;
 }
@@ -266,16 +268,20 @@ void setChild(int i, const gen::Params &p) {
 	children[i] = p;
 	children[i].waves = BANK_LEN;
 	childTables[i] = gen::generate(children[i]);
+	audioLock();
 	childBanks[i].clear();
 	childBanks[i].setSamples(childTables[i].data());
+	audioUnlock();
 }
 
 void setParent(const gen::Params &p) {
 	parent = p;
 	parent.waves = BANK_LEN;
 	parentTable = gen::generate(parent);
+	audioLock();
 	parentBank.clear();
 	parentBank.setSamples(parentTable.data());
+	audioUnlock();
 }
 
 void clearPicks() {
@@ -436,7 +442,7 @@ void evolveRenderDialog() {
 	ImGui::SameLine();
 	ui::Slider("##evolveSweep", "Sweep", &morphZSpeed, 0.f, 10.f, "%.2f Hz", 3.f);
 	ImGui::PopItemWidth();
-	playingBank = hearing >= 0 ? &childBanks[hearing] : &parentBank;
+	audioRequestBank(hearing >= 0 ? &childBanks[hearing] : &parentBank);
 	playModeXY = false;
 
 	// Actions
@@ -514,7 +520,7 @@ void genRenderDialog() {
 		if (isOpen) {
 			// Closed: the transport goes back to playing the editor's table
 			isOpen = false;
-			playingBank = &currentBank;
+			audioRequestBank(&currentBank);
 		}
 		closeRequested = false;
 		return;
@@ -523,7 +529,7 @@ void genRenderDialog() {
 	isOpen = true;
 	regenerate();
 	// Audition the preview while the dialog is open
-	playingBank = &previewBank;
+	audioRequestBank(&previewBank);
 	playModeXY = false;
 	bool compact = ImGui::GetIO().DisplaySize.y < 860.f;
 

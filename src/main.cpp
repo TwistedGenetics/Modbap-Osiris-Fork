@@ -118,6 +118,7 @@ int main(int argc, char **argv) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
 			ImGui_ImplSdlGL2_ProcessEvent(&event);
+			audioHandleEvent(event);
 			if (event.type == SDL_QUIT) {
 				running = false;
 			}

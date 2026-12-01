@@ -20,6 +20,7 @@
 #include "wavpakdialog.hpp"
 
 #include "imgui.h"
+#include <SDL.h>
 
 #include <dirent.h>
 #include <stdio.h>
@@ -28,7 +29,9 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <complex>
 #include <functional>
+#include <math.h>
 #include <set>
 #include <sstream>
 #include <string>
@@ -125,6 +128,425 @@ void auditNow(const std::string &shot) {
 		failures++;
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Audio path tests (OS-022): the audio callback's own output, captured while the real buttons drive playback
+
+struct AudioMeasure {
+	size_t n = 0;
+	double peak = 0, rmsDb = -400, dc = 0, f0 = 0, f0Blind = 0, comb = 0, periodicity = 0, centroidStd = 0;
+	int clipped = 0, nonFinite = 0, zeroRun = 0;
+	std::vector<double> harm; // harmonics 1..16 at f0, normalised
+	bool silent() const { return rmsDb < -90.0; }
+};
+
+std::ostringstream audioCsv;
+bool alwaysReady() {
+	return true;
+}
+int audioCaptures = 0;
+
+std::vector<double> harmonicsAt(const std::vector<float> &x, size_t start, size_t len, double f0, int sr) {
+	std::vector<double> h(17, 0.0);
+	double norm = 0;
+	for (int k = 1; k <= 16; k++) {
+		double re = 0, im = 0, w = 2.0 * M_PI * k * f0 / sr;
+		for (size_t n = 0; n < len && start + n < x.size(); n++) {
+			re += x[start + n] * cos(w * n);
+			im -= x[start + n] * sin(w * n);
+		}
+		h[k] = sqrt(re * re + im * im);
+		norm += h[k] * h[k];
+	}
+	norm = sqrt(norm);
+	for (double &v : h)
+		v = norm > 0 ? v / norm : 0;
+	return h;
+}
+
+/** Harmonics 1..16 of one wave of a table (as the preview spreads the table over BANK_LEN waves), normalised */
+std::vector<double> tableHarmonics(const std::vector<float> &table, int waves, float z) {
+	float pos = BANK_LEN > 1 ? z * (waves - 1) / (BANK_LEN - 1) : 0.f;
+	int a = (int)floorf(pos), c = std::min(a + 1, waves - 1);
+	float t = pos - a;
+	std::vector<double> h(17, 0.0);
+	double norm = 0;
+	for (int k = 1; k <= 16; k++) {
+		double re = 0, im = 0;
+		for (int i = 0; i < WAVE_LEN; i++) {
+			double v = table[(size_t)a * WAVE_LEN + i] * (1 - t) + table[(size_t)c * WAVE_LEN + i] * t;
+			re += v * cos(2 * M_PI * k * i / WAVE_LEN);
+			im -= v * sin(2 * M_PI * k * i / WAVE_LEN);
+		}
+		h[k] = sqrt(re * re + im * im);
+		norm += h[k] * h[k];
+	}
+	norm = sqrt(norm);
+	for (double &v : h)
+		v = norm > 0 ? v / norm : 0;
+	return h;
+}
+
+double cosine(const std::vector<double> &a, const std::vector<double> &b) {
+	double s = 0;
+	for (size_t k = 1; k < a.size() && k < b.size(); k++)
+		s += a[k] * b[k];
+	return s;
+}
+
+double captureExpectF0 = 220.0;
+std::vector<float> lastCapture;
+
+AudioMeasure analyseAudio(const std::vector<float> &x, int sr, double expectF0) {
+	AudioMeasure m;
+	m.n = x.size();
+	double ss = 0, sum = 0;
+	int run = 0;
+	for (float v : x) {
+		if (!(v == v) || v > 1e30f || v < -1e30f) {
+			m.nonFinite++;
+			continue;
+		}
+		m.peak = std::max(m.peak, (double)fabsf(v));
+		ss += (double)v * v;
+		sum += v;
+		m.clipped += fabsf(v) >= 0.999f;
+		run = v == 0.f ? run + 1 : 0;
+		m.zeroRun = std::max(m.zeroRun, run);
+	}
+	m.rmsDb = x.empty() || ss <= 0 ? -400.0 : 10.0 * log10(ss / x.size());
+	m.dc = x.empty() ? 0 : sum / x.size();
+	if (m.silent() || x.size() < 12000)
+		return m;
+	// Fundamental. The comb test: the share of the signal's energy that lies on the harmonics of a frequency f
+	// (+-1 FFT bin, Hann window). A table played at f puts all its energy there, whatever its harmonic content (a table
+	// without a fundamental still has its period); at the wrong pitch most energy falls between the teeth. f0 is the
+	// frequency within 15% of the requested pitch that gathers the most energy, and comb_fraction how much: that's
+	// how pitch is verified, since a strong upper harmonic can mislead a blind estimator. The blind estimate (the
+	// lowest-lag autocorrelation peak) is reported too.
+	size_t start = 2048;
+	const size_t L = 16384;
+	if (x.size() < start + L)
+		return m;
+	std::vector<std::complex<double>> F(L);
+	for (size_t n = 0; n < L; n++)
+		F[n] = x[start + n] * (0.5 - 0.5 * cos(2 * M_PI * n / (L - 1)));
+	for (size_t i = 1, j = 0; i < L; i++) {
+		size_t bit = L >> 1;
+		for (; j & bit; bit >>= 1)
+			j ^= bit;
+		j ^= bit;
+		if (i < j)
+			std::swap(F[i], F[j]);
+	}
+	for (size_t len = 2; len <= L; len <<= 1) {
+		std::complex<double> wl = std::polar(1.0, -2 * M_PI / len);
+		for (size_t i = 0; i < L; i += len) {
+			std::complex<double> w(1);
+			for (size_t j = 0; j < len / 2; j++) {
+				std::complex<double> u = F[i + j], v = F[i + j + len / 2] * w;
+				F[i + j] = u + v;
+				F[i + j + len / 2] = u - v;
+				w *= wl;
+			}
+		}
+	}
+	std::vector<double> P(L / 2);
+	double total = 0;
+	for (size_t k = 1; k < L / 2; k++)
+		total += P[k] = std::norm(F[k]);
+	double binHz = (double)sr / L;
+	auto comb = [&](double f) {
+		double got = 0;
+		for (int h = 1; h * f < sr / 2.0 - 2 * binHz; h++) {
+			int c = (int)lround(h * f / binHz);
+			for (int b = std::max(1, c - 1); b <= std::min((int)L / 2 - 1, c + 1); b++)
+				got += P[b];
+		}
+		return total > 0 ? got / total : 0;
+	};
+	if (expectF0 > 0) {
+		double bestF = expectF0, bestC = -1;
+		for (double f = expectF0 * 0.85; f <= expectF0 * 1.15; f += 0.02) {
+			double c = comb(f);
+			if (c > bestC + 1e-12)
+				bestC = c, bestF = f;
+		}
+		m.f0 = bestF;
+		m.comb = bestC;
+	}
+	{
+		// Blind: autocorrelation, the smallest lag nearly as correlated as the best
+		int lo = sr / 2000, hi = sr / 20;
+		size_t len = 8192;
+		std::vector<double> r(hi + 2, 0.0);
+		double e0 = 0;
+		for (size_t n = 0; n < len; n++)
+			e0 += (double)x[start + n] * x[start + n];
+		int best = lo;
+		for (int l = lo; l <= hi; l++) {
+			double c = 0, e1 = 0;
+			for (size_t n = 0; n < len; n++) {
+				c += (double)x[start + n] * x[start + n + l];
+				e1 += (double)x[start + n + l] * x[start + n + l];
+			}
+			r[l] = c / sqrt(std::max(1e-30, e0 * e1));
+			if (r[l] > r[best])
+				best = l;
+		}
+		for (int l = lo + 1; l < best; l++)
+			if (r[l] > 0.97 * r[best] && r[l] >= r[l - 1] && r[l] >= r[l + 1]) {
+				best = l;
+				break;
+			}
+		m.f0Blind = (double)sr / best;
+		if (m.f0 <= 0)
+			m.f0 = m.f0Blind;
+	}
+	// Periodicity: correlation between the signal and itself one period later
+	{
+		double lag = sr / m.f0;
+		int l = (int)lround(lag);
+		double c = 0, e0 = 0, e1 = 0;
+		for (size_t n = 0; n < 8192; n++) {
+			double a0 = x[start + n], a1 = x[start + n + l];
+			c += a0 * a1, e0 += a0 * a0, e1 += a1 * a1;
+		}
+		m.periodicity = c / sqrt(std::max(1e-30, e0 * e1));
+	}
+	size_t periods = (size_t)std::max(1.0, floor(8192.0 / (sr / m.f0)));
+	m.harm = harmonicsAt(x, start, (size_t)llround(periods * sr / m.f0), m.f0, sr);
+	// Spectral centroid of harmonics 1..16 per 2048-sample frame: moves when the table is scanned
+	std::vector<double> cs;
+	for (size_t f = start; f + 2048 <= x.size(); f += 2048) {
+		std::vector<double> h = harmonicsAt(x, f, 2048, m.f0, sr);
+		double num = 0, den = 0;
+		for (int k = 1; k <= 16; k++)
+			num += k * h[k] * h[k], den += h[k] * h[k];
+		cs.push_back(den > 0 ? num / den : 0);
+	}
+	double mean = 0, var = 0;
+	for (double c : cs)
+		mean += c / cs.size();
+	for (double c : cs)
+		var += (c - mean) * (c - mean) / cs.size();
+	m.centroidStd = sqrt(var);
+	return m;
+}
+
+void saveCapture(const std::string &name, const std::vector<float> &x, int sr) {
+	std::string path = outDir + "/audio/" + name + ".wav";
+	mkdir((outDir + "/audio").c_str(), 0755);
+	FILE *f = fopen(path.c_str(), "wb");
+	if (!f)
+		return;
+	uint32_t dataBytes = (uint32_t)x.size() * 2;
+	auto u32 = [&](uint32_t v) { fwrite(&v, 4, 1, f); };
+	auto u16 = [&](uint16_t v) { fwrite(&v, 2, 1, f); };
+	fwrite("RIFF", 1, 4, f);
+	u32(36 + dataBytes);
+	fwrite("WAVEfmt ", 1, 8, f);
+	u32(16), u16(1), u16(1), u32(sr), u32(sr * 2), u16(2), u16(16);
+	fwrite("data", 1, 4, f);
+	u32(dataBytes);
+	for (float v : x) {
+		float c = std::max(-1.f, std::min(1.f, v == v ? v : 0.f));
+		int16_t s = (int16_t)lrintf(c * 32767.f);
+		fwrite(&s, 2, 1, f);
+	}
+	fclose(f);
+}
+
+std::string fmtAudio(const AudioMeasure &m) {
+	char t[300];
+	snprintf(t, sizeof(t), "peak %.3f, RMS %.1f dBFS, DC %.5f, f0 %.2f Hz (energy on its harmonics %.4f; blind estimate "
+		"%.2f Hz), periodicity %.4f, clipped %d, non-finite %d, longest zero run %d, centroid std %.3f, %zu samples", m.peak,
+		m.rmsDb, m.dc, m.f0, m.comb, m.f0Blind, m.periodicity, m.clipped, m.nonFinite, m.zeroRun, m.centroidStd, m.n);
+	return t;
+}
+
+/** Three steps: set up (then settle), capture `seconds` of the callback's output, then analyse it */
+void addCapture(const std::string &name, std::function<void()> setup, std::function<void(const AudioMeasure &)> analyse,
+	double seconds = 0.45, const std::string &shot = "") {
+	add(setup, [] { return idle() && ++waited > 10; }, shot);
+	add([seconds] { audioCaptureStart((size_t)(std::max(8000, audioSampleRate()) * seconds)); },
+		[seconds] { return audioCaptureSize() >= (size_t)(std::max(8000, audioSampleRate()) * seconds); }, "");
+	add([name, analyse] {
+		std::vector<float> x = audioCaptureTake();
+		int sr = audioSampleRate();
+		AudioMeasure m = analyseAudio(x, sr, captureExpectF0);
+		lastCapture = x;
+		saveCapture(name, x, sr);
+		audioCaptures++;
+		audioCsv << name << "," << m.n << "," << m.peak << "," << m.rmsDb << "," << m.dc << "," << m.f0 << "," << m.comb << ","
+		         << m.f0Blind << "," << m.periodicity
+		         << "," << m.clipped << "," << m.nonFinite << "," << m.zeroRun << "," << m.centroidStd << "\n";
+		report << "      audio " << name << ": " << fmtAudio(m) << "\n";
+		analyse(m);
+	}, alwaysReady, "");
+}
+
+/** Plays card slot (b, s) through the SD Card page's own Play button, at wave z, 220 Hz, -12 dB, no scan */
+void auditionSlot(int b, int s, float z = 0.f) {
+	uiSetPage(5);
+	cardSelect(b, s);
+	playFrequency = 220.f;
+	playFineCents = 0.f;
+	playVolume = -12.f;
+	captureExpectF0 = 220.0;
+	morphZSpeed = 0.f;
+	morphZ = z;
+	morphInterpolate = true;
+	if (!playEnabled)
+		click("Play##audition");
+}
+
+/** The audition plays (b, s): not silent, at the pitch, continuous, and the slot's own wave */
+void expectSlot(const AudioMeasure &m, int b, int s, const std::string &what, float z = 0.f, double f0 = 220.0) {
+	const osiris::Slot &slot = cardGet()->slots[b][s];
+	std::vector<double> want = tableHarmonics(slot.samples, slot.waveCount, z);
+	double match = m.harm.empty() ? 0 : cosine(m.harm, want);
+	char t[300];
+	snprintf(t, sizeof(t), "%s (%c%d %s): audible, %.2f Hz (want %.2f; %.4f of the energy on its harmonics), wave match "
+		"%.4f, no clipping, no invalid samples, no dropouts", what.c_str(), 'A' + b, s + 1, slot.name.c_str(), m.f0, f0,
+		m.comb, match);
+	check(!m.silent() && fabs(m.f0 / f0 - 1.0) < 0.005 && m.comb > 0.98 && match > 0.99 && m.clipped == 0 && m.nonFinite == 0 &&
+		m.zeroRun < 64 && m.periodicity > 0.95 && fabs(m.dc) < 0.01, t);
+}
+
+Bank savedEditor;
+AudioMeasure lastLoud;
+std::vector<double> otherWave;
+
+void addAudioSteps(const std::string &phase) {
+	if (phase == "demo") {
+		add([] {
+			report << "\nAudio path tests (OS-022): " << audioStatus() << "\n";
+			check(audioOk(), "an audio output is open (" + audioStatus() + ")");
+			cardSetAuditionOnSelect(false);
+			playEnabled = false;
+		}, alwaysReady, "");
+		// The defect as reported: the SD Card page's transport played the editor's table, which is empty on a fresh
+		// install (no autosave). Recreated through the same path: an empty editor table, played.
+		addCapture("reported-defect-empty-editor", [] {
+			savedEditor = currentBank;
+			currentBank.clear();
+			uiSetPage(0);
+			playEnabled = true;
+		}, [](const AudioMeasure &m) {
+			check(m.silent(), "reported defect reproduced: playing the editor's empty table gives digital silence");
+		});
+		add([] {
+			playEnabled = false;
+			currentBank = savedEditor;
+		}, [] { return ++waited > 10; }, "");
+		// Negative control: the test must see silence when nothing is playing
+		addCapture("negative-control-stopped", [] { uiSetPage(5); playEnabled = false; }, [](const AudioMeasure &m) {
+			check(m.silent() && m.peak == 0.0, "negative control: stopped playback is detected as silent");
+		});
+		addCapture("bank-a-imported", [] { auditionSlot(0, 2); }, [](const AudioMeasure &m) {
+			expectSlot(m, 0, 2, "imported table, bank A");
+			lastLoud = m;
+		}, 0.45, "audio-01-sdcard-playing");
+		addCapture("bank-b-imported", [] { auditionSlot(1, 4); }, [](const AudioMeasure &m) {
+			expectSlot(m, 1, 4, "imported table, bank B (switched while playing)");
+			const osiris::Slot &a = cardGet()->slots[0][2];
+			double other = cosine(m.harm, tableHarmonics(a.samples, a.waveCount, 0.f));
+			check(other < 0.99, "switching slots changed the sound (match to the previous slot " + std::to_string(other) + ")");
+		});
+		addCapture("bank-c-64-waves", [] { auditionSlot(2, 1, 9.f); }, [](const AudioMeasure &m) {
+			expectSlot(m, 2, 1, "64-wave imported table, bank C, position 9", 9.f);
+		});
+		addCapture("pitch-110", [] { auditionSlot(0, 2); playFrequency = 110.f; captureExpectF0 = 110.0; }, [](const AudioMeasure &m) {
+			expectSlot(m, 0, 2, "pitch 110 Hz", 0.f, 110.0);
+			// Negative control for the pitch measurement: the same audio measured against a semitone higher is rejected
+			AudioMeasure w = analyseAudio(lastCapture, audioSampleRate(), 110.0 * pow(2.0, 1.0 / 12.0));
+			check(fabs(w.f0 / (110.0 * pow(2.0, 1.0 / 12.0)) - 1.0) > 0.005,
+				"negative control: 110 Hz playback measured against 116.5 Hz is detected as the wrong pitch (" + std::to_string(w.f0) + " Hz)");
+		});
+		addCapture("pitch-440-fine+50", [] { auditionSlot(0, 2); playFrequency = 440.f; playFineCents = 50.f; captureExpectF0 = 440.0 * pow(2.0, 50.0 / 1200.0); },
+			[](const AudioMeasure &m) {
+				expectSlot(m, 0, 2, "pitch 440 Hz + 50 cents", 0.f, 440.0 * pow(2.0, 50.0 / 1200.0));
+			});
+		addCapture("volume-minus-24", [] { auditionSlot(0, 2); playVolume = -24.f; }, [](const AudioMeasure &m) {
+			double drop = lastLoud.rmsDb - m.rmsDb;
+			check(fabs(drop - 12.0) < 0.3, "volume -24 dB against -12 dB: RMS " + std::to_string(drop) + " dB lower (want 12)");
+		});
+		static double scanOffStd = 0;
+		addCapture("scan-off", [] { auditionSlot(2, 0, 20.f); }, [](const AudioMeasure &m) {
+			scanOffStd = m.centroidStd;
+			check(!m.silent() && m.centroidStd < 0.1, "scanning off: the spectrum stays put (centroid std " + std::to_string(m.centroidStd) + ")");
+		}, 0.8);
+		addCapture("scan-2hz-ping-pong", [] { auditionSlot(2, 0, 20.f); morphZSpeed = 2.f; morphZDirection = 2; }, [](const AudioMeasure &m) {
+			check(!m.silent() && m.centroidStd > 0.3 && m.centroidStd > 5 * scanOffStd,
+				"scanning at 2 Hz (ping-pong): the spectrum moves (centroid std " + std::to_string(m.centroidStd) + ")");
+		}, 0.8);
+		addCapture("scan-2hz-backward", [] { auditionSlot(2, 0, 20.f); morphZSpeed = 2.f; morphZDirection = 1; }, [](const AudioMeasure &m) {
+			check(!m.silent() && m.centroidStd > 0.3, "scanning backward: the spectrum moves (centroid std " + std::to_string(m.centroidStd) + ")");
+			morphZSpeed = 0.f;
+			morphZDirection = 0;
+		}, 0.8);
+		addCapture("stopped-after-play", [] { auditionSlot(0, 2); click("Stop##audition"); }, [](const AudioMeasure &m) {
+			check(m.silent(), "Stop ends audible playback");
+		});
+		addCapture("empty-slot", [] { uiSetPage(5); cardSelect(3, 0); playEnabled = true; }, [](const AudioMeasure &m) {
+			check(m.silent() && cardAuditionProblem().find("Empty slot") == 0,
+				"an empty slot plays nothing and says so (\"" + cardAuditionProblem() + "\")");
+		});
+		addCapture("invalid-slot", [] {
+			osiris::Slot *d = cardSlot(3, 1);
+			d->filled = true;
+			d->waveCount = 32;
+			d->name = "Broken";
+			d->samples.assign(32 * WAVE_LEN, 0.5f);
+			d->samples[100] = NAN;
+			uiSetPage(5);
+			cardSelect(3, 1);
+			playEnabled = true;
+		}, [](const AudioMeasure &m) {
+			check(m.silent() && m.nonFinite == 0 && cardAuditionProblem().find("Invalid waveform data") == 0,
+				"a slot with invalid samples is refused, plays nothing and says so (\"" + cardAuditionProblem() + "\")");
+			cardSlot(3, 1)->clear();
+		});
+		addCapture("after-screen-switch", [] {
+			playEnabled = false;
+			uiSetPage(0);
+		}, [](const AudioMeasure &) {});
+		addCapture("back-on-sdcard", [] { auditionSlot(1, 4); }, [](const AudioMeasure &m) {
+			expectSlot(m, 1, 4, "after the Editor page and back");
+		});
+		addCapture("device-reopened", [] {
+			auditionSlot(1, 4);
+			audioOpen(-1); // the device closed and opened again, as when the output changes
+		}, [](const AudioMeasure &m) {
+			expectSlot(m, 1, 4, "after the output device was reopened");
+			check(audioOk(), "the reopened device reports itself ready: " + audioStatus());
+		});
+		add([] { playEnabled = false; }, [] { return ++waited > 10; }, "");
+	}
+	else if (phase == "generated") {
+		addCapture("generated-synthesis-bank-b", [] { auditionSlot(1, 6); }, [](const AudioMeasure &m) {
+			expectSlot(m, 1, 6, "generated table (random synthesis)");
+		}, 0.45, "audio-02-sdcard-generated");
+		addCapture("generated-mutation-bank-c", [] { auditionSlot(2, 6, 12.f); }, [](const AudioMeasure &m) {
+			expectSlot(m, 2, 6, "genetically mutated table (source mutation)", 12.f);
+		});
+		addCapture("generated-hybrid-bank-d", [] { auditionSlot(3, 6, 20.f); }, [](const AudioMeasure &m) {
+			expectSlot(m, 3, 6, "hybrid table", 20.f);
+		});
+		addCapture("generated-bank-a", [] { auditionSlot(0, 6); }, [](const AudioMeasure &m) {
+			expectSlot(m, 0, 6, "generated table, bank A");
+		});
+		add([] { playEnabled = false; }, [] { return ++waited > 10; }, "");
+	}
+	else if (phase == "reopened") {
+		addCapture("reopened-project", [] { auditionSlot(1, 9); }, [](const AudioMeasure &m) {
+			expectSlot(m, 1, 9, "after the project was reopened");
+		});
+		add([] { playEnabled = false; }, [] { return ++waited > 10; }, "");
+	}
+}
+
 void build() {
 	const char *e = getenv("OSIRIS_EXPORT_DIR");
 	exportDir = e ? e : outDir + "/export";
@@ -138,6 +560,9 @@ void build() {
 	report << "export folder: " << exportDir << " (a plain folder; no SD card is touched)\n\n";
 	auto always = [] { return true; };
 
+	addAudioSteps("demo");
+	if (getenv("OSIRIS_SCREENSHOT_AUDIO_ONLY"))
+		return;
 	add([] { uiSetPage(5); }, always, "wavpak-01-sdcard-button");
 	add([] { click("Generate WavPak..."); }, [] { return idle() && wavpakDialogOpen(); }, "wavpak-02-window");
 	add([] { wavpakSetBankTab(1); }, always, "wavpak-03-four-bank-config");
@@ -210,6 +635,18 @@ void build() {
 		click("Play");
 		morphZSpeed = 0.6f;
 	}, idle, "wavpak-11-audition");
+	addCapture("wavpak-window-generated", [] { morphZSpeed = 0.f; morphZ = 0.f; playFrequency = 220.f; playFineCents = 0.f; captureExpectF0 = 220.0; playEnabled = true; },
+		[](const AudioMeasure &m) {
+			std::vector<float> t = wavpakAuditionTable();
+			double match = m.harm.empty() || t.empty() ? 0 : cosine(m.harm, tableHarmonics(t, (int)t.size() / WAVE_LEN, 0.f));
+			check(!m.silent() && match > 0.99 && fabs(m.f0 / 220.0 - 1) < 0.005 && m.comb > 0.98,
+				"Generate WavPak window, B: Generated plays the staged table (match " + std::to_string(match) + ")");
+		});
+	addCapture("wavpak-window-source", [] { click("hear:A: Source"); }, [](const AudioMeasure &m) {
+		std::vector<float> t = wavpakAuditionTable();
+		double match = m.harm.empty() || t.empty() ? 0 : cosine(m.harm, tableHarmonics(t, (int)t.size() / WAVE_LEN, 0.f));
+		check(!m.silent() && match > 0.99, "Generate WavPak window, A: Source plays the source (match " + std::to_string(match) + ")");
+	});
 	add([] {
 		playEnabled = false;
 		morphZSpeed = 0.f;
@@ -225,6 +662,7 @@ void build() {
 			beforeCommit.slots[0][0].name == afterCommit.slots[0][0].name, "the locked slot A1 kept its table");
 		click("Close");
 	}, [] { return idle() && !wavpakDialogOpen(); }, "wavpak-13-sdcard-with-pack");
+	addAudioSteps("generated");
 
 	// Export through the SD Card page's dialog
 	add([] {
@@ -343,6 +781,7 @@ void build() {
 				generated += cardGet()->slots[b][i].provenance.find("wavpak=1") != std::string::npos;
 		check(records == generated && exact == records, "every generated table on the card reproduces exactly from the reopened project");
 	}, always, "");
+	addAudioSteps("reopened");
 	// Undo the commit from the window
 	add([] { click("Generate WavPak..."); }, [] { return idle() && wavpakDialogOpen(); }, "");
 	add([] { click("Undo Commit"); }, idle, "wavpak-16-after-undo");
@@ -434,6 +873,15 @@ bool wavpakScriptStep(const char *dir, std::string *shot) {
 			}
 		report << "\n" << uiScriptLog().size() << " scripted clicks delivered to visible, enabled buttons\n";
 		report << (failures ? "RESULT: FAIL (" + std::to_string(failures) + ")" : std::string("RESULT: PASS")) << "\n";
+		if (audioCaptures) {
+			std::string csv = std::string(dir) + "/audio/measurements.csv";
+			FILE *c = fopen(csv.c_str(), "w");
+			if (c) {
+				fputs("capture,samples,peak,rms_dbfs,dc,f0_hz,comb_fraction,f0_blind_hz,periodicity,clipped,non_finite,longest_zero_run,centroid_std\n", c);
+				fputs(audioCsv.str().c_str(), c);
+				fclose(c);
+			}
+		}
 		std::string path = std::string(dir) + "/wavpak-gui-report.txt";
 		FILE *f = fopen(path.c_str(), "w");
 		if (f) {
@@ -445,6 +893,8 @@ bool wavpakScriptStep(const char *dir, std::string *shot) {
 	}
 	Step &s = steps[current];
 	if (!acted) {
+		if (getenv("OSIRIS_SCRIPT_TRACE"))
+			printf("step %zu at %u ms\n", current, SDL_GetTicks());
 		s.act();
 		acted = true;
 		waited = 0;

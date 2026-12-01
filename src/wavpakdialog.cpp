@@ -80,7 +80,11 @@ int captureRep = snap::AS_HEARD;
 std::vector<snap::Issue> captureIssues;
 
 // Audition
-Bank previewBank;
+Bank silentBank;              // all zeros: nothing to play
+Bank *previewP = &silentBank; // what the audition plays (an engine-owned buffer)
+Bank *previewBankPtr() {
+	return previewP;
+}
 enum { HEAR_GENERATED, HEAR_SOURCE } hearing = HEAR_GENERATED;
 uint64_t previewKey = 0;
 bool autoScan = false;
@@ -573,21 +577,8 @@ void updatePreview() {
 		return;
 	previewKey = key;
 	auditioned = auditionTable(&auditionLabel);
-	previewBank.clear();
-	if (auditioned.empty())
-		return;
-	// The table has 32 waves; the editor's bank length may differ: waves are spread across it
-	int n = (int)auditioned.size() / WAVE_LEN;
-	std::vector<float> bank((size_t)BANK_LEN * WAVE_LEN);
-	for (int w = 0; w < BANK_LEN; w++) {
-		float pos = BANK_LEN > 1 ? (float)w * (n - 1) / (BANK_LEN - 1) : 0.f;
-		int a = (int)floorf(pos), c = std::min(a + 1, n - 1);
-		float t = pos - a;
-		for (int i = 0; i < WAVE_LEN; i++)
-			bank[(size_t)w * WAVE_LEN + i] = auditioned[(size_t)a * WAVE_LEN + i] * (1.f - t) +
-				auditioned[(size_t)c * WAVE_LEN + i] * t;
-	}
-	previewBank.setSamples(bank.data());
+	// Played from a buffer the audio engine owns (OS-022: nothing the audio thread reads belongs to this window)
+	previewP = auditioned.empty() ? &silentBank : audioStageTable(auditioned.data(), (int)auditioned.size() / WAVE_LEN, AUDIO_CLIENT_WAVPAK);
 }
 
 void stepSelection(int dir) {
@@ -758,7 +749,7 @@ void waveView(ImVec2 size) {
 		return;
 	}
 	int w = (int)clampf(roundf(morphZ), 0.f, (float)(BANK_LEN - 1));
-	const float *wave = previewBank.waves[w].postSamples;
+	const float *wave = previewP->waves[w].postSamples;
 	ImVec2 pts[WAVE_LEN];
 	float mid = a.y + size.y * 0.5f, half = size.y * 0.5f - 6.f;
 	for (int i = 0; i < WAVE_LEN; i++)
@@ -782,7 +773,7 @@ void spectrumView(ImVec2 size) {
 	if (auditioned.empty())
 		return;
 	int w = (int)clampf(roundf(morphZ), 0.f, (float)(BANK_LEN - 1));
-	const float *wave = previewBank.waves[w].postSamples;
+	const float *wave = previewP->waves[w].postSamples;
 	const int H = 64;
 	float mags[H];
 	float peak = 1e-9f;
@@ -2113,6 +2104,10 @@ std::string wavpakLibraryFolder() {
 	return libraryFolder();
 }
 
+std::vector<float> wavpakAuditionTable() {
+	return auditioned;
+}
+
 void wavpakSetBankTab(int bank) {
 	bankTab = bank;
 }
@@ -2130,13 +2125,13 @@ void wavpakRenderDialog() {
 		ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
 		if (isOpen) {
 			isOpen = false;
-			playingBank = &currentBank;
+			audioRequestBank(&currentBank);
 			morphZSpeed = 0.f;
 		}
 		return;
 	}
 	isOpen = true;
-	playingBank = &previewBank;
+	audioRequestBank(previewBankPtr());
 	playModeXY = false;
 	if (engine) {
 		engine->runFor(frameBudgetMs);

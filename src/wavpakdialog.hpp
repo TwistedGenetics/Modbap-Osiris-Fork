@@ -3,6 +3,7 @@
 /** The Generate WavPak window (Milestone 5), opened from the SD Card page */
 
 #include <string>
+#include <vector>
 
 void wavpakOpenDialog();
 void wavpakRenderDialog();
@@ -29,3 +30,5 @@ void wavpakLibraryScript(const char *name, const char *rename, const char *dialo
 void wavpakLibrarySelect(const char *name);
 std::string wavpakLibraryMessage();
 std::string wavpakLibraryFolder();
+/** The table the window's audition is playing (32 waves), for the audio tests */
+std::vector<float> wavpakAuditionTable();

@@ -24,3 +24,9 @@ void cardScriptExportTo(const std::string &dest, int existing);
 const osiris::ExportResult &cardLastExport();
 bool cardSaveProjectTo(const std::string &path, std::string *error);
 bool cardOpenProjectFrom(const std::string &path, std::string *error);
+
+// Audition (OS-022), for the automated audio tests
+void cardSelect(int bank, int slot);
+/** Why the selected slot can't be played ("Empty slot...", "Invalid waveform data..."), or empty */
+std::string cardAuditionProblem();
+void cardSetAuditionOnSelect(bool on);
