@@ -1,0 +1,11 @@
+{
+ "package": "/tmp/ev6/fixtures",
+ "generated_on": "Linux-x86_64 (gcc, make build/make_fixtures)",
+ "fixtures": 522,
+ "negative_controls": 13,
+ "negative_controls_detected": 13,
+ "pairs": 27,
+ "packs": 3,
+ "failures": [],
+ "cross_platform": null
+}
