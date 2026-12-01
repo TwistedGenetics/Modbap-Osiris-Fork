@@ -1,0 +1,14 @@
+Bass alignment variants, slider sweeps 0..1 in 400 steps, seeds 1-5: steps > 0.25 (median step)
+recipe   slider                v2 as is        reliability       no alignment tables changed
+Neuro    brightness         0 (0.0073)        0 (0.0073)        0 (0.0082)        0/2005
+Neuro    movement          42 (0.0186)       65 (0.0188)       18 (0.0150)       26/2005
+Neuro    grit              79 (0.0152)       83 (0.0152)       44 (0.0145)        7/2005
+Talking  brightness        24 (0.0220)       24 (0.0220)       19 (0.0243)        0/2005
+Talking  movement          13 (0.0176)       13 (0.0176)       11 (0.0202)        0/2005
+Talking  grit               5 (0.0052)        5 (0.0052)        3 (0.0057)       29/2005
+Reese    brightness         0 (0.0034)        0 (0.0034)        0 (0.0035)        0/2005
+Reese    movement           0 (0.0045)        0 (0.0045)        0 (0.0074)        0/2005
+Reese    grit               0 (0.0060)        0 (0.0060)        0 (0.0059)        0/2005
+Wobble   brightness         0 (0.0054)        0 (0.0054)        0 (0.0054)        0/2005
+Wobble   movement          18 (0.0030)       18 (0.0030)       18 (0.0029)        0/2005
+Wobble   grit               0 (0.0005)        0 (0.0005)        0 (0.0005)        0/2005

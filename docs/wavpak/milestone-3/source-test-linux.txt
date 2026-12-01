@@ -1,0 +1,21 @@
+snapshot: fingerprint of a one-wave ramp 1dddcc269c179e5c
+preservation: 0% shape distance from the source up to 2.47; 50% at wave 6 0.70 of 0%'s; max sample difference at 99.9% 6.7e-03, at 99.99% 6.7e-04
+gain: source peak, largest peak difference from the source 0.0e+00
+gain: source level, peak 0.9474 against the source's 0.9474; fundamental against the source -0.22 to -0.22 dB; Levels lowered by 0.2 dB to stay within the source's peak; protected harmonics are that much lower than the source's (on every changed wave alike)
+protection: RMS against the source within 0.000 dB; protected harmonics 1, 3, 5 within 3.3e-09 in level, 2.3e-08 rad in phase
+protection: keyframe at wave 11 exact; its neighbour's shape distance 0.148, a free wave's 0.529
+conflicts: bandwidth 24 at preservation 0, energy above it -149.8 dB
+continuity: subtle     neighbouring waves: shape distance up to 0.044 (per-frame random: 0.416), loud harmonics' phase step up to 0.097 rad, largest complex harmonic step 0.006 of the loudest, fundamental level step up to 0.02 dB
+continuity: moderate   neighbouring waves: shape distance up to 0.407 (per-frame random: 1.672), loud harmonics' phase step up to 0.222 rad, largest complex harmonic step 0.172 of the loudest, fundamental level step up to 0.02 dB
+continuity: aggressive neighbouring waves: shape distance up to 1.645 (per-frame random: 3.965), loud harmonics' phase step up to 2.936 rad, largest complex harmonic step 0.727 of the loudest, fundamental level step up to 0.02 dB
+operations: all off, preservation 0 against 1, max sample difference 3.7e-09
+operations: amplitude  alone at 0.7, max sample change 0.337
+operations: phase      alone at 0.7, max sample change 0.929
+operations: envelope   alone at 0.7, max sample change 0.320
+operations: tilt       alone at 0.7, max sample change 0.337
+operations: add/remove alone at 0.7, max sample change 0.377
+operations: formant    alone at 0.7, max sample change 0.391
+operations: nonlinear  alone at 0.7, max sample change 1.791
+operations: hybrid     alone at 0.7, max sample change 0.964
+hybrid: full, moving: shape distance from the source at the start 0.000, at the end 0.903
+123 checks, 0 failed

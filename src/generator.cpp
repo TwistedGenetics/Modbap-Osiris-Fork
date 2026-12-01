@@ -13,6 +13,12 @@
 
 namespace gen {
 
+#ifdef WAVPAK_RESEARCH
+namespace research {
+int alignment = 0;
+}
+#endif
+
 namespace {
 
 const int N = wt::WAVE;   // samples per wave
@@ -1061,7 +1067,33 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 	// Bass: the fundamental is a sine at the same phase on every keyframe (shift the whole wave in time so the shape is
 	// kept), and stays the loudest harmonic, so the sub never thins out or cancels as the table morphs
 	if (isBass(p.type)) {
+#ifdef WAVPAK_RESEARCH
+		// Research builds only (tools/research/alignment_study.cpp, review response 04 M2-2): alternative alignments.
+		// 1: reliability-weighted, a faint fundamental's shift leaning on the previous keyframe's; 2: no alignment.
+		double previousShift = 0.0;
+		bool first = true;
+#endif
 		for (Spectrum &s : keys) {
+#ifdef WAVPAK_RESEARCH
+			if (research::alignment == 2)
+				continue;
+			if (research::alignment == 1 && precise) {
+				double top = 0.0;
+				for (int k = 1; k <= H; k++)
+					top = fmax(top, s.amp[k]);
+				double c = top > 0.0 ? wt::harmonicReliability(s.amp[1] / top) : 0.0;
+				double own = remainder((double)BASS_PHASE - s.ph[1], 2.0 * M_PI);
+				double shift = first ? own : previousShift + c * remainder(own - previousShift, 2.0 * M_PI);
+				first = false;
+				previousShift = shift;
+				for (int k = 1; k <= H; k++)
+					s.ph[k] = (float)remainder((double)s.ph[k] + k * shift, 2.0 * M_PI);
+				if (s.amp[1] < 1e-6f)
+					s.amp[1] = 1e-3f;
+				goto dominance;
+			}
+#endif
+			{
 			if (s.amp[1] < 1e-6f)
 				s.amp[1] = 1e-3f;
 			float shift = BASS_PHASE - s.ph[1];
@@ -1075,6 +1107,10 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 					s.ph[k] = remainderf(s.ph[k] + k * shift, 2.f * PI);
 			}
 			s.ph[1] = BASS_PHASE;
+			}
+#ifdef WAVPAK_RESEARCH
+		dominance:
+#endif
 			float maxOther = 0.f;
 			for (int k = 2; k <= H; k++)
 				maxOther = fmaxf(maxOther, s.amp[k]);

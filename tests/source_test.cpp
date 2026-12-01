@@ -281,7 +281,7 @@ static void testPreservation() {
 	// Halfway: the harmonic levels are the average of the mutated and the baseline levels (before the gain step, which
 	// is off here), so its shape distance from the baseline is about half the mutated wave's
 	evo::Mutation half = m;
-	half.preserveGain = false;
+	half.gain = evo::Mutation::NORMALISED; // shape distance ignores level, so any gain mode would do
 	half.preservation = 0.f;
 	evo::Result r0, rh;
 	CHECK(evo::mutate(src, half, &r0, &problems));
@@ -304,9 +304,49 @@ static void testGainAndProtection() {
 	m.preservation = 1.f;
 	CHECK(evo::mutate(src, m, &base, &problems));
 
-	// Source gain: every changed wave's RMS (harmonics) equals its baseline wave's
+	// Source peak: every changed wave's peak is its baseline wave's, so nothing clips that didn't
 	m.preservation = 0.f;
+	m.gain = evo::Mutation::SOURCE_PEAK;
+	CHECK(evo::mutate(src, m, &r, &problems));
+	double worstPeak = 0.0;
+	for (int w = 0; w < 32; w++) {
+		double a = 0.0, b = 0.0;
+		for (int i = 0; i < N; i++) {
+			a = fmax(a, fabs(r.table[(size_t)w * N + i]));
+			b = fmax(b, fabs(base.table[(size_t)w * N + i]));
+		}
+		worstPeak = fmax(worstPeak, fabs(a - b));
+	}
+	printf("gain: source peak, largest peak difference from the source %.1e\n", worstPeak);
+	CHECK(worstPeak < 1e-6);
+
+	// Source level (the default): no sample past the source table's peak, one gain for the table (reported), so the
+	// fundamental's level against the source is the same on every wave
+	m.gain = evo::Mutation::SOURCE_LEVEL;
+	CHECK(evo::mutate(src, m, &r, &problems));
+	double srcPeak = 0.0, outPeak = 0.0, fundLo = 1e9, fundHi = -1e9;
+	for (int w = 0; w < 32; w++) {
+		for (int i = 0; i < N; i++) {
+			srcPeak = fmax(srcPeak, fabs(base.table[(size_t)w * N + i]));
+			outPeak = fmax(outPeak, fabs(r.table[(size_t)w * N + i]));
+		}
+		double aa, pa, ab, pb;
+		harmonic(&r.table[(size_t)w * N], 1, &aa, &pa);
+		harmonic(&base.table[(size_t)w * N], 1, &ab, &pb);
+		fundLo = fmin(fundLo, 20.0 * log10(aa / ab));
+		fundHi = fmax(fundHi, 20.0 * log10(aa / ab));
+	}
+	printf("gain: source level, peak %.4f against the source's %.4f; fundamental against the source %.2f to %.2f dB; "
+		"%s\n", outPeak, srcPeak, fundLo, fundHi, r.notices.empty() ? "no notice" : r.notices[0].c_str());
+	CHECK(outPeak <= srcPeak + 1e-6);
+	CHECK(fundHi - fundLo < 1e-4);
+	CHECK(fundLo > -1e-4 || !r.notices.empty()); // lowered only with a notice
+
+	// Source RMS: every changed wave's RMS (harmonics) equals its baseline wave's, and protected harmonics keep their
+	// absolute level
+	m.gain = evo::Mutation::SOURCE_RMS;
 	m.protectedHarmonics = {3, 5};
+	m.preservation = 0.f;
 	CHECK(evo::mutate(src, m, &r, &problems));
 	double worstRms = 0.0, worstLevel = 0.0, worstPhase = 0.0;
 	for (int w = 0; w < 32; w++) {
@@ -377,7 +417,7 @@ static void testConflicts() {
 	c.preservation = 0.f;
 	CHECK(evo::conflicts(src, c).empty());
 	evo::Mutation d = m;
-	d.preserveGain = false;
+	d.gain = evo::Mutation::NORMALISED;
 	d.protectedWaves = {2};
 	CHECK(refused(d));
 	evo::Mutation e = m;

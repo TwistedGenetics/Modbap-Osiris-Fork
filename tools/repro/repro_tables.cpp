@@ -177,7 +177,7 @@ int main(int argc, char **argv) {
 					m.preservation = 0.2f;
 				}
 				if (v == 5) {
-					m.preserveGain = false;
+					m.gain = evo::Mutation::NORMALISED;
 					m.waves = 64;
 				}
 				evo::Result r;

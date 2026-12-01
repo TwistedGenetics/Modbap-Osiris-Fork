@@ -94,33 +94,59 @@ const Twiddles &twiddles(int len) {
 	return len == N ? wave : over;
 }
 
+/** In-place radix-2 complex FFT, double precision, fixed twiddle table (as the generator's fftPrecise). Forward uses
+e^(-i...), inverse e^(+i...), no scaling. */
+void fft(std::vector<double> &re, std::vector<double> &im, bool inverse) {
+	int len = (int)re.size();
+	const Twiddles &tw = twiddles(len);
+	for (int i = 1, j = 0; i < len; i++) {
+		int bit = len >> 1;
+		for (; j & bit; bit >>= 1)
+			j ^= bit;
+		j ^= bit;
+		if (i < j) {
+			std::swap(re[i], re[j]);
+			std::swap(im[i], im[j]);
+		}
+	}
+	for (int m = 2; m <= len; m <<= 1) {
+		int step = len / m;
+		for (int start = 0; start < len; start += m) {
+			for (int j = 0; j < m / 2; j++) {
+				double wr = tw.c[j * step], wi = inverse ? tw.s[j * step] : -tw.s[j * step];
+				int a = start + j, b = a + m / 2;
+				double tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+				re[b] = re[a] - tr;
+				im[b] = im[a] - ti;
+				re[a] += tr;
+				im[a] += ti;
+			}
+		}
+	}
+}
+
 template <class T>
 void analyse(const T *y, int len, Spectrum *s) {
-	const Twiddles &tw = twiddles(len);
+	std::vector<double> re(y, y + len), im(len, 0.0);
+	fft(re, im, false);
 	for (int k = 1; k <= H; k++) {
-		double re = 0.0, im = 0.0;
-		for (int n = 0, idx = 0; n < len; n++, idx = (idx + k) % len) {
-			re += y[n] * tw.c[idx];
-			im -= y[n] * tw.s[idx];
-		}
-		s->amp[k] = 2.0 * sqrt(re * re + im * im) / len;
-		s->ph[k] = atan2(im, re);
+		s->amp[k] = 2.0 * sqrt(re[k] * re[k] + im[k] * im[k]) / len;
+		s->ph[k] = atan2(im[k], re[k]);
 	}
 }
 
 void synthesise(const Spectrum &s, int len, double *y) {
-	const Twiddles &tw = twiddles(len);
-	double c[H + 1], sn[H + 1];
+	std::vector<double> re(len, 0.0), im(len, 0.0);
 	for (int k = 1; k <= H; k++) {
-		c[k] = s.amp[k] * cos(s.ph[k]);
-		sn[k] = s.amp[k] * sin(s.ph[k]);
+		double cr = 0.5 * s.amp[k] * cos(s.ph[k]), ci = 0.5 * s.amp[k] * sin(s.ph[k]);
+		re[k] = cr;
+		im[k] = ci;
+		re[len - k] = cr;
+		im[len - k] = -ci;
 	}
-	for (int n = 0; n < len; n++) {
-		double v = 0.0;
-		for (int k = 1, idx = n; k <= H; k++, idx = (idx + n) % len)
-			v += c[k] * tw.c[idx] - sn[k] * tw.s[idx];
-		y[n] = v;
-	}
+	fft(re, im, true);
+	for (int n = 0; n < len; n++)
+		y[n] = re[n];
 }
 
 double loudest(const Spectrum &s) {
@@ -396,8 +422,8 @@ std::vector<std::string> conflicts(const snap::Snapshot &source, const Mutation 
 			c.push_back("A fundamental floor can't change waves that are kept exactly (protected waves or 100% "
 				"preservation). Turn the floor off or the protection down.");
 	}
-	if (!m.preserveGain && exactWaves)
-		c.push_back("Normalising would change waves that are kept exactly. Keep the source gain, or unprotect them.");
+	if (m.gain == Mutation::NORMALISED && exactWaves)
+		c.push_back("Normalising would change waves that are kept exactly. Keep the source's level, or unprotect them.");
 	// Preserved source content above the bandwidth: the limit can't hold without changing what's preserved
 	if (m.bandwidth < H && m.preservation > 0.f && S > 0) {
 		double worst = 0.0;
@@ -538,7 +564,7 @@ bool mutate(const snap::Snapshot &source, const Mutation &m, Result *out, std::v
 				free += o2.amp[k] * o2.amp[k];
 		}
 		// Source gain: the wave's harmonic energy back to the baseline's, by scaling only the unprotected harmonics
-		if (m.preserveGain && free > 0.0) {
+		if ((m.gain == Mutation::SOURCE_RMS || m.gain == Mutation::SOURCE_LEVEL) && free > 0.0) {
 			double room = energy(sb) - kept;
 			double g = room > 0.0 ? sqrt(room / free) : 0.0;
 			for (int k = 1; k <= H; k++)
@@ -576,28 +602,50 @@ bool mutate(const snap::Snapshot &source, const Mutation &m, Result *out, std::v
 		}
 	}
 
-	// Level. Source gain was kept above (harmonic energy); only report waves that now pass full scale, since scaling them
-	// would change protected harmonics. Without source gain, every changed wave goes to the generator's PEAK.
+	// Level. SOURCE_RMS and SOURCE_LEVEL kept each wave's harmonic energy above. SOURCE_RMS only reports waves that pass
+	// full scale; SOURCE_LEVEL brings the table under the source's peak with one gain; SOURCE_PEAK and NORMALISED scale
+	// each changed wave.
+	double sourcePeak = 0.0, loudestOut = 0.0;
+	for (int w = 0; w < W; w++) {
+		sourcePeak = fmax(sourcePeak, peakOf(&base[(size_t)w * N]));
+		if (!r.exact[w])
+			loudestOut = fmax(loudestOut, peakOf(&r.table[(size_t)w * N]));
+	}
+	if (m.gain == Mutation::SOURCE_LEVEL && loudestOut > sourcePeak && loudestOut > 0.0) {
+		double g = sourcePeak / loudestOut;
+		for (int w = 0; w < W; w++) {
+			if (r.exact[w])
+				continue;
+			double gw = 1.0 + (g - 1.0) * (1.0 - guard[w]);
+			float *o = &r.table[(size_t)w * N];
+			for (int i = 0; i < N; i++)
+				o[i] = (float)(o[i] * gw);
+		}
+		char text[200];
+		snprintf(text, sizeof(text), "Levels lowered by %.1f dB to stay within the source's peak; protected harmonics "
+			"are that much lower than the source's (on every changed wave alike)", -20.0 * log10(g));
+		r.notices.push_back(text);
+	}
 	int over = 0;
 	for (int w = 0; w < W; w++) {
 		if (r.exact[w])
 			continue;
 		float *o = &r.table[(size_t)w * N];
 		double now = peakOf(o);
-		if (m.preserveGain) {
+		if (m.gain == Mutation::SOURCE_RMS) {
 			over += now > 1.0;
 			continue;
 		}
-		if (now <= 1e-12)
+		if (m.gain == Mutation::SOURCE_LEVEL || now <= 1e-12)
 			continue;
-		double g = gen::PEAK / now;
+		double want = m.gain == Mutation::SOURCE_PEAK ? peakOf(&base[(size_t)w * N]) : gen::PEAK;
+		double g = want / now;
 		for (int i = 0; i < N; i++)
 			o[i] = (float)(o[i] * g);
 	}
 	if (over)
 		r.notices.push_back(std::to_string(over) + (over == 1 ? " wave peaks" : " waves peak") +
-			" beyond full scale and will clip when exported. Lower the mutation, or turn off Keep source gain to "
-			"normalise.");
+			" beyond full scale and will clip when exported. Lower the mutation, or use Source level.");
 	*out = r;
 	return true;
 }

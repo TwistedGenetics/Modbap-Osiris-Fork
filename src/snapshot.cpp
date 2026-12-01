@@ -22,10 +22,10 @@ const char *scopeName(Scope s) {
 uint64_t fingerprint(const std::vector<float> &samples, const std::vector<int> &keyframes) {
 	uint64_t h = seeds::absorb(0x536E617073686F74ULL, (uint64_t)samples.size()); // "Snapshot"
 	for (float v : samples) {
-		if (v == 0.f)
-			v = 0.f; // -0 and +0 are the same sample
 		uint32_t bits;
 		memcpy(&bits, &v, 4);
+		if ((bits & 0x7FFFFFFFu) == 0)
+			bits = 0; // -0 and +0 are the same sample (on the bits: -ffast-math would drop a float comparison)
 		h = seeds::absorb(h, bits);
 	}
 	h = seeds::absorb(h, (uint64_t)keyframes.size());

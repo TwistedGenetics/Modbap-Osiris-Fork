@@ -19,9 +19,16 @@ How a table is made (docs/wavpak/ALGORITHMS.md section 8 has the details and the
    copied exactly; at 0 it's the mutated wave.
 4. Protection. Protected harmonics and the fundamental keep the baseline's level and phase exactly. Protected waves are
    copied exactly, and preservation rises smoothly to 1 towards them, so scanning past them stays smooth.
-5. Level. With source gain kept (the default), each changed wave's harmonic energy is brought back to its baseline
-   wave's by scaling only the unprotected harmonics, so protected harmonics keep their exact level and the wave its RMS.
-   A wave that then passes full scale is reported, not scaled. Otherwise every changed wave is normalised to gen::PEAK.
+5. Level (`gain`).
+   SOURCE_LEVEL (the default): as SOURCE_RMS, then, if any wave would pass the source table's peak, one gain for the
+     whole table brings it back (faded to 1 at exactly kept waves, so levels stay smooth). The gain is reported in the
+     notices: protected harmonics are then that much lower than the source, by the same amount on every wave.
+   SOURCE_RMS: each changed wave's harmonic energy is brought back to its baseline wave's by scaling only the unprotected
+     harmonics, so protected harmonics (the fundamental by default) keep their exact level and phase. A wave that then
+     passes full scale is reported, not scaled.
+   SOURCE_PEAK: each changed wave to its baseline wave's peak. Protected harmonics keep their level relative to their
+     wave, but the fundamental's level can move from wave to wave as the shape (crest factor) changes.
+   NORMALISED: every changed wave to gen::PEAK.
 
 Settings that would force a protected wave, harmonic or source level to change (a fundamental floor with the fundamental
 protected, normalisation with exact waves, a bandwidth below a protected harmonic, and so on) are reported by
@@ -55,7 +62,8 @@ struct Mutation {
 	std::vector<int> protectedHarmonics; // more harmonics kept as they are (1..127)
 	bool protectKeyframes = false;       // the snapshot's keyframe-marked waves are copied exactly
 	std::vector<int> protectedWaves;     // more source waves (0-based, in the snapshot) copied exactly
-	bool preserveGain = true;            // keep each wave's baseline energy (RMS); otherwise every wave to gen::PEAK
+	enum Gain { SOURCE_LEVEL, SOURCE_RMS, SOURCE_PEAK, NORMALISED };
+	Gain gain = SOURCE_LEVEL;            // see 5. above
 
 	int waves = 32;               // output table length, 1..64
 	int bandwidth = 127;          // highest harmonic the mutation may produce (protected and preserved content excepted)

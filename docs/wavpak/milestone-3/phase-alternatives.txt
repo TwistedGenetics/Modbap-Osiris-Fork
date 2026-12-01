@@ -1,0 +1,32 @@
+B at 1.0 of A, t = 0.50, phi swept from 0.8 pi to 1.2 pi (through the edge and the tie zone)
+  v2             jump  2.00000   slope   200000.0   lowest level  1.000 of linear
+  complex        jump  0.00001   slope        0.5   lowest level  0.000 of linear
+  blend(0.05)    jump  0.00030   slope       29.9   lowest level  0.000 of linear
+  blend(0.2)     jump  0.00007   slope        7.4   lowest level  0.000 of linear
+  blend(0.5)     jump  0.00003   slope        2.9   lowest level  0.000 of linear
+  energy(0.2) loud jump  2.00000   slope   200000.0   lowest level  1.000 of linear
+  tracked        jump  2.00000   slope   200000.0   lowest level  1.000 of linear
+B at 1.0 of A, t = 0.25, phi swept from 0.8 pi to 1.2 pi (through the edge and the tie zone)
+  v2             jump  1.41421   slope   141421.2   lowest level  1.000 of linear
+  complex        jump  0.00000   slope        0.3   lowest level  0.500 of linear
+  blend(0.05)    jump  0.00022   slope       21.9   lowest level  0.500 of linear
+  blend(0.2)     jump  0.00005   slope        5.3   lowest level  0.500 of linear
+  blend(0.5)     jump  0.00002   slope        2.0   lowest level  0.500 of linear
+  energy(0.2) loud jump  1.41421   slope   141421.2   lowest level  1.000 of linear
+  tracked        jump  1.41421   slope   141421.2   lowest level  1.000 of linear
+B at 0.5 of A, t = 0.50, phi swept from 0.8 pi to 1.2 pi (through the edge and the tie zone)
+  v2             jump  1.50000   slope   150000.0   lowest level  1.000 of linear
+  complex        jump  0.00000   slope        0.3   lowest level  0.333 of linear
+  blend(0.05)    jump  0.00024   slope       23.5   lowest level  0.318 of linear
+  blend(0.2)     jump  0.00006   slope        5.7   lowest level  0.321 of linear
+  blend(0.5)     jump  0.00002   slope        2.2   lowest level  0.327 of linear
+  energy(0.2) loud jump  1.50000   slope   150000.0   lowest level  1.000 of linear
+  tracked        jump  1.50000   slope   150000.0   lowest level  1.000 of linear
+B at 0.5 of A, t = 0.25, phi swept from 0.8 pi to 1.2 pi (through the edge and the tie zone)
+  v2             jump  1.23744   slope   123743.5   lowest level  1.000 of linear
+  complex        jump  0.00000   slope        0.1   lowest level  0.714 of linear
+  blend(0.05)    jump  0.00018   slope       18.3   lowest level  0.714 of linear
+  blend(0.2)     jump  0.00004   slope        4.4   lowest level  0.714 of linear
+  blend(0.5)     jump  0.00002   slope        1.7   lowest level  0.714 of linear
+  energy(0.2) loud jump  1.23744   slope   123743.5   lowest level  1.000 of linear
+  tracked        jump  1.23744   slope   123743.5   lowest level  1.000 of linear
