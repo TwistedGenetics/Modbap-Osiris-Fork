@@ -977,6 +977,29 @@ void addIntelligenceSteps() {
 		const snap::Snapshot *sn = ids.empty() ? nullptr : wavpakLibraryForIntelligence()->get(ids.back());
 		check((int)ids.size() == p2SourcesBefore + 1 && sn && sn->count() == intel::selectionSize(),
 			"P2-6: the selection is a captured source with one wave per cell");
+		// P2-7: a reference analysis's suggested profile, loaded through the designer's own button; then saved
+		std::string path = outDir + "/p2-reference.xyprofile";
+		FILE *f = fopen(path.c_str(), "w");
+		if (f) {
+			fputs("xy-profile 1\nname Reference: test\nbase tilt -2.5\nbase brightness 0.4\nbandwidth 96\nend\n", f);
+			fclose(f);
+		}
+		intel::scriptDialogPath(path);
+		click("Load Profile File...");
+	}, idle, "");
+	add([] {
+		const xy::Profile &p = intel::profile();
+		check(p.name == "Reference: test" && fabsf(p.base[xy::TILT] + 2.5f) < 1e-6f && p.bandwidth == 96,
+			"P2-7: a reference analysis profile loads through Load Profile File");
+		intel::scriptDialogPath(outDir + "/p2-saved.xyprofile");
+		click("Save Profile File...");
+	}, idle, "");
+	add([] {
+		std::string err;
+		xy::Profile before = intel::profile();
+		check(intel::loadProfileFile(outDir + "/p2-saved.xyprofile", &err) && xy::saveProfile(intel::profile()) ==
+			xy::saveProfile(before), "P2-7: Save Profile File writes a profile that loads back identically " + err);
+		intel::scriptDialogPath("");
 		intel::scriptOpenSections(false);
 		click("Discard");
 	}, idle, "");

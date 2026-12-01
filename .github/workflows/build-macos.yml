@@ -95,6 +95,21 @@ jobs:
           make diagnostic-wavpak DIAG=diagnostic-wavpak
           "$RUNNER_TEMP/venv-repro/bin/python" -I tools/hardware/analyse.py selftest diagnostic-wavpak | tee ci-logs/hardware-analysis-selftest.txt
           (cd diagnostic-wavpak && zip -qr "$GITHUB_WORKSPACE/osiris-diagnostic-wavpak.zip" Osiris manifest.json)
+          # P2-7: the Phase 2 fixture package, validated independently (with a corrupted-copy control)
+          make build/make_p2_fixtures
+          ./build/make_p2_fixtures p2-fixtures-macos
+          "$RUNNER_TEMP/venv-repro/bin/python" -I tools/phase2/validate_p2_fixtures.py p2-fixtures-macos --corrupt-control | tee ci-logs/p2-fixtures-validation-macos.txt
+          tar czf p2-fixtures-macos.tar.gz p2-fixtures-macos
+          # P2-7: reference WavPak analysis (statistics only) and near-copy refusal: the diagnostic pack against itself must
+          # be refused (negative control); a different landscape bank must pass
+          "$RUNNER_TEMP/venv-repro/bin/python" -I tools/phase2/reference_analysis.py analyse diagnostic-wavpak p2-reference | tee ci-logs/p2-reference.txt
+          if "$RUNNER_TEMP/venv-repro/bin/python" -I tools/phase2/reference_analysis.py check diagnostic-wavpak diagnostic-wavpak > ci-logs/p2-nearcopy-self.txt; then
+            echo "near-copy check passed a copy" | tee -a ci-logs/p2-reference.txt; exit 1
+          fi
+          mkdir -p p2-gen/Osiris/A
+          i=1; for f in $(ls p2-fixtures-macos/tables/bandwidth-32-f*.wav | sort -V); do cp "$f" "p2-gen/Osiris/A/Osiris_A_GEN_$i.wav"; i=$((i+1)); done
+          "$RUNNER_TEMP/venv-repro/bin/python" -I tools/phase2/reference_analysis.py check diagnostic-wavpak p2-gen | tee -a ci-logs/p2-reference.txt
+          tail -n 1 ci-logs/p2-nearcopy-self.txt | tee -a ci-logs/p2-reference.txt
           tar czf p2-evidence-macos.tar.gz p2-evidence
       - uses: actions/upload-artifact@v4
         with:
@@ -102,6 +117,7 @@ jobs:
           path: |
             p2-evidence-macos.tar.gz
             osiris-diagnostic-wavpak.zip
+            p2-fixtures-macos.tar.gz
 
       - name: Generator audit (WavPak Phase 1 measurements)
         shell: bash
@@ -417,7 +433,8 @@ jobs:
           # Phase 2: landscape evidence (per-preset maps, edges, profiles), the diagnostic WavPak, the GUI run's
           # landscape analysis
           mkdir -p ci-logs/phase2
-          cp -f osiris-diagnostic-wavpak.zip ci-logs/phase2/ 2>/dev/null || true
+          cp -f osiris-diagnostic-wavpak.zip p2-fixtures-macos.tar.gz ci-logs/phase2/ 2>/dev/null || true
+          cp -f p2-reference/reference.json p2-reference/suggested.xyprofile ci-logs/phase2/ 2>/dev/null || true
           cp -f p2-evidence/presets.txt p2-evidence/*.profile p2-evidence/*.tsv ci-logs/phase2/ 2>/dev/null || true
           cp -f p2-evidence/analogue-morph-maps.csv p2-evidence/fm-matrix-maps.csv ci-logs/phase2/ 2>/dev/null || true
           cp -f screenshots/p2-landscape-*.csv ci-logs/phase2/ 2>/dev/null || true

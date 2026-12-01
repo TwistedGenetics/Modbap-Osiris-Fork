@@ -9,6 +9,8 @@
 #include "theme.hpp"
 #include "uiscript.hpp"
 
+#include "osdialog/osdialog.h"
+
 #include "imgui.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui_internal.h"
@@ -303,6 +305,17 @@ void runModulation(float dt) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Generation
+
+std::string dialogPathOverride;
+
+std::string askProfilePath(osdialog_file_action action) {
+	if (!dialogPathOverride.empty())
+		return dialogPathOverride;
+	char *p = osdialog_file(action, NULL, action == OSDIALOG_SAVE ? "landscape.xyprofile" : NULL, NULL);
+	std::string r = p ? p : "";
+	free(p);
+	return r;
+}
 
 bool parseLadder(const char *text, std::vector<int> *out) {
 	std::istringstream in(text);
@@ -751,6 +764,19 @@ void designerPanel(Host &h, float height) {
 		p.anchorRadius = prof.anchorRadius;
 		prof = p;
 		sessionUsed = true;
+	}
+	if (uiButton("Load Profile File...")) {
+		std::string path = askProfilePath(OSDIALOG_OPEN), err;
+		if (!path.empty() && !loadProfileFile(path, &err) && h.say)
+			h.say("Couldn't load the profile: " + err, true);
+		else if (!path.empty() && h.say)
+			h.say("Loaded profile " + prof.name, false);
+	}
+	flow(buttonWidth("Save Profile File..."));
+	if (uiButton("Save Profile File...")) {
+		std::string path = askProfilePath(OSDIALOG_SAVE);
+		if (!path.empty() && h.say)
+			h.say(saveProfileFile(path) ? "Saved the profile to " + path : "Couldn't save " + path, false);
 	}
 	static const char *banks[4] = {"Bank A", "Bank B", "Bank C", "Bank D"};
 	ImGui::AlignFirstTextHeightToWidgets();
@@ -1489,6 +1515,43 @@ int scriptUseSelection(Host &h) {
 
 int selectionSize() {
 	return (int)selCells.size();
+}
+
+bool loadProfileFile(const std::string &path, std::string *error) {
+	FILE *f = fopen(path.c_str(), "rb");
+	if (!f) {
+		if (error)
+			*error = "can't open " + path;
+		return false;
+	}
+	std::string text;
+	char buf[4096];
+	size_t n;
+	while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+		text.append(buf, n);
+	fclose(f);
+	xy::Profile p;
+	if (!xy::loadProfile(text, &p, error))
+		return false;
+	if (p.anchors.empty())
+		p.anchors = prof.anchors;
+	prof = p;
+	sessionUsed = true;
+	return true;
+}
+
+bool saveProfileFile(const std::string &path) {
+	FILE *f = fopen(path.c_str(), "wb");
+	if (!f)
+		return false;
+	std::string t = xy::saveProfile(prof);
+	bool ok = fwrite(t.data(), 1, t.size(), f) == t.size();
+	fclose(f);
+	return ok;
+}
+
+void scriptDialogPath(const std::string &path) {
+	dialogPathOverride = path;
 }
 
 void scriptOpenSections(bool open) {

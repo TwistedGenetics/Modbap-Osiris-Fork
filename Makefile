@@ -197,6 +197,13 @@ build/sorting_test: $(SORTING_TEST_SOURCES) src/banksort.hpp src/landscape.hpp s
 	@mkdir -p build
 	$(CXX) $(P2_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(SORTING_TEST_SOURCES) build/pffft_test.o
 
+# Phase 2 fixture package (P2-7; not added to DSP-Lab)
+P2_FIXTURE_SOURCES = tools/phase2/make_p2_fixtures.cpp src/banksort.cpp src/landscape.cpp src/wavpak.cpp src/quality.cpp \
+	src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
+build/make_p2_fixtures: $(P2_FIXTURE_SOURCES) src/landscape.hpp src/banksort.hpp build/pffft_test.o
+	@mkdir -p build
+	$(CXX) $(P2_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(P2_FIXTURE_SOURCES) build/pffft_test.o
+
 # Phase 2: diagnostic WavPak for physical Osiris measurements (docs/phase2/HARDWARE_MEASUREMENT.md)
 DIAG_SOURCES = tools/hardware/make_diagnostic_wavpak.cpp src/landscape.cpp src/osiriscard.cpp src/wavpak.cpp \
 	src/quality.cpp src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp

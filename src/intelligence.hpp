@@ -100,5 +100,10 @@ bool scriptSelectLargestSmooth(double percentile);
 int scriptUseSelection(Host &h);
 int selectionSize();
 void scriptOpenSections(bool open);
+/** P2-7: loads an XY profile file (e.g. a reference analysis's suggested.xyprofile); the anchors placed so far stay */
+bool loadProfileFile(const std::string &path, std::string *error);
+bool saveProfileFile(const std::string &path);
+/** The path the next Load/Save Profile File dialog answers with (automated run) */
+void scriptDialogPath(const std::string &path);
 
 } // namespace intel
