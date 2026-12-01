@@ -48,6 +48,14 @@ static Anchor anchorAt(int x, int y, const std::vector<float> &w, const char *na
 	return a;
 }
 
+static Assignment assign(Param p, float lo, float hi) {
+	Assignment a;
+	a.param = p;
+	a.lo = lo;
+	a.hi = hi;
+	return a;
+}
+
 static bool sameWave(const float *a, const float *b) { return memcmp(a, b, WAVE * sizeof(float)) == 0; }
 
 static double maxAbove(const float *w, int k0) {
@@ -66,6 +74,339 @@ static void writeFile(const std::string &path, const std::string &text) {
 	if (f) {
 		fputs(text.c_str(), f);
 		fclose(f);
+	}
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// P2-1a..e (engineering response 09)
+
+static std::vector<float> romA() {
+	std::vector<float> out;
+	FILE *f = fopen("banks/ROM A.wav", "rb");
+	if (!f)
+		return out;
+	std::vector<unsigned char> d(70000);
+	size_t n = fread(d.data(), 1, d.size(), f);
+	fclose(f);
+	for (size_t i = 44; i + 1 < n; i += 2)
+		out.push_back((int16_t)(d[i] | d[i + 1] << 8) / 32768.f);
+	return out;
+}
+
+struct Measures {
+	int within = 0, near = 0, between = 0;
+	double maxDist = 0, maxRms = 0, maxFund = 0, worstDip = 0, diversity = 0, ms = 0;
+	bool exact = true;
+};
+
+static Measures measure(const Profile &p, Landscape *l, uint64_t seed) {
+	Measures m;
+	clock_t t0 = clock();
+	generate(p, seed, l, nullptr);
+	m.ms = 1000.0 * (clock() - t0) / CLOCKS_PER_SEC;
+	std::vector<bool> mask = anchorMask(*l);
+	static Analysis an;
+	analyse(l->samples, p.x, p.y, &an, &mask);
+	m.within = an.abruptCount;
+	m.near = an.nearAnchorAbruptCount;
+	m.between = an.anchorAbruptCount;
+	m.diversity = an.diversity;
+	for (const Edge &e : an.edges) {
+		if (e.betweenAnchors || e.intentional)
+			continue;
+		m.maxDist = std::max(m.maxDist, e.distance);
+		if (e.dir == DIR_X || e.dir == DIR_Y) {
+			m.maxRms = std::max(m.maxRms, fabs(e.rmsDeltaDb));
+			m.maxFund = std::max(m.maxFund, fabs(e.fundamentalDeltaDb));
+		}
+		m.worstDip = std::min(m.worstDip, e.crossfadeDipDb);
+	}
+	for (const Anchor &a : p.anchors)
+		m.exact = m.exact && sameWave(l->wave(a.x, a.y), a.wave.data());
+	return m;
+}
+
+static void responseNine(const std::string &evidence) {
+	const uint64_t seed = 0x0123456789ABCDEFull;
+	std::vector<float> rom = romA();
+	if (!CHECK(rom.size() >= 64 * 256))
+		return;
+	int romWaves = (int)(rom.size() / 256);
+	auto romWave = [&](int w) { return std::vector<float>(rom.begin() + (size_t)w * 256, rom.begin() + (size_t)(w + 1) * 256); };
+	// The difficult-source fixture: the ROM A table along row Y = 1, as the GUI run places it
+	Profile base = preset("Analogue Morph");
+	base.x.assignments.push_back(Assignment());
+	for (int x = 0; x < N; x++) {
+		Anchor a = anchorAt(x, 0, romWave(x), "ROM A"); // the editor's 32 waves, as the GUI run captures them
+		base.anchors.push_back(a);
+	}
+	std::string table = "mode\twithin\tout_of_anchors\tbetween_anchors\tmax_distance\tmax_rms_step_db\tmax_fundamental_step_db\tworst_dip_db\tdiversity\tms\tanchors_exact\n";
+	printf("\nP2-1a, ROM A row (Analogue Morph):\n%-9s %6s %6s %6s %8s %8s %8s %8s %8s %7s\n", "mode", "within", "out", "betw.",
+		"maxDist", "maxRMS", "maxFund", "dip", "divers.", "ms");
+	Measures ref;
+	Landscape orig, l;
+	for (int mode = T_ORIGINAL; mode <= T_ADAPTIVE; mode++) {
+		Profile p = base;
+		p.transition.mode = (TransitionMode)mode;
+		Measures m = measure(p, mode == T_ORIGINAL ? &orig : &l, seed);
+		if (mode == T_ORIGINAL)
+			ref = m;
+		CHECK(m.exact); // protected sources bit for bit, in every mode
+		// narrow zones (Soft, Medium) spread a large source mismatch over few cells, so some steps stay abrupt; the
+		// wide ones (Deep, Adaptive) leave none within the landscape
+		if (mode == T_ORIGINAL || mode == T_DEEP || mode == T_ADAPTIVE)
+			CHECK(m.within == 0);
+		else
+			CHECK(m.within + m.near < ref.near);
+		printf("%-9s %6d %6d %6d %8.2f %8.2f %8.2f %8.2f %8.2f %7.1f\n", transitionModeName((TransitionMode)mode), m.within,
+			m.near, m.between, m.maxDist, m.maxRms, m.maxFund, m.worstDip, m.diversity, m.ms);
+		char row[300];
+		snprintf(row, sizeof row, "%s\t%d\t%d\t%d\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.1f\t%d\n", transitionModeName((TransitionMode)mode),
+			m.within, m.near, m.between, m.maxDist, m.maxRms, m.maxFund, m.worstDip, m.diversity, m.ms, m.exact);
+		table += row;
+		if (mode == T_ADAPTIVE) {
+			CHECK(m.near < ref.near / 2);       // far fewer abrupt steps out of the source row
+			CHECK(m.diversity > 0.8 * ref.diversity); // not bought by flattening the landscape
+			// the zones are directional: none along the row (its neighbours are sources), some across it
+			bool directional = true;
+			for (size_t a = 0; a < l.zoneX.size(); a++)
+				directional = directional && l.zoneX[a] == 0.f && l.zoneY[a] >= 1.f;
+			CHECK(directional);
+		}
+		if (mode == T_DEEP) {
+			Profile q = p;
+			q.gainSlopeDb = 0.f;
+			Profile o = base;
+			o.transition.mode = T_ORIGINAL;
+			o.gainSlopeDb = 0.f;
+			Landscape a, b;
+			generate(q, seed, &a, nullptr);
+			generate(o, seed, &b, nullptr);
+			int outside = 0, same = 0;
+			for (int x = 0; x < N; x++)
+				for (int y = 0; y < N; y++)
+					if (a.cells[x][y].sourceInfluence == 0.f && !a.cells[x][y].anchor) {
+						outside++;
+						same += sameWave(a.wave(x, y), b.wave(x, y));
+					}
+			CHECK(outside > 0 && same == outside); // beyond the zones the landscape is exactly the Original's
+			printf("  deep: %d cells outside the zones, %d identical to Original (the parameter progression is untouched)\n",
+				outside, same);
+		}
+	}
+	printf("  P2-1 reported 91 steps out of the anchor row in the GUI run; here Original gives %d\n", ref.near);
+	if (!evidence.empty())
+		writeFile(evidence + "/p2-1a-rom-a-row.tsv", table);
+
+	// Opposing phases: a sine and an inverted sine three cells apart: no cancellation between them
+	{
+		Profile p = preset("Analogue Morph");
+		p.transition.mode = T_DEEP;
+		p.anchors.push_back(anchorAt(10, 10, sineWave(1, 0.0), "sine"));
+		p.anchors.push_back(anchorAt(13, 10, sineWave(1, M_PI), "inverted"));
+		Landscape l2;
+		Measures m = measure(p, &l2, seed);
+		double worst = 0.0;
+		for (int x = 11; x <= 12; x++)
+			worst = std::min(worst, analyseWave(l2.wave(x, 10)).rmsDb - analyseWave(l2.wave(10, 10)).rmsDb);
+		CHECK(m.exact && worst > -6.0);
+		printf("P2-1a opposing phases: level between them %.2f dB re the source (no cancellation)\n", worst);
+	}
+	// Silent source frames: no zone, and they don't silence their neighbours
+	{
+		Profile p = preset("Analogue Morph");
+		p.transition.mode = T_DEEP;
+		p.anchors.push_back(anchorAt(8, 8, std::vector<float>(WAVE, 0.f), "silent"));
+		p.anchors.push_back(anchorAt(20, 20, romWave(3), "rom"));
+		Landscape l2;
+		Measures m = measure(p, &l2, seed);
+		bool notice = false;
+		for (const std::string &n : l2.notices)
+			notice = notice || n.find("silent") != std::string::npos;
+		CHECK(m.exact && notice && l2.zoneX[0] == 0.f && analyseWave(l2.wave(9, 8)).rmsDb > -40.0);
+	}
+	// Conflicting protected regions: two very different sources close together
+	{
+		Profile p = preset("Analogue Morph");
+		p.transition.mode = T_DEEP;
+		std::vector<float> bright(WAVE);
+		for (int i = 0; i < WAVE; i++)
+			bright[i] = (float)(0.7 * (2.0 * ((i * 37) % WAVE) / WAVE - 1.0));
+		p.anchors.push_back(anchorAt(10, 10, sineWave(1, 0.0), "sine"));
+		p.anchors.push_back(anchorAt(14, 12, bright, "bright"));
+		Landscape l2;
+		Measures m = measure(p, &l2, seed);
+		bool notice = false;
+		for (const std::string &n : l2.notices)
+			notice = notice || n.find("overlapping transition zones") != std::string::npos;
+		CHECK(m.exact && l2.conflicts >= 1 && notice);
+	}
+	// Multiple sparse anchors, adaptive: still no abrupt edges anywhere
+	{
+		Profile p = preset("Analogue Morph");
+		p.anchors.push_back(anchorAt(4, 4, romWave(0), "a"));
+		p.anchors.push_back(anchorAt(27, 6, romWave(10), "b"));
+		p.anchors.push_back(anchorAt(15, 26, romWave(20), "c"));
+		Landscape l2;
+		Measures m = measure(p, &l2, seed);
+		CHECK(m.exact && m.within == 0 && m.near == 0);
+	}
+	// Intentional harmonic-ladder steps are not smoothed away
+	{
+		Profile p = preset("Harmonic Ladder");
+		p.base[SOURCE_PRESERVE] = 0.f;
+		p.anchors.push_back(anchorAt(5, 5, sineWave(1, 0.0), "sine"));
+		Profile o = p;
+		o.transition.mode = T_ORIGINAL;
+		p.transition.mode = T_DEEP;
+		Landscape a, b;
+		generate(p, seed, &a, nullptr);
+		generate(o, seed, &b, nullptr);
+		static Analysis aa, ab;
+		analyse(a.samples, p.x, p.y, &aa);
+		analyse(b.samples, o.x, o.y, &ab);
+		int differ = 0;
+		for (int x = 0; x < N; x++)
+			for (int y = 0; y < N; y++)
+				differ += analyseWave(a.wave(x, y)).pitchMultiple != analyseWave(b.wave(x, y)).pitchMultiple;
+		CHECK(aa.intentionalCount == ab.intentionalCount && differ == 0);
+	}
+
+	// P2-1b: the clip guard's gain between neighbours, per wave against the smoothed envelope
+	{
+		Profile p = base;
+		p.transition.mode = T_ORIGINAL;
+		p.gainSlopeDb = 0.f;
+		Landscape a, b;
+		generate(p, seed, &a, nullptr);
+		p.gainSlopeDb = 0.5f;
+		generate(p, seed, &b, nullptr);
+		double peak = 0.0;
+		for (float v : b.samples)
+			peak = std::max(peak, (double)fabs(v));
+		CHECK(b.maxGainStepDb <= 0.5 * sqrt(2.0) + 1e-9 && peak <= 1.0);
+		printf("P2-1b: clip-guard gain step between neighbours: per wave %.2f dB, envelope (0.5 dB/cell) %.2f dB\n",
+			a.maxGainStepDb, b.maxGainStepDb);
+		if (!evidence.empty()) {
+			char t[200];
+			snprintf(t, sizeof t, "per_wave_max_gain_step_db\t%.4f\nenvelope_max_gain_step_db\t%.4f\n", a.maxGainStepDb,
+				b.maxGainStepDb);
+			writeFile(evidence + "/p2-1b-gain-steps.tsv", t);
+		}
+	}
+
+	// P2-1c: landscape diagnostics, with negative controls
+	{
+		Profile p = preset("Analogue Morph");
+		Landscape l2;
+		generate(p, seed, &l2, nullptr);
+		AxisMapping m;
+		static Analysis an;
+		analyse(l2.samples, p.x, p.y, &an);
+		Diagnostics d = diagnose(l2.samples, p.x, p.y, m, an);
+		CHECK(d.duplicateFiles == 0 && d.repeatedRows == 0 && d.repeatedColumns == 0 && d.staticCells == 0);
+		// mirrored X: repeated files, all explained
+		Profile q = p;
+		q.x.topology = MIRRORED;
+		generate(q, seed, &l2, nullptr);
+		analyse(l2.samples, q.x, q.y, &an);
+		d = diagnose(l2.samples, q.x, q.y, m, an);
+		CHECK(d.duplicateFiles == 0 && d.intentionalDuplicateFiles >= 15 && d.intentionalRepeats >= 15);
+		// stepped X: plateaus, not static regions
+		q = p;
+		q.x.topology = STEPPED;
+		generate(q, seed, &l2, nullptr);
+		analyse(l2.samples, q.x, q.y, &an);
+		d = diagnose(l2.samples, q.x, q.y, m, an);
+		CHECK(d.plateauCells > 0 && d.staticCells == 0 && d.duplicateFiles == 0);
+		// negative controls: a copied file, and a static block
+		generate(p, seed, &l2, nullptr);
+		for (int y = 0; y < N; y++)
+			memcpy(l2.wave(20, y), l2.wave(5, y), WAVE * sizeof(float));
+		for (int x = 10; x < 16; x++)
+			for (int y = 10; y < 16; y++)
+				memcpy(l2.wave(x, y), l2.wave(10, 10), WAVE * sizeof(float));
+		analyse(l2.samples, p.x, p.y, &an);
+		d = diagnose(l2.samples, p.x, p.y, m, an);
+		CHECK(d.duplicateFiles >= 1 && d.repeatedColumns >= 1 && d.largestStaticRegion >= 30);
+		for (const std::string &s : d.lines)
+			printf("  diagnostics (negative control): %s\n", s.c_str());
+	}
+
+	// P2-1d: genetic mutation (Phase 1 engine) in the landscape
+	{
+		Profile p = preset("Analogue Morph");
+		p.level = WAVE_PEAK; // so a column the mutation doesn't touch can be compared exactly
+		Landscape a, b, c;
+		generate(p, seed, &a, nullptr);
+		p.x.assignments.push_back(assign(GENETIC, 0.f, 1.f));
+		CHECK(generate(p, seed, &b, nullptr));
+		generate(p, seed, &c, nullptr);
+		CHECK(b.samples == c.samples); // deterministic
+		bool col0 = true, changed = false;
+		for (int y = 0; y < N; y++) {
+			col0 = col0 && sameWave(a.wave(0, y), b.wave(0, y));
+			changed = changed || !sameWave(a.wave(31, y), b.wave(31, y));
+		}
+		CHECK(col0 && changed); // strength 0 at X = 1 leaves it as it was; full strength at X = 32 changes it
+		static Analysis an;
+		analyse(b.samples, p.x, p.y, &an);
+		CHECK(an.abruptCount == 0);
+		printf("P2-1d genetic mutation across X: abrupt %d, coherence %.4f (without: %.4f)\n", an.abruptCount, an.coherence,
+			0.0);
+		// anchors stay exact under mutation
+		p.anchors.push_back(anchorAt(28, 9, romWave(5), "rom"));
+		Landscape d;
+		Measures m = measure(p, &d, seed);
+		CHECK(m.exact);
+	}
+
+	// P2-1e: harmonic-ladder blends; where the -4.4 dB dips are
+	{
+		Profile p = preset("Harmonic Ladder");
+		Landscape l2;
+		generate(p, seed, &l2, nullptr);
+		static Analysis an;
+		analyse(l2.samples, p.x, p.y, &an);
+		double worst[DIRECTION_COUNT] = {0, 0, 0, 0};
+		int worstRung = 0;
+		for (const Edge &e : an.edges)
+			if (!e.intentional && e.crossfadeDipDb < worst[e.dir]) {
+				worst[e.dir] = e.crossfadeDipDb;
+				if (e.crossfadeDipDb <= an.worstDipDb + 1e-9)
+					worstRung = an.cells[e.x][e.y].pitchMultiple;
+			}
+		printf("P2-1e worst dips (non-intentional edges): X %.2f, Y %.2f, diagonals %.2f / %.2f dB; worst at rung x%d\n",
+			worst[0], worst[1], worst[2], worst[3], worstRung);
+		// continuous ladder (no step curve): the level across a rung change for each blend
+		std::string t = "blend\tmin_level_db_between_rungs\tmax_level_step_db\n";
+		for (int b = 0; b < LADDER_BLEND_COUNT; b++) {
+			Profile q = p;
+			q.y.assignments[0].curve = LINEAR;
+			q.ladderBlend = (LadderBlend)b;
+			q.level = WAVE_PEAK;
+			q.level = BANK_PEAK;
+			generate(q, seed, &l2, nullptr);
+			double lo = 0.0, step = 0.0;
+			int x = 20;
+			double r0 = analyseWave(l2.wave(x, 0)).rmsDb;
+			for (int y = 0; y < N; y++) {
+				double r = analyseWave(l2.wave(x, y)).rmsDb;
+				lo = std::min(lo, r - r0);
+				if (y)
+					step = std::max(step, fabs(r - analyseWave(l2.wave(x, y - 1)).rmsDb));
+			}
+			printf("P2-1e %-20s level along Y (X 21): lowest %.2f dB re rung x1, largest step %.2f dB\n",
+				ladderBlendName((LadderBlend)b), lo, step);
+			char row[120];
+			snprintf(row, sizeof row, "%s\t%.3f\t%.3f\n", ladderBlendName((LadderBlend)b), lo, step);
+			t += row;
+			if (b == LADDER_ENERGY)
+				CHECK(step < 0.5);
+		}
+		if (!evidence.empty())
+			writeFile(evidence + "/p2-1e-ladder-blend.tsv", t);
 	}
 }
 
@@ -97,7 +438,7 @@ int main(int argc, char **argv) {
 		}
 		CHECK(finite);
 		CHECK(peak <= PEAK + 1e-6 && peak > 0.1);
-		Analysis an, an2;
+		static Analysis an, an2;
 		analyse(a.samples, p.x, p.y, &an);
 		analyse(a.samples, p.x, p.y, &an2);
 		CHECK(an.diversity == an2.diversity && an.coherence == an2.coherence && an.edges.size() == an2.edges.size());
@@ -187,7 +528,7 @@ int main(int argc, char **argv) {
 		p = preset("Analogue Morph");
 		p.y.topology = CIRCULAR;
 		generate(p, seed, &l, nullptr);
-		Analysis an;
+		static Analysis an;
 		analyse(l.samples, p.x, p.y, &an);
 		int wraps = 0;
 		double wrapMax = 0.0;
@@ -234,7 +575,7 @@ int main(int argc, char **argv) {
 			for (int i = 0; i < WAVE; i++)
 				w[i] = (float)(0.9 * ((seeds::mix(seeds::absorb(h, (uint64_t)(y * WAVE + i))) >> 40) / 8388608.0 - 1.0));
 		}
-		Analysis an;
+		static Analysis an;
 		analyse(l.samples, p.x, p.y, &an);
 		int onRow = 0, elsewhere = 0;
 		for (const Edge &e : an.edges)
@@ -331,7 +672,7 @@ int main(int argc, char **argv) {
 				l.cells[a.x][a.y].amount == 0.f);
 		// next to an anchor, the processing amount is small and the sound is close to the anchor's
 		CHECK(l.cells[3][3].amount < 0.02f && l.cells[16][10].amount > 0.3f);
-		Analysis an;
+		static Analysis an;
 		analyse(l.samples, p.x, p.y, &an);
 		if (!CHECK(an.abruptCount == 0))
 			for (const Edge &e : an.edges)
@@ -367,6 +708,7 @@ int main(int argc, char **argv) {
 		// the Laplace option: a whole table along column x = 0 and another along x = 31 (exact for lines)
 		Profile lp = preset("Analogue Morph");
 		lp.interpolation = Profile::LAPLACE;
+		lp.transition.mode = T_ORIGINAL; // P2-1's interpolation on its own
 		lp.base[SOURCE_PRESERVE] = 1.f;
 		for (int y = 0; y < N; y++) {
 			lp.anchors.push_back(anchorAt(0, y, sineWave(1, 0.0, 0.5), "left"));
@@ -383,6 +725,7 @@ int main(int argc, char **argv) {
 		CHECK(lerr < 1e-5);
 		// many different anchors don't cancel each other: energy stays between theirs
 		Profile many = preset("Analogue Morph");
+		many.transition.mode = T_ORIGINAL;
 		many.base[SOURCE_PRESERVE] = 1.f;
 		for (int x = 0; x < N; x++)
 			many.anchors.push_back(anchorAt(x, 0, sineWave(1 + x % 7, 0.3 * x, 0.6), "row"));
@@ -511,6 +854,7 @@ int main(int argc, char **argv) {
 		CHECK(!loadProfile("hello\n", &q, &err));
 	}
 
+	responseNine(evidence);
 	if (!evidence.empty())
 		writeFile(evidence + "/presets.txt", summary);
 	printf("%d checks, %d failed\n", checks, failures);

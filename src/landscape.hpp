@@ -25,6 +25,7 @@ How a landscape is made (PROPOSAL.md section 4; every rule here is ours, not doc
 Nothing here touches the live card or Phase 1 generation: stage() writes into a CardImage that a pak::Transaction
 commits (and undoes). */
 
+#include "mutation.hpp"
 #include "wavpak.hpp"
 
 #include <stdint.h>
@@ -58,9 +59,10 @@ enum Param {
 	MOVEMENT,        // 0..1: seeded per-harmonic phase rotation (changes the waveform, not the magnitudes)
 	PHASE_DIST,      // 0..1: phase distortion (a sinusoidal warp of the read position)
 	SOURCE_PRESERVE, // 0..1: with anchors, how much of the anchors' own sound is kept away from them
-	MUTATION,        // 0..1: amount of coherent spectral evolution
+	MUTATION,        // 0..1: amount of coherent spectral evolution (shown as "Spectral evolution"; key "mutation")
 	HARMONIC_PITCH,  // 0..1: position along the harmonic ladder (Profile::ladder); 0 = first rung (x1)
 	NONLINEAR,       // 0..1: band-limited tanh saturation, drive 0..6
+	GENETIC,         // 0..1: strength of Phase 1 genetic mutation (evo::mutate), see Genetic below
 	PARAM_COUNT
 };
 
@@ -141,6 +143,43 @@ enum Level {
 };
 const char *levelName(Level l);
 
+/** P2-1a: how far protected sources' own spectra reach into the landscape around them. ORIGINAL is P2-1's behaviour
+(no added influence). SOFT, MEDIUM and DEEP use fixed widths (2, 4, 8 cells); ADAPTIVE sets each anchor's width per
+axis from how different the landscape would be next to it; CUSTOM uses radiusX / radiusY. Within a source's zone the
+cell's base spectrum moves towards the source's: harmonic energy interpolated, phases aligned on the fundamental
+before mixing (phase-coherent) with the more reliable side's phase where the mix cancels. The anchors themselves are
+never changed. */
+enum TransitionMode { T_ORIGINAL, T_SOFT, T_MEDIUM, T_DEEP, T_ADAPTIVE, T_CUSTOM, TRANSITION_MODE_COUNT };
+enum TransitionCurve { TC_RAISED_COSINE, TC_SMOOTHSTEP, TC_LINEAR, TC_GAUSSIAN, TRANSITION_CURVE_COUNT };
+const char *transitionModeName(TransitionMode m);
+const char *transitionCurveName(TransitionCurve c);
+
+struct Transition {
+	TransitionMode mode = T_ORIGINAL;
+	TransitionCurve curve = TC_RAISED_COSINE;
+	float radiusX = 4.f, radiusY = 4.f; // CUSTOM (cells)
+	float amount = 1.f;                 // source influence, 0..1
+	bool preserveFundamental = true;    // the fundamental keeps the source's phase inside its zone
+	bool protectGain = true;            // the level moves from the source's to the landscape's (log energy) across the zone
+	float adaptiveMax = 8.f;            // ADAPTIVE: the widest zone (cells), so the axes' own progression isn't lost
+	/** Width per axis (cells) for a fixed mode; 0 for ORIGINAL; ADAPTIVE is per anchor */
+	void widths(float *wx, float *wy) const;
+};
+
+/** P2-1d: Phase 1's genetic mutation engine (evo::mutate) applied to the landscape. Each column (constant X) is one
+evo table along Y: the engine's own smooth trajectories run along Y, the same seed and settings are used for every
+column, and the strengths scale with the GENETIC parameter's field across X (its mean over the column), so neighbouring
+columns differ smoothly. Anchors in a column are protected waves (copied exactly). Distinct from Spectral evolution
+(MUTATION), which only perturbs levels and phases with band-limited spatial noise. */
+struct Genetic {
+	evo::Mutation settings; // operation strengths, movement, preservation, protections; seed is derived per landscape
+	Genetic();
+};
+
+/** P2-1e: how two harmonic-ladder rungs are blended inside a cell */
+enum LadderBlend { LADDER_LINEAR, LADDER_EQUAL_POWER, LADDER_ENERGY, LADDER_BLEND_COUNT };
+const char *ladderBlendName(LadderBlend b);
+
 struct Profile {
 	std::string name = "User Defined";
 	float base[PARAM_COUNT];
@@ -156,6 +195,12 @@ struct Profile {
 	already sound ~6-8 distance units away), so it isn't the default. */
 	enum Interpolation { SMOOTH, LAPLACE, INTERPOLATION_COUNT } interpolation = SMOOTH;
 	std::vector<Anchor> anchors;
+	Transition transition;      // P2-1a (new profiles start ADAPTIVE; profiles saved before P2-1a load as ORIGINAL)
+	Genetic genetic;            // P2-1d
+	LadderBlend ladderBlend = LADDER_LINEAR; // P2-1e
+	/** P2-1b: with anchors, each generated wave above PEAK is brought down; the gain (dB) is then smoothed so it changes
+	by at most this much per cell (a lower envelope: never louder, so never clipping). 0: per wave, as P2-1. */
+	float gainSlopeDb = 0.5f;
 	Profile();
 };
 
@@ -182,13 +227,19 @@ struct Cell {
 	bool anchor = false;
 	int anchorIndex = -1;
 	double alias = 0.0;        // energy that a 32x render puts above harmonic 1024, relative (nonlinear cells)
+	float sourceInfluence = 0.f; // P2-1a: how much of a source's spectrum this cell took (0..1)
+	int sourceAnchor = -1;       // the source it took it from
+	float gainDb = 0.f;          // the clip guard's gain (anchors present)
 };
 
 struct Landscape {
 	std::vector<float> samples; // CELLS * WAVE; cell (x, y) at (x * N + y) * WAVE
 	Cell cells[N][N];
 	uint64_t seed = 0;
-	std::vector<std::string> notices; // e.g. a harmonic-ladder rung that loses energy
+	std::vector<std::string> notices; // e.g. a harmonic-ladder rung that loses energy, conflicting sources
+	std::vector<float> zoneX, zoneY;  // P2-1a: each anchor's zone width per axis (cells), as used
+	int conflicts = 0;                // P2-1a: pairs of sources with overlapping zones and very different spectra
+	double maxGainStepDb = 0.0;       // P2-1b: largest gain change between neighbouring cells from the clip guard
 	const float *wave(int x, int y) const { return &samples[(size_t)(x * N + y) * WAVE]; }
 	float *wave(int x, int y) { return &samples[(size_t)(x * N + y) * WAVE]; }
 	/** Fingerprint of every sample (as exported PCM) */
@@ -285,6 +336,22 @@ std::vector<bool> anchorMask(const Landscape &l);
 
 /** Crossfade dip between two waves (dB, <= 0): min over t of E((1-t)a + t b) / ((1-t) E(a) + t E(b)), t in 0..1 */
 double crossfadeDipDb(const float *a, const float *b);
+
+/** P2-1c: landscape-specific diagnostics (Phase 1's independent-table diversity thresholds don't apply to coherent
+landscapes). Files are columns or rows depending on the mapping. Repeats and static regions explained by a mirrored
+or stepped axis (or a stepped curve) are counted as intentional. */
+struct Diagnostics {
+	int duplicateFiles = 0, intentionalDuplicateFiles = 0; // exact PCM duplicates among the 32 files
+	int repeatedRows = 0, repeatedColumns = 0;             // unintended exact repeats of a whole row / column
+	int intentionalRepeats = 0;
+	int staticCells = 0, largestStaticRegion = 0;          // cells identical to every neighbour, not explained by plateaus
+	int plateauCells = 0;                                  // cells in intentional plateaus
+	double localContinuity = 0.0;                          // median neighbour distance
+	double diversity = 0.0;                                // as Analysis::diversity
+	std::vector<std::string> lines;
+};
+Diagnostics diagnose(const std::vector<float> &samples, const AxisConfig &x, const AxisConfig &y,
+	const AxisMapping &mapping, const Analysis &a);
 
 /** Writes the per-cell maps and the edge list as CSV (for engineering evidence) */
 std::string mapsCsv(const Analysis &a);

@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <functional>
+#include <map>
 #include <limits>
 #include <sstream>
 
@@ -31,6 +33,8 @@ static const uint64_t STREAM_FIELD = 0x585946494C440000ull;
 static const uint64_t STREAM_DENSITY = 0x585944454E530000ull;
 static const uint64_t STREAM_MOVEMENT = 0x58594D4F56450000ull;
 static const uint64_t STREAM_EVOLVE = 0x585945564F4C0000ull;
+static const uint64_t STREAM_GENETIC = 0x585947454E450000ull; // "XYGENE"
+
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Parameters
@@ -50,9 +54,10 @@ static const ParamInfo PARAMS[PARAM_COUNT] = {
 	{"Spectral movement", "movement", "", 0.f, 1.f, 0.f, 0.f},
 	{"Phase distortion", "phase-distortion", "", 0.f, 1.f, 0.f, 0.f},
 	{"Source preservation", "source-preservation", "", 0.f, 1.f, (float)NaN, 0.5f},
-	{"Genetic mutation", "mutation", "", 0.f, 1.f, 0.f, 0.f},
+	{"Spectral evolution", "mutation", "", 0.f, 1.f, 0.f, 0.f},
 	{"Harmonic pitch", "harmonic-pitch", "", 0.f, 1.f, 0.f, 0.f},
 	{"Nonlinear character", "nonlinear", "", 0.f, 1.f, 0.f, 0.f},
+	{"Genetic mutation", "genetic", "", 0.f, 1.f, 0.f, 0.f},
 };
 
 const ParamInfo &paramInfo(Param p) { return PARAMS[p]; }
@@ -66,6 +71,36 @@ const char *topologyName(Topology t) {
 	static const char *n[TOPOLOGY_COUNT] = {"Open", "Circular", "Mirrored", "Stepped"};
 	return t >= 0 && t < TOPOLOGY_COUNT ? n[t] : "?";
 }
+const char *transitionModeName(TransitionMode m) {
+	static const char *n[TRANSITION_MODE_COUNT] = {"Original", "Soft", "Medium", "Deep", "Adaptive", "Custom"};
+	return m >= 0 && m < TRANSITION_MODE_COUNT ? n[m] : "?";
+}
+const char *transitionCurveName(TransitionCurve c) {
+	static const char *n[TRANSITION_CURVE_COUNT] = {"Raised cosine", "Smoothstep", "Linear", "Gaussian"};
+	return c >= 0 && c < TRANSITION_CURVE_COUNT ? n[c] : "?";
+}
+const char *ladderBlendName(LadderBlend b) {
+	static const char *n[LADDER_BLEND_COUNT] = {"Linear", "Equal power", "Energy compensated"};
+	return b >= 0 && b < LADDER_BLEND_COUNT ? n[b] : "?";
+}
+
+void Transition::widths(float *wx, float *wy) const {
+	float w = mode == T_SOFT ? 2.f : mode == T_MEDIUM ? 4.f : mode == T_DEEP ? 8.f : 0.f;
+	if (mode == T_CUSTOM) {
+		*wx = radiusX;
+		*wy = radiusY;
+		return;
+	}
+	*wx = *wy = w;
+}
+
+Genetic::Genetic() {
+	settings = evo::moderate();
+	settings.waves = N;
+	settings.gain = evo::Mutation::SOURCE_RMS;
+	settings.preservation = 0.3f;
+}
+
 const char *levelName(Level l) {
 	static const char *n[LEVEL_COUNT] = {"Bank peak", "Wave peak"};
 	return l >= 0 && l < LEVEL_COUNT ? n[l] : "?";
@@ -175,6 +210,7 @@ Profile::Profile() {
 	for (int p = 0; p < PARAM_COUNT; p++)
 		base[p] = PARAMS[p].def;
 	ladder = {1, 2, 3, 4, 5, 6, 8};
+	transition.mode = T_ADAPTIVE; // P2-1a: the proposed starting preference (subject to listening tests)
 }
 
 static Assignment assign(Param p, float lo, float hi, Curve c = LINEAR, float shape = 3.f, int steps = 4) {
@@ -372,6 +408,19 @@ std::string saveProfile(const Profile &p) {
 	o << "level " << p.level << "\n";
 	o << "anchor-radius " << fnum(p.anchorRadius) << "\n";
 	o << "interpolation " << p.interpolation << "\n";
+	const Transition &t = p.transition;
+	o << "transition " << t.mode << " " << t.curve << " " << fnum(t.radiusX) << " " << fnum(t.radiusY) << " "
+	  << fnum(t.amount) << " " << (t.preserveFundamental ? 1 : 0) << " " << (t.protectGain ? 1 : 0) << " "
+	  << fnum(t.adaptiveMax) << "\n";
+	const evo::Mutation &g = p.genetic.settings;
+	o << "genetic " << fnum(g.amplitude) << " " << fnum(g.phase) << " " << fnum(g.envelope) << " " << fnum(g.tilt) << " "
+	  << fnum(g.addRemove) << " " << fnum(g.formant) << " " << fnum(g.nonlinear) << " " << fnum(g.movement) << " "
+	  << fnum(g.preservation) << " " << (g.protectFundamental ? 1 : 0) << " " << g.gain;
+	for (int h : g.protectedHarmonics)
+		o << " " << h;
+	o << "\n";
+	o << "ladder-blend " << p.ladderBlend << "\n";
+	o << "gain-slope " << fnum(p.gainSlopeDb) << "\n";
 	for (const Anchor &a : p.anchors) {
 		o << "anchor " << a.x << " " << a.y << " " << a.snapshotId << " " << a.snapshotWave << " "
 		  << seeds::toHex(a.fingerprint) << " " << a.name << "\n";
@@ -392,6 +441,9 @@ bool loadProfile(const std::string &text, Profile *out, std::string *error) {
 	Profile p;
 	p.x.assignments.clear();
 	p.y.assignments.clear();
+	// profiles saved before P2-1a/b have no transition or gain-slope lines: they load with P2-1's behaviour
+	p.transition.mode = T_ORIGINAL;
+	p.gainSlopeDb = 0.f;
 	std::istringstream in(text);
 	std::string line;
 	bool header = false, ended = false;
@@ -493,6 +545,52 @@ bool loadProfile(const std::string &text, Profile *out, std::string *error) {
 				return fail("bad interpolation");
 			p.interpolation = (Profile::Interpolation)v;
 		}
+		else if (key == "transition") {
+			int m, c, pf, pg;
+			double rx, ry, am, amax;
+			if (!(ls >> m >> c >> rx >> ry >> am >> pf >> pg >> amax) || m < 0 || m >= TRANSITION_MODE_COUNT || c < 0 ||
+				c >= TRANSITION_CURVE_COUNT)
+				return fail("bad transition");
+			p.transition.mode = (TransitionMode)m;
+			p.transition.curve = (TransitionCurve)c;
+			p.transition.radiusX = (float)rx;
+			p.transition.radiusY = (float)ry;
+			p.transition.amount = (float)am;
+			p.transition.preserveFundamental = pf != 0;
+			p.transition.protectGain = pg != 0;
+			p.transition.adaptiveMax = (float)amax;
+		}
+		else if (key == "genetic") {
+			evo::Mutation &g = p.genetic.settings;
+			double v[9];
+			int pf, gain;
+			for (int i = 0; i < 9; i++)
+				if (!(ls >> v[i]))
+					return fail("bad genetic settings");
+			if (!(ls >> pf >> gain) || gain < 0 || gain > 3)
+				return fail("bad genetic settings");
+			g.amplitude = (float)v[0], g.phase = (float)v[1], g.envelope = (float)v[2], g.tilt = (float)v[3];
+			g.addRemove = (float)v[4], g.formant = (float)v[5], g.nonlinear = (float)v[6], g.movement = (float)v[7];
+			g.preservation = (float)v[8];
+			g.protectFundamental = pf != 0;
+			g.gain = (evo::Mutation::Gain)gain;
+			g.protectedHarmonics.clear();
+			int h;
+			while (ls >> h)
+				g.protectedHarmonics.push_back(h);
+		}
+		else if (key == "ladder-blend") {
+			int b;
+			if (!(ls >> b) || b < 0 || b >= LADDER_BLEND_COUNT)
+				return fail("bad ladder blend");
+			p.ladderBlend = (LadderBlend)b;
+		}
+		else if (key == "gain-slope") {
+			double v;
+			if (!(ls >> v))
+				return fail("bad gain slope");
+			p.gainSlopeDb = (float)v;
+		}
 		else if (key == "anchor") {
 			Anchor a;
 			std::string fp, rest;
@@ -562,6 +660,28 @@ std::vector<std::string> validate(const Profile &p) {
 		v.push_back("Anchor radius must be 0.5 to 64 cells");
 	if (!(p.evolutionScale >= 1.f && p.evolutionScale <= 4.f))
 		v.push_back("Evolution scale must be 1 to 4");
+	if (!(p.transition.amount >= 0.f && p.transition.amount <= 1.f))
+		v.push_back("Source influence must be 0 to 1");
+	if (!(p.transition.radiusX >= 0.f && p.transition.radiusX <= 32.f && p.transition.radiusY >= 0.f &&
+		p.transition.radiusY <= 32.f && p.transition.adaptiveMax >= 1.f && p.transition.adaptiveMax <= 32.f))
+		v.push_back("Transition widths must be 0 to 32 cells (adaptive maximum 1 to 32)");
+	if (!(p.gainSlopeDb >= 0.f && p.gainSlopeDb <= 12.f))
+		v.push_back("Gain slope must be 0 to 12 dB per cell");
+	{
+		const evo::Mutation &g = p.genetic.settings;
+		float ops[9] = {g.amplitude, g.phase, g.envelope, g.tilt, g.addRemove, g.formant, g.nonlinear, g.movement,
+			g.preservation};
+		for (float o : ops)
+			if (!(o >= 0.f && o <= 1.f)) {
+				v.push_back("Genetic mutation settings must be 0 to 1");
+				break;
+			}
+		for (int h : g.protectedHarmonics)
+			if (h < 1 || h > K) {
+				v.push_back("Protected harmonics must be 1 to 127");
+				break;
+			}
+	}
 	for (size_t i = 0; i < p.anchors.size(); i++) {
 		const Anchor &a = p.anchors[i];
 		if (a.x < 0 || a.x >= N || a.y < 0 || a.y >= N)
@@ -937,8 +1057,20 @@ static void cellSpectrum(const Context &ctx, const Spectrum *anchorBase, const f
 		double la = 0.0, lb = 0.0;
 		rung(*C, p.ladder[a], p.bandwidth, &ra, &la);
 		rung(*C, p.ladder[a + 1], p.bandwidth, &rb, &lb);
+		double wa = 1.0 - f, wb = f;
+		if (p.ladderBlend == LADDER_EQUAL_POWER) {
+			wa = cos(f * PI * 0.5);
+			wb = sin(f * PI * 0.5);
+		}
 		for (int k = 1; k <= K; k++)
-			(*C)[k] = (1.0 - f) * ra[k] + f * rb[k];
+			(*C)[k] = wa * ra[k] + wb * rb[k];
+		if (p.ladderBlend == LADDER_ENERGY && f > 0.0 && f < 1.0) {
+			// the blend's energy brought to the rungs' interpolated energy (shared harmonics can add or cancel)
+			double e = energy(*C), want = (1.0 - f) * energy(ra) + f * energy(rb);
+			if (e > 0.0)
+				for (int k = 1; k <= K; k++)
+					(*C)[k] *= sqrt(want / e);
+		}
 		double lost = f < 0.5 ? la : lb;
 		int m = f < 0.5 ? p.ladder[a] : p.ladder[a + 1];
 		if (notices && lost > 1.0) {
@@ -1063,6 +1195,9 @@ void laplaceWeights(const std::vector<std::pair<int, int>> &anchors, bool wrapX,
 // ---------------------------------------------------------------------------------------------------------------------
 // Generation
 
+static void compareCells(const float *wa, const float *wb, const CellFeatures &a, const CellFeatures &b, Edge *e);
+static double wrapPi(double a);
+
 uint64_t Landscape::hash() const {
 	std::vector<int16_t> pcm(samples.size());
 	for (size_t i = 0; i < samples.size(); i++)
@@ -1105,25 +1240,205 @@ bool generate(const Profile &p, uint64_t seed, Landscape *out, std::vector<std::
 	if (anyMutation)
 		makeEvolution(p, seed, &ctx.evolution);
 
-	// Anchors: Laplace-interpolated spectra and the processing amount (zero at each anchor)
+	// Anchors: interpolated spectra (the "field") and the processing amount (zero at each anchor)
 	size_t na = p.anchors.size();
 	std::vector<Spectrum> anchorSpec(na);
+	std::vector<double> anchorEnergy(na, 0.0);
 	std::vector<std::vector<double>> W;
 	double amplitudeFloor = 0.0;
+	std::vector<Spectrum> field;
+	bool wrapX = p.x.topology == CIRCULAR, wrapY = p.y.topology == CIRCULAR;
+	auto delta = [&](int a, int b, bool wrap) {
+		double d = fabs((double)(a - b));
+		return wrap ? std::min(d, N - d) : d;
+	};
 	if (na) {
 		std::vector<std::pair<int, int>> pos;
-		for (const Anchor &a : p.anchors) {
-			pos.push_back(std::make_pair(a.x, a.y));
-			waveSpectrum(a.wave.data(), &anchorSpec[pos.size() - 1]);
+		for (size_t a = 0; a < na; a++) {
+			pos.push_back(std::make_pair(p.anchors[a].x, p.anchors[a].y));
+			waveSpectrum(p.anchors[a].wave.data(), &anchorSpec[a]);
+			anchorEnergy[a] = energy(anchorSpec[a]);
 			for (int k = 1; k <= K; k++)
-				amplitudeFloor = std::max(amplitudeFloor, std::abs(anchorSpec[pos.size() - 1][k]));
+				amplitudeFloor = std::max(amplitudeFloor, std::abs(anchorSpec[a][k]));
 		}
 		amplitudeFloor *= 1e-4; // -80 dB re the strongest anchor harmonic
+		std::vector<std::pair<int, int>> wpos;
+		bool excludeSilent = p.transition.mode != T_ORIGINAL;
+		std::vector<size_t> used;
+		for (size_t a = 0; a < na; a++)
+			if (!(excludeSilent && anchorEnergy[a] < 1e-12)) {
+				wpos.push_back(pos[a]);
+				used.push_back(a);
+			}
+		std::vector<std::vector<double>> Wu;
 		if (p.interpolation == Profile::LAPLACE)
-			laplaceWeights(pos, p.x.topology == CIRCULAR, p.y.topology == CIRCULAR, &W);
+			laplaceWeights(wpos, wrapX, wrapY, &Wu);
 		else
-			smoothWeights(pos, p.x.topology == CIRCULAR, p.y.topology == CIRCULAR, &W);
+			smoothWeights(wpos, wrapX, wrapY, &Wu);
+		W.assign(na, std::vector<double>(CELLS, 0.0));
+		for (size_t i = 0; i < used.size(); i++)
+			W[used[i]] = Wu[i];
+		// the anchors' spectra, interpolated: each harmonic's power (so energy is kept however different the anchors
+		// are: a log-magnitude mean of many anchors keeps only what they all share), and the phase of the linear
+		// (complex) mix, or of the strongest weighted anchor where that mix cancels
+		field.resize(CELLS);
+		for (int c = 0; c < CELLS; c++) {
+			Spectrum &base = field[c];
+			base.assign(K + 1, cplx());
+			for (int k = 1; k <= K; k++) {
+				double power = 0.0, best = -1.0, bestPhase = 0.0;
+				cplx P;
+				for (size_t a = 0; a < na; a++) {
+					double w = W[a][c];
+					if (excludeSilent && anchorEnergy[a] < 1e-12)
+						continue; // P2-1a: a silent source has no spectrum to pass on
+					double m = std::abs(anchorSpec[a][k]);
+					power += w * m * m;
+					P += w * anchorSpec[a][k];
+					if (w * m > best) {
+						best = w * m;
+						bestPhase = std::arg(anchorSpec[a][k]);
+					}
+				}
+				double mag = sqrt(power);
+				if (mag <= amplitudeFloor)
+					mag = 0.0;
+				double phase = std::abs(P) > 1e-3 * mag ? std::arg(P) : bestPhase;
+				base[k] = std::polar(mag, phase);
+			}
+		}
 	}
+
+	// P2-1a: source transition zones (width per anchor and axis; 0 = no influence along that axis)
+	const Transition &tr = p.transition;
+	bool zones = na && tr.mode != T_ORIGINAL && tr.amount > 0.f;
+	l.zoneX.assign(na, 0.f);
+	l.zoneY.assign(na, 0.f);
+	l.conflicts = 0;
+	std::vector<bool> isAnchorCell(CELLS, false);
+	for (const Anchor &a : p.anchors)
+		isAnchorCell[a.x * N + a.y] = true;
+	std::vector<bool> silent(na, false);
+	for (size_t a = 0; a < na; a++)
+		silent[a] = anchorEnergy[a] < 1e-12;
+	if (zones) {
+		int silentCount = 0;
+		for (size_t a = 0; a < na; a++)
+			silentCount += silent[a];
+		if (silentCount)
+			l.notices.push_back(std::to_string(silentCount) + " silent source wave(s): they keep their place but have no "
+				"spectrum to pass on, so they get no transition zone");
+		for (size_t a = 0; a < na; a++) {
+			if (silent[a])
+				continue;
+			if (tr.mode != T_ADAPTIVE) {
+				tr.widths(&l.zoneX[a], &l.zoneY[a]);
+				continue;
+			}
+			// ADAPTIVE: how different the landscape would be next to the source, on each axis (combined distance,
+			// plus centroid and fundamental differences); no zone along an axis whose neighbours are sources too
+			const Anchor &an = p.anchors[a];
+			CellFeatures fa = analyseWave(an.wave.data());
+			for (int axis = 0; axis < 2; axis++) {
+				double sum = 0.0;
+				int count = 0;
+				for (int sgn = -1; sgn <= 1; sgn += 2) {
+					int nx = an.x + (axis == 0 ? sgn : 0), ny = an.y + (axis == 1 ? sgn : 0);
+					if ((axis == 0 && wrapX) || (axis == 1 && wrapY)) {
+						nx = (nx + N) % N;
+						ny = (ny + N) % N;
+					}
+					if (nx < 0 || nx >= N || ny < 0 || ny >= N || isAnchorCell[nx * N + ny])
+						continue;
+					std::vector<double> r;
+					render(field[nx * N + ny], WAVE, &r);
+					std::vector<float> wv(r.begin(), r.end());
+					CellFeatures fb = analyseWave(wv.data());
+					Edge e;
+					compareCells(an.wave.data(), wv.data(), fa, fb, &e);
+					double d = e.distance + fabs(e.centroidDelta) + 0.5 * fabs(e.fundamentalDeltaDb) + 2.0 * e.phaseDeviation;
+					sum += d;
+					count++;
+				}
+				float w = count ? (float)std::min((double)tr.adaptiveMax, std::max(2.0, 2.0 + sum / count / 6.0)) : 0.f;
+				(axis == 0 ? l.zoneX : l.zoneY)[a] = w;
+			}
+		}
+		// sources that touch (a row or column of them) share one zone width per axis (the widest), so a placed table
+		// passes its character on evenly instead of in ragged bands
+		{
+			std::vector<int> comp(na, -1);
+			for (size_t a = 0; a < na; a++) {
+				if (comp[a] >= 0)
+					continue;
+				std::vector<size_t> stack(1, a), members;
+				comp[a] = (int)a;
+				while (!stack.empty()) {
+					size_t c = stack.back();
+					stack.pop_back();
+					members.push_back(c);
+					for (size_t b = 0; b < na; b++)
+						if (comp[b] < 0 && delta(p.anchors[c].x, p.anchors[b].x, wrapX) + delta(p.anchors[c].y, p.anchors[b].y, wrapY) == 1.0) {
+							comp[b] = (int)a;
+							stack.push_back(b);
+						}
+				}
+				float mx = 0.f, my = 0.f;
+				for (size_t c : members)
+					if (!silent[c]) {
+						mx = std::max(mx, l.zoneX[c]);
+						my = std::max(my, l.zoneY[c]);
+					}
+				for (size_t c : members)
+					if (!silent[c]) {
+						l.zoneX[c] = mx;
+						l.zoneY[c] = my;
+					}
+			}
+		}
+		// conflicts: two sources whose zones overlap but whose spectra differ strongly (neither is changed; the
+		// stronger influence wins each cell, so the boundary between them stays as it is)
+		for (size_t a = 0; a < na; a++)
+			for (size_t b = a + 1; b < na; b++) {
+				if (silent[a] || silent[b])
+					continue;
+				double dx = delta(p.anchors[a].x, p.anchors[b].x, wrapX), dy = delta(p.anchors[a].y, p.anchors[b].y, wrapY);
+				double rx = l.zoneX[a] + l.zoneX[b], ry = l.zoneY[a] + l.zoneY[b];
+				if (rx <= 0.0 && dx > 0.0)
+					continue;
+				if (ry <= 0.0 && dy > 0.0)
+					continue;
+				double u = (rx > 0 ? dx * dx / (rx * rx) : 0.0) + (ry > 0 ? dy * dy / (ry * ry) : 0.0);
+				if (u >= 1.0)
+					continue;
+				CellFeatures fa = analyseWave(p.anchors[a].wave.data()), fb = analyseWave(p.anchors[b].wave.data());
+				Edge e;
+				compareCells(p.anchors[a].wave.data(), p.anchors[b].wave.data(), fa, fb, &e);
+				if (e.distance > 20.0) {
+					if (l.conflicts < 3) {
+						char t[260];
+						snprintf(t, sizeof t, "Sources at X %d, Y %d and X %d, Y %d have overlapping transition zones but "
+							"very different spectra (distance %.1f): neither is changed; each cell follows the nearer one",
+							p.anchors[a].x + 1, p.anchors[a].y + 1, p.anchors[b].x + 1, p.anchors[b].y + 1, e.distance);
+						l.notices.push_back(t);
+					}
+					l.conflicts++;
+				}
+			}
+		if (l.conflicts > 3)
+			l.notices.push_back("... " + std::to_string(l.conflicts - 3) + " more conflicting source pairs");
+	}
+	auto curveAt = [&](double u) {
+		switch (tr.curve) {
+			case TC_SMOOTHSTEP: return u >= 1.0 ? 0.0 : 1.0 - u * u * (3.0 - 2.0 * u);
+			case TC_LINEAR: return u >= 1.0 ? 0.0 : 1.0 - u;
+			case TC_GAUSSIAN: {
+				double g = exp(-4.5 * u * u);
+				return g < 1e-3 ? 0.0 : g;
+			}
+			default: return u >= 1.0 ? 0.0 : 0.5 * (1.0 + cos(PI * u));
+		}
+	};
 
 	double maxPeak = 0.0;
 	std::vector<double> peaks(CELLS, 0.0);
@@ -1134,17 +1449,15 @@ bool generate(const Profile &p, uint64_t seed, Landscape *out, std::vector<std::
 			cell.anchor = false;
 			cell.anchorIndex = -1;
 			cell.amount = 1.f;
+			cell.sourceInfluence = 0.f;
+			cell.sourceAnchor = -1;
 			Spectrum base;
 			const Spectrum *basePtr = nullptr;
 			if (na) {
 				int c = x * N + y;
 				double nearest = 1e30;
 				for (size_t a = 0; a < na; a++) {
-					double dx = fabs((double)(x - p.anchors[a].x)), dy = fabs((double)(y - p.anchors[a].y));
-					if (p.x.topology == CIRCULAR)
-						dx = std::min(dx, N - dx);
-					if (p.y.topology == CIRCULAR)
-						dy = std::min(dy, N - dy);
+					double dx = delta(x, p.anchors[a].x, wrapX), dy = delta(y, p.anchors[a].y, wrapY);
 					nearest = std::min(nearest, dx * dx + dy * dy);
 					if (p.anchors[a].x == x && p.anchors[a].y == y) {
 						cell.anchor = true;
@@ -1158,28 +1471,53 @@ bool generate(const Profile &p, uint64_t seed, Landscape *out, std::vector<std::
 				for (int i = 0; i < PARAM_COUNT; i++)
 					if (processesSource((Param)i))
 						v[i] = (float)(PARAMS[i].neutral + amount * (v[i] - PARAMS[i].neutral));
-				// the anchors' spectra, interpolated: each harmonic's power (so energy is kept however different the
-				// anchors are: a log-magnitude mean of many anchors keeps only what they all share), and the phase of
-				// the linear (complex) mix, or of the strongest weighted anchor where that mix cancels
-				base.assign(K + 1, cplx());
-				for (int k = 1; k <= K; k++) {
-					double power = 0.0, best = -1.0, bestPhase = 0.0;
-					cplx P;
+				base = field[c];
+				// P2-1a: the dominant source's spectrum, by its zone
+				if (zones && !cell.anchor) {
+					double best = 0.0;
+					int dom = -1;
 					for (size_t a = 0; a < na; a++) {
-						double w = W[a][c];
-						double m = std::abs(anchorSpec[a][k]);
-						power += w * m * m;
-						P += w * anchorSpec[a][k];
-						if (w * m > best) {
-							best = w * m;
-							bestPhase = std::arg(anchorSpec[a][k]);
+						if (silent[a])
+							continue;
+						double dx = delta(x, p.anchors[a].x, wrapX), dy = delta(y, p.anchors[a].y, wrapY);
+						double zx = l.zoneX[a], zy = l.zoneY[a];
+						if ((zx <= 0.f && dx > 0.0) || (zy <= 0.f && dy > 0.0))
+							continue;
+						double u = sqrt((zx > 0 ? dx * dx / (zx * zx) : 0.0) + (zy > 0 ? dy * dy / (zy * zy) : 0.0));
+						double sa = curveAt(u);
+						if (sa > best) {
+							best = sa;
+							dom = (int)a;
 						}
 					}
-					double mag = sqrt(power);
-					if (mag <= amplitudeFloor)
-						mag = 0.0;
-					double phase = std::abs(P) > 1e-3 * mag ? std::arg(P) : bestPhase;
-					base[k] = std::polar(mag, phase);
+					double sInf = tr.amount * best;
+					if (dom >= 0 && sInf > 0.0) {
+						cell.sourceInfluence = (float)sInf;
+						cell.sourceAnchor = dom;
+						const Spectrum &G = anchorSpec[dom];
+						const Spectrum &F = field[c];
+						// phase-coherent: both sides moved towards a common time alignment (the fundamental's phase
+						// interpolated), so shared harmonics add instead of cancelling
+						double d1 = std::abs(G[1]) > 0.0 && std::abs(F[1]) > 0.0 ? wrapPi(std::arg(G[1]) - std::arg(F[1])) : 0.0;
+						double eF = energy(F), eG = anchorEnergy[dom];
+						for (int k = 1; k <= K; k++) {
+							double sk = (k == 1 && tr.preserveFundamental) ? sqrt(sInf) : sInf;
+							cplx Fa = F[k] * std::polar(1.0, k * sk * d1), Ga = G[k] * std::polar(1.0, -k * (1.0 - sk) * d1);
+							double mag = sqrt((1.0 - sk) * std::norm(F[k]) + sk * std::norm(G[k]));
+							cplx P = (1.0 - sk) * Fa + sk * Ga;
+							double rel = (1.0 - sk) * std::abs(Fa) + sk * std::abs(Ga);
+							// the mix's phase; only where the two sides cancel exactly, the more reliable side's
+							double phase = std::abs(P) > 1e-9 * rel ? std::arg(P) :
+								(sk * std::abs(Ga) >= (1.0 - sk) * std::abs(Fa) ? std::arg(Ga) : std::arg(Fa));
+							base[k] = std::polar(mag, phase);
+						}
+						if (tr.protectGain && eF > 0.0 && eG > 0.0) {
+							double want = exp((1.0 - sInf) * log(eF) + sInf * log(eG)), e = energy(base);
+							if (e > 0.0)
+								for (int k = 1; k <= K; k++)
+									base[k] *= sqrt(want / e);
+						}
+					}
 				}
 				basePtr = &base;
 			}
@@ -1199,27 +1537,133 @@ bool generate(const Profile &p, uint64_t seed, Landscape *out, std::vector<std::
 			double pk = 0.0;
 			for (int i = 0; i < WAVE; i++) {
 				w[i] = (float)s[i];
-				pk = std::max(pk, fabs(s[i]));
+				pk = std::max(pk, fabs(s[i])); // from the double render, as P2-1 (the bank gain depends on it)
 			}
 			peaks[x * N + y] = pk;
-			maxPeak = std::max(maxPeak, pk);
 		}
 
+	// P2-1d: Phase 1 genetic mutation along each column (Y), strengths following the GENETIC field across X
+	{
+		double scale[N];
+		bool any = false;
+		for (int x = 0; x < N; x++) {
+			double sum = 0.0;
+			for (int y = 0; y < N; y++) {
+				float raw[PARAM_COUNT];
+				cellParams(p, seed, x, y, raw);
+				sum += raw[GENETIC];
+			}
+			scale[x] = sum / N;
+			any = any || scale[x] > 0.0;
+		}
+		if (any) {
+			uint64_t gseed = seeds::derive(seed, STREAM_GENETIC, LANDSCAPE_VERSION);
+			int skipped = 0;
+			for (int x = 0; x < N; x++) {
+				if (scale[x] <= 0.0)
+					continue;
+				std::vector<float> col((size_t)N * WAVE);
+				for (int y = 0; y < N; y++)
+					std::copy(l.wave(x, y), l.wave(x, y) + WAVE, col.begin() + (size_t)y * WAVE);
+				snap::Snapshot src;
+				std::vector<snap::Issue> issues;
+				if (!snap::fromSamples(col, "column", "landscape", &src, &issues)) {
+					skipped++;
+					continue;
+				}
+				evo::Mutation m = p.genetic.settings;
+				float f = (float)scale[x];
+				m.amplitude *= f, m.phase *= f, m.envelope *= f, m.tilt *= f, m.addRemove *= f, m.formant *= f,
+					m.nonlinear *= f;
+				m.hybrid = 0.f;
+				m.waves = N;
+				m.seed = gseed;
+				m.bandwidth = p.bandwidth;
+				m.protectKeyframes = false;
+				m.protectedWaves.clear();
+				for (int y = 0; y < N; y++)
+					if (l.cells[x][y].anchor)
+						m.protectedWaves.push_back(y);
+				evo::Result res;
+				std::vector<std::string> why;
+				if (!evo::mutate(src, m, &res, &why) || res.table.size() != col.size()) {
+					skipped++;
+					if (!why.empty() && std::find(l.notices.begin(), l.notices.end(), "Genetic mutation: " + why[0]) ==
+						l.notices.end())
+						l.notices.push_back("Genetic mutation: " + why[0]);
+					continue;
+				}
+				for (int y = 0; y < N; y++)
+					if (!l.cells[x][y].anchor) {
+						std::copy(res.table.begin() + (size_t)y * WAVE, res.table.begin() + (size_t)(y + 1) * WAVE, l.wave(x, y));
+						double pk = 0.0;
+						for (int i = 0; i < WAVE; i++)
+							pk = std::max(pk, fabs((double)l.wave(x, y)[i]));
+						peaks[x * N + y] = pk;
+					}
+			}
+			if (skipped)
+				l.notices.push_back("Genetic mutation skipped " + std::to_string(skipped) + " column(s)");
+		}
+	}
+
+	for (int c = 0; c < CELLS; c++)
+		if (!isAnchorCell[c])
+			maxPeak = std::max(maxPeak, peaks[c]);
+
 	// Level
+	std::vector<double> gainDb(CELLS, 0.0);
+	if (na && p.level == BANK_PEAK) {
+		// keep the anchors' level (the interpolation keeps their energy); guard each wave against clipping, then (P2-1b)
+		// smooth the guard's gain into a lower envelope with at most gainSlopeDb per cell, so it never jumps between
+		// neighbours and never lets a wave pass PEAK
+		std::vector<double> g(CELLS, 0.0);
+		for (int c = 0; c < CELLS; c++)
+			if (!isAnchorCell[c] && peaks[c] > PEAK)
+				g[c] = 20.0 * log10(PEAK / peaks[c]);
+		gainDb = g;
+		if (p.gainSlopeDb > 0.f) {
+			std::vector<int> hot;
+			for (int c = 0; c < CELLS; c++)
+				if (g[c] < 0.0)
+					hot.push_back(c);
+			for (int c = 0; c < CELLS; c++) {
+				if (isAnchorCell[c])
+					continue;
+				double m = g[c];
+				for (int h : hot) {
+					double dx = delta(c / N, h / N, wrapX), dy = delta(c % N, h % N, wrapY);
+					m = std::min(m, g[h] + p.gainSlopeDb * sqrt(dx * dx + dy * dy));
+				}
+				gainDb[c] = std::min(0.0, m);
+			}
+		}
+	}
+	l.maxGainStepDb = 0.0;
 	for (int x = 0; x < N; x++)
 		for (int y = 0; y < N; y++) {
+			int c = x * N + y;
+			if (isAnchorCell[c])
+				continue;
+			if (x + 1 < N && !isAnchorCell[c + N])
+				l.maxGainStepDb = std::max(l.maxGainStepDb, fabs(gainDb[c] - gainDb[c + N]));
+			if (y + 1 < N && !isAnchorCell[c + 1])
+				l.maxGainStepDb = std::max(l.maxGainStepDb, fabs(gainDb[c] - gainDb[c + 1]));
+		}
+	for (int x = 0; x < N; x++)
+		for (int y = 0; y < N; y++) {
+			int c = x * N + y;
 			if (l.cells[x][y].anchor)
 				continue;
-			double pk = peaks[x * N + y];
+			double pk = peaks[c];
 			double g = 0.0;
 			if (p.level == WAVE_PEAK)
 				g = pk > 1e-9 ? PEAK / pk : 0.0;
 			else if (na)
-				// keep the anchors' level (the interpolation keeps their energy); guard each wave against clipping on
-				// its own: one gain for the whole bank would drop every generated wave below the anchors next to it
-				g = pk > PEAK ? PEAK / pk : 1.0;
+				g = pow(10.0, gainDb[c] / 20.0);
 			else
 				g = maxPeak > 1e-9 ? PEAK / maxPeak : 0.0;
+			l.cells[x][y].gainDb = (float)(g > 0.0 ? 20.0 * log10(g) : -200.0);
 			float *w = l.wave(x, y);
 			for (int i = 0; i < WAVE; i++)
 				w[i] = (float)(w[i] * g);
@@ -1714,6 +2158,109 @@ void analyse(const std::vector<float> &samples, const AxisConfig &xa, const Axis
 	snprintf(buf, sizeof buf, "Harmonic pitch stability: %.1f%% of neighbours share a pitch multiple",
 		pairsCount ? 100.0 * same / pairsCount : 100.0);
 	A.summary.push_back(buf);
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// P2-1c: landscape diagnostics
+
+static bool axisFlat(const AxisConfig &a, int i) {
+	if (a.topology == STEPPED && plateau(i, a.steps) == plateau(i + 1, a.steps))
+		return true;
+	for (const Assignment &s : a.assignments)
+		if (s.at(a.position(i)) != s.at(a.position(i + 1)))
+			return false;
+	return true; // nothing on this axis changes between i and i + 1
+}
+
+/** Lines i and j of an axis are meant to be the same */
+static bool explained(const AxisConfig &a, int i, int j) {
+	if (i > j)
+		std::swap(i, j);
+	if (a.topology == MIRRORED && a.position(i) == a.position(j))
+		return true;
+	for (int k = i; k < j; k++)
+		if (!axisFlat(a, k))
+			return false;
+	return true;
+}
+
+Diagnostics diagnose(const std::vector<float> &samples, const AxisConfig &xa, const AxisConfig &ya,
+	const AxisMapping &mapping, const Analysis &a) {
+	Diagnostics d;
+	auto wave = [&](int x, int y) { return &samples[(size_t)(x * N + y) * WAVE]; };
+	auto same = [&](int x0, int y0, int x1, int y1) { return memcmp(wave(x0, y0), wave(x1, y1), WAVE * sizeof(float)) == 0; };
+	auto lineSame = [&](bool column, int i, int j) {
+		for (int k = 0; k < N; k++)
+			if (column ? !same(i, k, j, k) : !same(k, i, k, j))
+				return false;
+		return true;
+	};
+	// files: the lines along the file axis
+	bool fileIsX = mapping.xSelectsFile;
+	for (int i = 0; i < N; i++)
+		for (int j = i + 1; j < N; j++)
+			if (lineSame(fileIsX, i, j)) {
+				if (explained(fileIsX ? xa : ya, i, j))
+					d.intentionalDuplicateFiles++;
+				else
+					d.duplicateFiles++;
+			}
+	for (int i = 0; i < N; i++)
+		for (int j = i + 1; j < N; j++) {
+			if (lineSame(true, i, j))
+				(explained(xa, i, j) ? d.intentionalRepeats : d.repeatedColumns)++;
+			if (lineSame(false, i, j))
+				(explained(ya, i, j) ? d.intentionalRepeats : d.repeatedRows)++;
+		}
+	// static regions: cells joined by identical neighbours that no plateau explains
+	std::vector<int> parent(CELLS);
+	for (int c = 0; c < CELLS; c++)
+		parent[c] = c;
+	std::function<int(int)> root = [&](int c) { return parent[c] == c ? c : parent[c] = root(parent[c]); };
+	std::vector<bool> stat(CELLS, false), plat(CELLS, false);
+	for (int x = 0; x < N; x++)
+		for (int y = 0; y < N; y++) {
+			if (x + 1 < N && same(x, y, x + 1, y)) {
+				if (axisFlat(xa, x))
+					plat[x * N + y] = plat[(x + 1) * N + y] = true;
+				else {
+					stat[x * N + y] = stat[(x + 1) * N + y] = true;
+					parent[root(x * N + y)] = root((x + 1) * N + y);
+				}
+			}
+			if (y + 1 < N && same(x, y, x, y + 1)) {
+				if (axisFlat(ya, y))
+					plat[x * N + y] = plat[x * N + y + 1] = true;
+				else {
+					stat[x * N + y] = stat[x * N + y + 1] = true;
+					parent[root(x * N + y)] = root(x * N + y + 1);
+				}
+			}
+		}
+	std::map<int, int> size;
+	for (int c = 0; c < CELLS; c++) {
+		d.staticCells += stat[c];
+		d.plateauCells += plat[c] && !stat[c];
+		if (stat[c])
+			d.largestStaticRegion = std::max(d.largestStaticRegion, ++size[root(c)]);
+	}
+	d.localContinuity = 0.5 * (a.medianDistance[DIR_X] + a.medianDistance[DIR_Y]);
+	d.diversity = a.diversity;
+	char t[300];
+	snprintf(t, sizeof t, "Exact duplicate files: %d unintended, %d explained by a mirrored or stepped axis",
+		d.duplicateFiles, d.intentionalDuplicateFiles);
+	d.lines.push_back(t);
+	snprintf(t, sizeof t, "Repeated rows / columns: %d / %d unintended, %d intentional", d.repeatedRows, d.repeatedColumns,
+		d.intentionalRepeats);
+	d.lines.push_back(t);
+	snprintf(t, sizeof t, "Static cells: %d (largest region %d); cells in intentional plateaus: %d", d.staticCells,
+		d.largestStaticRegion, d.plateauCells);
+	d.lines.push_back(t);
+	snprintf(t, sizeof t, "Local continuity (median neighbour distance) %.2f; overall spectral diversity %.2f",
+		d.localContinuity, d.diversity);
+	d.lines.push_back(t);
+	return d;
 }
 
 std::string mapsCsv(const Analysis &a) {
