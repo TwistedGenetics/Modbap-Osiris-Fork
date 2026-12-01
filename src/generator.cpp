@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <utility>
@@ -260,6 +261,26 @@ void saturate(Spectrum &s, float amount, float cutoff, bool precise = false) {
 	s = t;
 }
 
+/** Version 2 grit drive (Milestone 2, item 5): the saturated keyframe faded in as grit rises from 0, so grit 0 is the
+clean keyframe and there's no step where saturation switches on (version 1 switches it on at grit 0.01, which the
+boundary study measured as a jump). Above `fadeIn` it's the plain saturation, as in version 1. */
+void drive(Spectrum &s, float amount, float cutoff, float fadeIn = 0.15f) {
+	if (amount <= 0.f)
+		return;
+	Spectrum dry = s;
+	saturate(s, amount, cutoff, true);
+	double w = amount >= fadeIn ? 1.0 : (double)amount / fadeIn;
+	w = w * w * (3.0 - 2.0 * w);
+	if (w >= 1.0)
+		return;
+	for (int k = 1; k <= H; k++) {
+		double re = (1.0 - w) * dry.amp[k] * cos((double)dry.ph[k]) + w * s.amp[k] * cos((double)s.ph[k]);
+		double im = (1.0 - w) * dry.amp[k] * sin((double)dry.ph[k]) + w * s.amp[k] * sin((double)s.ph[k]);
+		s.amp[k] = (float)sqrt(re * re + im * im);
+		s.ph[k] = (float)atan2(im, re);
+	}
+}
+
 /** A blend of two keyframes, t = 0..1. Crossfade mixes the waves (their harmonics as complex numbers); spectral mixes
 the harmonic levels and turns each phase the short way round, which keeps the level up between out-of-phase waves. */
 Spectrum blend(const Spectrum &a, const Spectrum &b, float t, wt::MorphMode mode, wt::PhaseRule rule) {
@@ -317,6 +338,66 @@ const float VOWELS[5][2] = {
 	{270 / 55.f, 2300 / 55.f},  // ee
 };
 
+/** Adds a partial at a fractional harmonic number, shared between the two harmonics either side at constant energy, so
+it glides from one to the next as its position changes instead of jumping. Below harmonic 1 or above H it's dropped. */
+void addPartial(Spectrum &s, double kf, double level, const float *fixedPhase) {
+	int k0 = (int)floor(kf);
+	double f = kf - k0;
+	const int ks[2] = {k0, k0 + 1};
+	const double w[2] = {sqrt(1.0 - f), sqrt(f)};
+	for (int i = 0; i < 2; i++) {
+		int k = ks[i];
+		if (k < 1 || k > H || w[i] == 0.0)
+			continue;
+		// Adds in phase with what's there: every partial on a harmonic uses the table's fixed phase for it
+		s.ph[k] = fixedPhase[k];
+		s.amp[k] += (float)(level * w[i]);
+	}
+}
+
+/** Glassy, version 2 (Milestone 2, item 5). As version 1 (a few bell-like partials whose levels drift at their own
+rates, the same random draws in the same order), with two changes:
+- Partials sit at fractional positions shared between neighbouring harmonics (addPartial), so brightness, which sets
+  how high they reach, moves them smoothly. Version 1 picks whole harmonics in a range set by brightness, so every step
+  of the brightness slider moved partials to new harmonics: 90 jumps in the boundary study's 400-step sweep.
+- Grit adds the sum and difference partials of every pair (ring-modulation products), so a hard strike is denser and
+  more metallic. Version 1 scaled every partial alike, which normalisation undid (grit had no effect). */
+void glassy(std::vector<Spectrum> &keys, Rng &rng, const float *fixedPhase, float b, float m, float g) {
+	const int K = (int)keys.size();
+	int partials = rng.integer(5, 9);
+	double maxK = 12.0 + b * 90.0;
+	std::vector<double> kf, level, rate, phase;
+	kf.push_back(1.0);
+	for (int j = 0; j < partials; j++)
+		kf.push_back(3.0 + rng.uniform() * (maxK - 3.0));
+	for (size_t j = 0; j < kf.size(); j++) {
+		level.push_back(j == 0 ? 0.8 : rng.range(0.25f, 1.f) / sqrt(kf[j]));
+		rate.push_back(rng.range(0.5f, 2.5f));
+		phase.push_back(rng.range(0.f, 2.f * PI));
+	}
+	const size_t P = kf.size();
+	std::vector<double> lv(P);
+	for (int i = 0; i < K; i++) {
+		double u = (double)i / (K - 1);
+		Spectrum &s = keys[i];
+		for (size_t j = 0; j < P; j++) {
+			lv[j] = level[j] * (1.0 - m * 0.85 * (0.5 + 0.5 * sin(2.0 * M_PI * rate[j] * u + phase[j])));
+			addPartial(s, kf[j], lv[j], fixedPhase);
+		}
+		if (g <= 0.f)
+			continue;
+		for (size_t j1 = 0; j1 < P; j1++) {
+			for (size_t j2 = j1 + 1; j2 < P; j2++) {
+				double a = 0.9 * g * sqrt(lv[j1] * lv[j2]);
+				double sum = kf[j1] + kf[j2], diff = fabs(kf[j1] - kf[j2]);
+				// Products far above the partials' own range are rolled off, so they stay glassy rather than hissy
+				addPartial(s, sum, a / (1.0 + pow(sum / maxK, 6.0)), fixedPhase);
+				addPartial(s, diff, 0.7 * a, fixedPhase);
+			}
+		}
+	}
+}
+
 /** Builds the keyframe spectra for one table */
 std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 	// Version 2: harmonics measured, and the oversampled synthesis done, in double precision (cross-platform
@@ -364,7 +445,9 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				s.ph[k] = atan2f(im, re);
 			}
 			// Grit: a touch of saturation, done in the time domain then band-limited again
-			if (g > 0.01f)
+			if (precise)
+				drive(s, g, cutoff * 1.3f);
+			else if (g > 0.01f)
 				saturate(s, g, cutoff * 1.3f, precise);
 		}
 		break;
@@ -440,6 +523,9 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				s.amp[k] = hypotf(re, im) * lowpass(k, cutoff);
 				s.ph[k] = atan2f(im, re);
 			}
+			// Version 2: grit drives the two pulses into oversampled saturation (version 1 ignored grit here)
+			if (precise)
+				drive(s, g, fminf(cutoff * 1.3f, (float)H));
 		}
 		break;
 	}
@@ -452,6 +538,18 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 			float u = (float)i / (K - 1);
 			float cutoff = 3.f + cutoff0 * expf(-u * (1.f + 4.f * m));
 			Spectrum &s = keys[i];
+			if (precise) {
+				// Version 2: grit is resonance (a peak at the cutoff, up to 7x, as wide as the filter is high) and drive
+				// (version 1's peak was 1.8x and two harmonics wide, which peak normalisation all but removed)
+				float peak = 6.f * g, width = 1.5f + 0.08f * cutoff;
+				for (int k = 1; k <= H; k++) {
+					float saw = 1.f / k, square = (k % 2) ? 1.f / k : 0.f;
+					s.amp[k] = ((1.f - sq) * saw + sq * square) * lowpass(k, cutoff) * (1.f + peak * gauss(k, cutoff, width));
+					s.ph[k] = -PI / 2 + fixedPhase[k] * 0.15f;
+				}
+				drive(s, 0.7f * g, fminf(cutoff * 2.f + 8.f, (float)H));
+				continue;
+			}
 			for (int k = 1; k <= H; k++) {
 				float saw = 1.f / k, square = (k % 2) ? 1.f / k : 0.f;
 				s.amp[k] = ((1.f - sq) * saw + sq * square) * lowpass(k, cutoff) * (1.f + (res - 1.f) * gauss(k, cutoff, 2.f));
@@ -494,6 +592,10 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 		break;
 	}
 	case GLASSY: {
+		if (precise) {
+			glassy(keys, rng, fixedPhase, b, m, g);
+			break;
+		}
 		// A few bell-like partials whose levels drift at their own rates
 		int partials = rng.integer(5, 9);
 		int maxK = 12 + (int)(b * 90.f);
@@ -542,7 +644,9 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				s.amp[k] = source * filter * lowpass(k, 24.f + 100.f * b);
 				s.ph[k] = -PI / 2;
 			}
-			if (g > 0.01f)
+			if (precise)
+				drive(s, g, 30.f + 97.f * b);
+			else if (g > 0.01f)
 				saturate(s, g, 30.f + 97.f * b, precise);
 		}
 		break;
@@ -693,7 +797,9 @@ std::vector<Spectrum> keyframeSpectra(const Params &p, Rng &rng) {
 				s.amp[k] = hypotf(re, im) / voices / k * lowpass(k, swell) * body;
 				s.ph[k] = remainderf(atan2f(im, re) + k * PI, 2.f * PI); // saw edges mid-wave, not on the loop point
 			}
-			if (g > 0.01f)
+			if (precise)
+				drive(s, g * 0.6f, cutoff * 1.5f, 0.09f);
+			else if (g > 0.01f)
 				saturate(s, g * 0.6f, cutoff * 1.5f, precise);
 		}
 		break;

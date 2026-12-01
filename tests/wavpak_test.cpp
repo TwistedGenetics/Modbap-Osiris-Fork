@@ -351,15 +351,64 @@ static std::vector<float> tieTable(int version, gen::Motion motion, wt::MorphMod
 	return gen::generate(p);
 }
 
+/** Normalised harmonic-magnitude distance between two tables (the audit's slider-effect measure) */
+static float shapeDistance(const std::vector<float> &a, const std::vector<float> &b) {
+	float s = 0.f, A[129], B[129], ph[129];
+	int W = (int)a.size() / N;
+	for (int w = 0; w < W; w++) {
+		gen::analyse(&a[w * N], A, ph);
+		gen::analyse(&b[w * N], B, ph);
+		float ea = 1e-30f, eb = 1e-30f;
+		for (int k = 1; k < 128; k++) {
+			ea += A[k] * A[k];
+			eb += B[k] * B[k];
+		}
+		for (int k = 1; k < 128; k++)
+			s += fabsf(A[k] / sqrtf(ea) - B[k] / sqrtf(eb));
+	}
+	return s / W;
+}
+
+static void testGrit() {
+	// Item 5: in version 2, grit changes the sound of Hoover, Stab and Glassy (version 1: Hoover and Glassy not at all,
+	// Stab barely); in version 1 nothing changes
+	for (gen::Type t : {gen::HOOVER, gen::STAB, gen::GLASSY}) {
+		float effect[3];
+		for (int version = 1; version <= 2; version++) {
+			gen::Params lo = gen::defaults(t), hi;
+			lo.version = version;
+			lo.grit = 0.f;
+			hi = lo;
+			hi.grit = 1.f;
+			effect[version] = shapeDistance(gen::generate(lo), gen::generate(hi));
+		}
+		printf("grit: %-7s grit 0 against 1, version 1 %.3f, version 2 %.3f\n", gen::typeName(t), effect[1], effect[2]);
+		CHECK(effect[1] < 0.1f);
+		CHECK(effect[2] > 0.5f);
+	}
+	// Grit 0 is the clean table, and a hair of grit is a hair of change (version 1 switches saturation on at 0.01)
+	float worst = 0.f;
+	for (int t = 0; t < gen::TYPE_COUNT; t++) {
+		gen::Params a = gen::defaults((gen::Type)t), b;
+		a.version = 2;
+		a.grit = 0.f;
+		b = a;
+		b.grit = 1e-4f;
+		worst = fmaxf(worst, maxDiff(gen::generate(a), gen::generate(b)));
+	}
+	printf("grit: version 2, grit 0 against 1e-4, largest sample difference over every recipe %.2e\n", worst);
+	CHECK(worst < 2e-3f);
+}
+
 static void testVersions() {
 	gen::Params p;
 	CHECK(p.version == 1 && !p.useSeed64); // the existing window keeps version 1 and its 4-digit seeds
 	CHECK(gen::defaults(gen::NEURO).version == 1);
 
-	// Crossfade recipes are unchanged bit for bit; Sub and Wobble (spectral, no ties, no harmonics fading in from
-	// silence at these seeds) to float precision. Reese changes a little (near-silent harmonics no longer turn), and
-	// Neuro and Talking a lot (ties)
-	for (gen::Type t : {gen::STAB, gen::WARM, gen::GLASSY, gen::SUB, gen::WOBBLE}) {
+	// Crossfade recipes without a grit change are unchanged bit for bit; Sub and Wobble (spectral, no ties, no harmonics
+	// fading in from silence at these seeds) to float precision. Reese changes a little (near-silent harmonics no longer
+	// turn), Neuro and Talking a lot (ties), and Hoover, Stab and Glassy by design (grit, Milestone 2 item 5)
+	for (gen::Type t : {gen::WARM, gen::EVOLVING, gen::SUB, gen::WOBBLE}) {
 		gen::Params a = gen::defaults(t), b = a;
 		b.version = 2;
 		float d = maxDiff(gen::generate(a), gen::generate(b));
@@ -436,6 +485,7 @@ int main() {
 	testInterpolateHarmonic();
 	testMorphRule();
 	testVersions();
+	testGrit();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

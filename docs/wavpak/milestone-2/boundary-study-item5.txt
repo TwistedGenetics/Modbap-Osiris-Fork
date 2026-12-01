@@ -1,0 +1,129 @@
+== Census: reliable harmonics near the discontinuity, version 2, spectral-morph sweep tables ==
+(17 recipes with the spectral morph x 20 seeds x {defaults, all sliders at 1}; per keyframe pair, harmonics 1-127)
+keyframe pairs 3660, reliable harmonics 312620
+exact opposite-phase ties (inside the zone, 1e-04 rad from its edge by design): 4018
+distance from the edge: <1e-6 0, <1e-5 0, <1e-4 3, <1e-3 2850, <1e-2 6693 (ties included from <1e-3 up)
+closer to the edge than their own estimated phase noise: 471 (loudest at 2.60e-02 of its wave's largest harmonic)
+
+== Sweeps: each slider 0..1 in 400 steps; a jump is a step > 0.05 and > 10x the sweep's median step ==
+  v2 Reese     grit       at 0.7200: step 0.073 (median 0.0069) -> not the phase rule
+  v2 Reese     grit       at 0.7225: step 0.097 (median 0.0069) -> not the phase rule
+  v2 Reese     grit       at 0.9450: step 0.093 (median 0.0069) -> a reliable harmonic crossed the discontinuity (relative level 1.14e-02)
+  v2 Neuro     movement   at 0.1400: step 0.988 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 6.92e-01)
+  v2 Neuro     movement   at 0.1450: step 0.736 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 1.41e-01)
+  v2 Neuro     movement   at 0.1625: step 0.715 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 1.40e-01)
+  v2 Neuro     movement   at 0.1900: step 0.962 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 7.38e-01)
+  v2 Neuro     movement   at 0.2350: step 1.028 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 2.27e-01)
+  v2 Neuro     movement   at 0.2425: step 0.791 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 3.70e-02)
+  v2 Neuro     movement   at 0.2725: step 0.830 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 5.43e-02)
+  v2 Neuro     movement   at 0.3225: step 0.988 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 3.02e-02)
+  v2 Neuro     movement   at 0.3300: step 0.429 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 1.35e-03)
+  v2 Neuro     movement   at 0.4750: step 0.961 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 9.38e-02)
+  v2 Neuro     movement   at 0.7825: step 0.866 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 1.38e-02)
+  v2 Neuro     movement   at 0.8050: step 1.173 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 3.85e-03)
+  v2 Neuro     movement   at 0.8100: step 0.974 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 4.76e-01)
+  v2 Neuro     movement   at 0.8800: step 1.030 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 1.91e-01)
+  v2 Neuro     movement   at 0.9075: step 0.983 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 7.05e-02)
+  v2 Neuro     movement   at 0.9100: step 0.904 (median 0.0407) -> a reliable harmonic crossed the discontinuity (relative level 1.90e-01)
+  v2 Neuro     grit       at 0.1075: step 0.275 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.3625: step 0.497 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 2.86e-03)
+  v2 Neuro     grit       at 0.4000: step 0.313 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 8.08e-03)
+  v2 Neuro     grit       at 0.4275: step 0.588 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.4575: step 0.290 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.5150: step 1.233 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.5425: step 0.198 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.5450: step 0.983 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 1.51e-01)
+  v2 Neuro     grit       at 0.5475: step 1.239 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 2.40e-01)
+  v2 Neuro     grit       at 0.5500: step 0.359 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.5525: step 0.244 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.5550: step 0.362 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.5575: step 0.901 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 1.71e-01)
+  v2 Neuro     grit       at 0.5725: step 0.216 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.5750: step 0.389 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 4.65e-04)
+  v2 Neuro     grit       at 0.5775: step 1.305 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 2.69e-01)
+  v2 Neuro     grit       at 0.5800: step 0.208 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.6250: step 0.178 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.6275: step 1.101 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 8.40e-03)
+  v2 Neuro     grit       at 0.6300: step 0.213 (median 0.0153) -> not the phase rule
+  v2 Neuro     grit       at 0.6650: step 1.488 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 7.69e-01)
+  v2 Neuro     grit       at 0.8275: step 0.386 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 1.61e-03)
+  v2 Neuro     grit       at 0.9375: step 0.364 (median 0.0153) -> a reliable harmonic crossed the discontinuity (relative level 6.29e-03)
+  v2 Wobble    movement   at 0.5175: step 0.628 (median 0.0033) -> not the phase rule
+  v2 Wobble    movement   at 0.5325: step 0.814 (median 0.0033) -> not the phase rule
+  v2 Talking   brightness at 0.1650: step 0.267 (median 0.0247) -> a reliable harmonic crossed the discontinuity (relative level 2.78e-03)
+  v2 Talking   brightness at 0.3725: step 0.354 (median 0.0247) -> a reliable harmonic crossed the discontinuity (relative level 1.45e-03)
+  v2 Talking   brightness at 0.6975: step 0.309 (median 0.0247) -> a reliable harmonic crossed the discontinuity (relative level 1.30e-03)
+  v2 Talking   movement   at 0.7825: step 0.182 (median 0.0162) -> not the phase rule
+  v2 Talking   grit       at 0.0650: step 0.053 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 1.55e-03)
+  v2 Talking   grit       at 0.0725: step 0.091 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.0800: step 0.095 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 5.50e-04)
+  v2 Talking   grit       at 0.0850: step 0.082 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 1.28e-03)
+  v2 Talking   grit       at 0.0950: step 0.132 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 6.40e-04)
+  v2 Talking   grit       at 0.1125: step 0.086 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.1225: step 0.092 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.1350: step 0.075 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 1.31e-03)
+  v2 Talking   grit       at 0.2275: step 0.050 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.2625: step 0.084 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.3825: step 0.067 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.4375: step 0.170 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.4450: step 0.175 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.5500: step 0.064 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.5875: step 0.059 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.5900: step 0.085 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 7.28e-04)
+  v2 Talking   grit       at 0.6150: step 0.205 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.6525: step 0.058 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.6550: step 0.124 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.6875: step 0.058 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 7.78e-04)
+  v2 Talking   grit       at 0.6900: step 0.205 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.7200: step 0.112 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 5.76e-04)
+  v2 Talking   grit       at 0.7225: step 0.087 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 1.79e-04)
+  v2 Talking   grit       at 0.7875: step 0.057 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.7900: step 0.079 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.7950: step 0.210 (median 0.0049) -> not the phase rule
+  v2 Talking   grit       at 0.8575: step 0.051 (median 0.0049) -> a reliable harmonic crossed the discontinuity (relative level 6.67e-04)
+  v2 Talking   grit       at 0.9800: step 0.060 (median 0.0049) -> not the phase rule
+  v2 Sync      grit       at 0.0125: step 0.200 (median 0.0063) -> not the phase rule
+  v2 Choir     movement   at 0.1825: step 0.520 (median 0.0004) -> not the phase rule
+  v2 Choir     movement   at 0.5250: step 1.110 (median 0.0004) -> not the phase rule
+version 2 jumps: brightness 3, movement 21, grit 55; from the phase rule's discontinuity 41, other causes 38
+version 1 jumps (same sweeps, for comparison): 100
+
+Jumps per recipe and slider, version 1 / version 2:
+recipe      brightness     movement         grit
+Sub           0 / 0         0 / 0         0 / 0    
+Reese         0 / 0         0 / 0         4 / 3    
+Neuro         0 / 0         0 / 16        0 / 23   
+Wobble        0 / 0         2 / 2         0 / 0    
+Hoover        0 / 0         0 / 0         0 / 0    
+Stab          0 / 0         0 / 0         0 / 0    
+Acid          0 / 0         0 / 0         0 / 0    
+Warm          0 / 0         0 / 0         0 / 0    
+Glassy       90 / 0         0 / 0         0 / 0    
+Evolving      0 / 0         0 / 0         0 / 0    
+Talking       0 / 3         0 / 1         0 / 28   
+Bell          0 / 0         0 / 0         0 / 0    
+Pluck         0 / 0         0 / 0         0 / 0    
+Sync          0 / 0         0 / 0         1 / 1    
+Fold          0 / 0         0 / 0         0 / 0    
+Choir         0 / 0         2 / 2         0 / 0    
+Strings       0 / 0         0 / 0         1 / 0    
+
+Steps larger than 0.25 (tables peak at 0.95), whatever the median, version 1 / version 2, with median steps:
+recipe                brightness               movement                   grit
+Sub          0/0   (0.001/0.001)    0/0   (0.000/0.000)    0/0   (0.000/0.000)
+Reese        0/0   (0.005/0.005)    0/0   (0.006/0.006)    0/0   (0.006/0.007)
+Neuro        0/0   (0.117/0.004)  154/24  (0.156/0.041)  148/17  (0.214/0.015)
+Wobble       0/0   (0.006/0.006)    2/2   (0.003/0.003)    0/0   (0.001/0.001)
+Hoover       0/0   (0.001/0.002)    0/0   (0.112/0.164)    0/0   (0.000/0.004)
+Stab         0/0   (0.001/0.002)    0/0   (0.003/0.005)    0/0   (0.000/0.003)
+Acid         0/0   (0.005/0.005)    0/0   (0.015/0.015)    0/0   (0.001/0.001)
+Warm         0/0   (0.000/0.000)    0/0   (0.001/0.001)    0/0   (0.000/0.000)
+Glassy      64/0   (0.000/0.054)    0/0   (0.001/0.002)    0/0   (0.000/0.002)
+Evolving     0/0   (0.015/0.015)    0/0   (0.007/0.007)    0/0   (0.000/0.000)
+Talking    235/3   (0.270/0.025)  125/0   (0.168/0.016)  291/0   (0.316/0.005)
+Bell         0/0   (0.012/0.012)    0/0   (0.007/0.007)    0/0   (0.005/0.005)
+Pluck        0/0   (0.001/0.001)    0/0   (0.001/0.001)    0/0   (0.003/0.003)
+Sync         0/0   (0.002/0.002)    0/0   (0.119/0.119)    0/0   (0.006/0.006)
+Fold         0/0   (0.000/0.000)    0/0   (0.021/0.021)    0/0   (0.001/0.001)
+Choir        0/0   (0.005/0.005)    2/2   (0.000/0.000)    0/0   (0.002/0.002)
+Strings      0/0   (0.002/0.002)    0/0   (0.005/0.005)    0/0   (0.002/0.003)
