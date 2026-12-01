@@ -94,7 +94,7 @@ $(DSP_SOURCES:%=build/%.o): FLAGS = $(DSP_FLAGS)
 # on arm64 and gcc doesn't use on x86-64: a contracted a * b + c rounds once instead of twice, so Mac and Linux would
 # otherwise differ in the last bit (PROPOSAL.md section 6). Phase 1's files keep their flags, so their output is unchanged.
 P2_FLAGS = $(DSP_FLAGS) -ffp-contract=off
-build/src/landscape.cpp.o: FLAGS = $(P2_FLAGS)
+build/src/landscape.cpp.o build/src/banksort.cpp.o: FLAGS = $(P2_FLAGS)
 
 
 OsirisEdit: $(OBJECTS)
@@ -106,7 +106,7 @@ clean:
 
 # Unit tests: SD card naming/sorting (no libraries needed), and wavetable processing (links the editor's wave code)
 .PHONY: test
-test: build/card_test build/process_test build/morph_test build/wavpak_test build/source_test build/wavpak_engine_test build/session_test build/library_test build/pcm_test build/landscape_test
+test: build/card_test build/process_test build/morph_test build/wavpak_test build/source_test build/wavpak_engine_test build/session_test build/library_test build/pcm_test build/landscape_test build/sorting_test
 	./build/card_test
 	./build/process_test
 	./build/morph_test
@@ -117,6 +117,7 @@ test: build/card_test build/process_test build/morph_test build/wavpak_test buil
 	./build/library_test
 	./build/pcm_test
 	./build/landscape_test
+	./build/sorting_test
 
 MORPH_TEST_SOURCES = tests/morph_test.cpp src/wtprocess.cpp src/generator.cpp src/seeds.cpp src/keyframes.cpp src/wave.cpp src/math.cpp src/bank.cpp src/history.cpp \
 	src/snapshot.cpp src/snapshot_editor.cpp src/mutation.cpp
@@ -189,6 +190,12 @@ LANDSCAPE_TEST_SOURCES = tests/landscape_test.cpp src/landscape.cpp src/wavpak.c
 build/landscape_test: $(LANDSCAPE_TEST_SOURCES) src/landscape.hpp src/wavpak.hpp build/pffft_test.o
 	@mkdir -p build
 	$(CXX) $(P2_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(LANDSCAPE_TEST_SOURCES) build/pffft_test.o
+
+SORTING_TEST_SOURCES = tests/sorting_test.cpp src/banksort.cpp src/landscape.cpp src/wavpak.cpp src/quality.cpp \
+	src/snapshot.cpp src/mutation.cpp src/seeds.cpp src/generator.cpp src/wtprocess.cpp
+build/sorting_test: $(SORTING_TEST_SOURCES) src/banksort.hpp src/landscape.hpp src/wavpak.hpp build/pffft_test.o
+	@mkdir -p build
+	$(CXX) $(P2_FLAGS) $(CXXFLAGS) -Isrc -o $@ $(SORTING_TEST_SOURCES) build/pffft_test.o
 
 # Phase 2: diagnostic WavPak for physical Osiris measurements (docs/phase2/HARDWARE_MEASUREMENT.md)
 DIAG_SOURCES = tools/hardware/make_diagnostic_wavpak.cpp src/landscape.cpp src/osiriscard.cpp src/wavpak.cpp \

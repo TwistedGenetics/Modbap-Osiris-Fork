@@ -1029,6 +1029,7 @@ bool Transaction::commit(CardImage &live, const CardImage &staged, std::string *
 	}
 	previous_ = live;
 	live = staged;
+	committedImage_ = staged;
 	after_ = live.fingerprint();
 	committed_ = true;
 	return true;
@@ -1047,6 +1048,22 @@ bool Transaction::undo(CardImage &live, std::string *error) {
 	}
 	live = previous_;
 	undone_ = true;
+	return true;
+}
+
+bool Transaction::redo(CardImage &live, std::string *error) {
+	if (!canRedo()) {
+		if (error)
+			*error = "nothing to redo";
+		return false;
+	}
+	if (live.fingerprint() != before_) {
+		if (error)
+			*error = "the card changed after the undo, so redoing would lose those changes";
+		return false;
+	}
+	live = committedImage_;
+	undone_ = false;
 	return true;
 }
 

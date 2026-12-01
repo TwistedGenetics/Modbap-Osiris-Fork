@@ -371,10 +371,14 @@ public:
 	bool commit(CardImage &live, const CardImage &staged, std::string *error);
 	bool canUndo() const { return committed_ && !undone_; }
 	bool undo(CardImage &live, std::string *error);
+	/** After an undo: puts the committed change back (Phase 2, response 09: undo and redo). Refuses if the card changed
+	after the undo. */
+	bool canRedo() const { return committed_ && undone_; }
+	bool redo(CardImage &live, std::string *error);
 
 private:
 	uint64_t before_;
-	CardImage previous_;
+	CardImage previous_, committedImage_;
 	uint64_t after_ = 0;
 	bool committed_ = false, undone_ = false;
 };
